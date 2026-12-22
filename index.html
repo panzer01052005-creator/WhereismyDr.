@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f7fbfa" />
+  <meta name="description" content="Find trusted doctors, explore specialties, and book your next appointment with WhereismyDr." />
+  <title>WhereismyDr. — Care starts with the right doctor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="announcement"><span class="announcement-dot"></span> Your health journey, made simpler <span class="announcement-arrow">↗</span></div>
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="WhereismyDr home">
+      <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+      <span>Whereismy<span class="brand-accent">Dr.</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a class="active" href="#find-doctors">Find a doctor</a>
+      <a href="#specialties">Specialties</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#why-us">Why WhereismyDr</a>
+    </nav>
+    <div class="header-actions">
+      <a class="login-link" href="#sign-in">Log in</a>
+      <button class="button button-dark button-small" type="button" data-book>Book an appointment <span>↗</span></button>
+    </div>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span></button>
+  </header>
+
+  <main>
+    <section class="hero" id="find-doctors">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-icon">✳</span> Healthcare that feels closer</div>
+        <h1>Good health begins with <em>the right</em> doctor.</h1>
+        <p class="hero-description">Find trusted specialists near you, get the care you deserve, and book an appointment without the back-and-forth.</p>
+        <div class="search-panel" role="search">
+          <label class="search-field">
+            <span class="field-icon">⌕</span>
+            <span class="field-content"><small>I'm looking for</small><input id="doctor-search" type="search" placeholder="Doctor, specialty, or clinic" autocomplete="off" /></span>
+          </label>
+          <span class="search-divider"></span>
+          <label class="search-field location-field">
+            <span class="field-icon location-icon">⌖</span>
+            <span class="field-content"><small>Location</small><input id="location-search" type="text" placeholder="City or postcode" /></span>
+          </label>
+          <button class="button button-primary search-button" id="search-button">Find care <span>→</span></button>
+        </div>
+        <div class="popular-searches"><span>Popular:</span><button data-query="Dentist">Dentist</button><button data-query="Dermatologist">Dermatologist</button><button data-query="Cardiologist">Cardiologist</button></div>
+        <div class="hero-proof"><div class="avatar-stack"><span>AK</span><span>RS</span><span>MJ</span><span>+</span></div><p><strong>Care you can count on.</strong><br>Start with a doctor who gets you.</p></div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-image-wrap"><img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=1000&q=85" alt="Smiling doctor in a white coat" /></div>
+        <div class="floating-card appointment-card"><span class="mini-icon">✓</span><div><strong>Appointment made easy</strong><small>Find a time that works for you</small></div></div>
+        <div class="floating-card rating-card"><div class="rating-stars">★★★★★</div><strong>Care from trusted hands</strong><small>People-first healthcare</small></div>
+        <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+        <span class="visual-spark spark-one">✳</span><span class="visual-spark spark-two">✦</span>
+      </div>
+      <div class="hero-bottom"><span>MAKING HEALTHCARE MORE HUMAN</span><span class="hero-bottom-line"></span><span>ONE APPOINTMENT AT A TIME</span></div>
+    </section>
+
+    <section class="stats-strip" aria-label="Platform highlights">
+      <div><strong>01</strong><span>Find care that fits</span></div><div><strong>02</strong><span>Choose with confidence</span></div><div><strong>03</strong><span>Book in a few clicks</span></div><div class="stats-note"><span class="pulse"></span> A simpler way to take care of you</div>
+    </section>
+
+    <section class="section specialties-section" id="specialties">
+      <div class="section-heading"><div><div class="eyebrow">CARE FOR EVERY YOU</div><h2>What brings you <em>here today?</em></h2></div><a class="text-link" href="#find-doctors">Explore all specialties <span>↗</span></a></div>
+      <div class="specialty-grid">
+        <button class="specialty-card specialty-mint" data-specialty="Cardiologist"><span class="specialty-icon">♡</span><span><strong>Heart &amp; Cardiology</strong><small>Keep your heart in good hands</small></span><b>↗</b></button>
+        <button class="specialty-card specialty-lilac" data-specialty="Dermatologist"><span class="specialty-icon">✧</span><span><strong>Skin &amp; Dermatology</strong><small>Feel confident in your skin</small></span><b>↗</b></button>
+        <button class="specialty-card specialty-peach" data-specialty="Dentist"><span class="specialty-icon">☼</span><span><strong>Dental care</strong><small>Give your smile some love</small></span><b>↗</b></button>
+        <button class="specialty-card specialty-blue" data-specialty="Pediatrician"><span class="specialty-icon">✿</span><span><strong>Child specialists</strong><small>Gentle care for little ones</small></span><b>↗</b></button>
+      </div>
+    </section>
+
+    <section class="section doctors-section" id="doctors">
+      <div class="section-heading"><div><div class="eyebrow">MEET YOUR CARE TEAM</div><h2>Doctors who put <em>you first.</em></h2><p class="section-description">Explore a few example profiles and find the kind of care you're looking for.</p></div><a class="text-link" href="#find-doctors">Find your doctor <span>↗</span></a></div>
+      <div class="doctor-grid" id="doctor-grid">
+        <article class="doctor-card" data-name="Dr. Aanya Mehta" data-specialty="Dermatologist" data-location="Meerut">
+          <div class="doctor-photo"><img src="https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=700&q=80" alt="Doctor portrait" /><span class="availability"><i></i> Taking appointments</span></div>
+          <div class="doctor-info"><div class="doctor-specialty">DERMATOLOGY</div><h3>Dr. Aanya Mehta</h3><p>Skin, hair &amp; wellness</p><div class="doctor-meta"><span>★ 4.9 <small>(120+)</small></span><span>Meerut</span></div><button class="doctor-link" type="button" data-profile="aanya">View profile <span>→</span></button></div>
+        </article>
+        <article class="doctor-card" data-name="Dr. Rohan Kapoor" data-specialty="Cardiologist" data-location="Meerut">
+          <div class="doctor-photo"><img src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=700&q=80" alt="Doctor portrait" /><span class="availability"><i></i> Taking appointments</span></div>
+          <div class="doctor-info"><div class="doctor-specialty">CARDIOLOGY</div><h3>Dr. Rohan Kapoor</h3><p>Heart &amp; cardiovascular care</p><div class="doctor-meta"><span>★ 4.8 <small>(98+)</small></span><span>Meerut</span></div><button class="doctor-link" type="button" data-profile="rohan">View profile <span>→</span></button></div>
+        </article>
+        <article class="doctor-card" data-name="Dr. Sara Khan" data-specialty="Dentist" data-location="Meerut">
+          <div class="doctor-photo"><img src="https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=700&q=80" alt="Doctor portrait" /><span class="availability"><i></i> Taking appointments</span></div>
+          <div class="doctor-info"><div class="doctor-specialty">DENTAL CARE</div><h3>Dr. Sara Khan</h3><p>Family &amp; cosmetic dentistry</p><div class="doctor-meta"><span>★ 4.9 <small>(86+)</small></span><span>Meerut</span></div><button class="doctor-link" type="button" data-profile="sara">View profile <span>→</span></button></div>
+        </article>
+      </div>
+      <p class="demo-note">Illustrative demo profiles only. Verify a doctor’s credentials and availability before booking.</p>
+      <div class="empty-state" id="empty-state" hidden>No matching demo doctors. Try another specialty or search term.</div>
+    </section>
+
+    <section class="how-section" id="how-it-works"><div class="how-inner"><div class="eyebrow">A BETTER WAY TO FIND CARE</div><h2>Less searching.<br><em>More feeling better.</em></h2><div class="steps"><div class="step"><span>01</span><div><h3>Tell us what you need</h3><p>Search by specialty, doctor, or the kind of care you're looking for.</p></div></div><div class="step"><span>02</span><div><h3>Find your right match</h3><p>Explore profiles and choose a doctor who feels right for you.</p></div></div><div class="step"><span>03</span><div><h3>Make time for your health</h3><p>Choose a convenient appointment and take the next step.</p></div></div></div></div><div class="how-art"><div class="art-circle art-back"></div><div class="art-circle art-front"><span>+</span><div class="art-heart">♡</div><small>YOUR HEALTH<br>MATTERS</small></div><div class="art-pill pill-top">Find care, feel cared for</div><div class="art-pill pill-bottom">One step at a time ✳</div></div></section>
+
+    <section class="cta-section" id="why-us"><div class="cta-pattern"></div><div class="cta-content"><div class="eyebrow">YOUR HEALTH IS WORTH IT</div><h2>Ready to find your<br><em>kind of care?</em></h2><p>Take the first step toward feeling your best. The right doctor is closer than you think.</p><button class="button button-light" type="button" data-book>Find a doctor <span>↗</span></button></div><div class="cta-side-note">HERE FOR<br>YOUR HEALTH.</div></section>
+  </main>
+
+  <dialog class="app-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title"><button class="dialog-close" type="button" aria-label="Close dialog">×</button><div id="profile-dialog-content"></div></dialog>
+  <dialog class="app-dialog booking-dialog" id="booking-dialog" aria-labelledby="booking-title"><button class="dialog-close" type="button" aria-label="Close dialog">×</button><div class="eyebrow">YOUR NEXT STEP</div><h2 id="booking-title">Request an appointment</h2><p class="dialog-intro">This is a demo request form. No appointment will be sent or confirmed.</p><form id="booking-form"><label>Doctor<select id="booking-doctor" required><option value="">Choose a doctor</option><option>Dr. Aanya Mehta</option><option>Dr. Rohan Kapoor</option><option>Dr. Sara Khan</option></select></label><label>Your name<input name="name" autocomplete="name" required placeholder="Enter your name"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" required pattern="[0-9+()\\s-]{8,18}" placeholder="Enter your phone number"></label><label>Preferred date<input name="date" type="date" required></label><button class="button button-primary" type="submit">Review demo request <span>→</span></button><p class="form-feedback" id="form-feedback" role="status"></p></form></dialog>
+  <footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark"><span></span><span></span><span></span><span></span></span><span>Whereismy<span class="brand-accent">Dr.</span></span></a><p>Making healthcare easier to find, one connection at a time.</p><div class="footer-bottom"><span>© 2026 WhereismyDr. All rights reserved.</span><span>Made for healthier days <b>✳</b></span></div></footer>
+</body>
+</html>
