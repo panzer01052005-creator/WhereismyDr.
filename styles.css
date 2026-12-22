@@ -9,3 +9,10 @@
 .footer-brand .brand-logo{width:27px;height:32px}
 .footer-brand .brand-word{font-size:18px}
 @media(max-width:680px){.brand-logo{width:27px;height:32px}.brand-word{font-size:18px}}
+
+/* Official WhereismyDr. brand logo */
+.brand{display:flex;align-items:center;gap:0;min-width:0}
+.brand-logo-image{display:block;width:224px;height:68px;object-fit:contain;object-position:left center}
+.footer-brand .brand-logo-image{width:190px;height:58px}
+@media(max-width:900px){.brand-logo-image{width:190px;height:58px}}
+@media(max-width:680px){.brand-logo-image{width:180px;height:54px}.footer-brand .brand-logo-image{width:170px;height:50px}}
