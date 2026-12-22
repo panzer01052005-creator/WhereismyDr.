@@ -4,8 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#f7fbfa" />
-  <meta name="description" content="Find trusted doctors, explore specialties, and book your next appointment with WhereismyDr." />
+  <meta name="theme-color" content="#fbfcfa" />
+  <link rel="icon" type="image/png" href="assets/whereismydr-mark.png" />
+  <meta name="description"
+    content="Find trusted doctors, explore specialties, and book your next appointment with WhereismyDr." />
   <title>WhereismyDr. — Care starts with the right doctor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +23,8 @@
       class="announcement-arrow">↗</span></div>
   <header class="site-header">
     <a class="brand" href="#" aria-label="WhereismyDr home">
-      <img class="brand-logo-image" src="assets/whereismydr-logo.webp" alt="WhereismyDr. — Tap, Track, Find Your Doc" />
+      <img class="brand-mark" src="assets/whereismydr-mark.png" alt="" aria-hidden="true" />
+      <span>Whereismy<span class="brand-accent">Dr.</span></span>
     </a>
     <nav class="main-nav" aria-label="Main navigation">
       <a class="active" href="#find-doctors">Find a doctor</a>
@@ -42,7 +45,8 @@
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-icon">✳</span> Healthcare that feels closer</div>
         <h1>Good health begins with <em>the right</em> doctor.</h1>
-        <p class="hero-description">Find trusted specialists near you, get the care you deserve, and book an appointment without the back-and-forth.</p>
+        <p class="hero-description">Find trusted specialists near you, get the care you deserve, and book an appointment
+          without the back-and-forth.</p>
         <div class="search-panel" role="search">
           <label class="search-field">
             <span class="field-icon">⌕</span>
@@ -55,7 +59,8 @@
             <span class="field-content"><small>Location</small><input id="location-search" type="text"
                 placeholder="City or postcode" /></span>
           </label>
-          <button class="button button-primary search-button" id="search-button">Find care <span>→</span></button>
+          <button class="button button-primary search-button" id="search-button" type="button">Find care
+            <span>→</span></button>
         </div>
         <div class="popular-searches"><span>Popular:</span><button data-query="Dentist">Dentist</button><button
             data-query="Dermatologist">Dermatologist</button><button data-query="Cardiologist">Cardiologist</button>
@@ -214,9 +219,35 @@
     </section>
   </main>
 
-  <dialog class="app-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title"><button class="dialog-close" type="button" aria-label="Close dialog">×</button><div id="profile-dialog-content"></div></dialog>
-  <dialog class="app-dialog booking-dialog" id="booking-dialog" aria-labelledby="booking-title"><button class="dialog-close" type="button" aria-label="Close dialog">×</button><div class="eyebrow">YOUR NEXT STEP</div><h2 id="booking-title">Request an appointment</h2><p class="dialog-intro">This is a demo request form. No appointment will be sent or confirmed.</p><form id="booking-form"><label>Doctor<select id="booking-doctor" required><option value="">Choose a doctor</option><option>Dr. Aanya Mehta</option><option>Dr. Rohan Kapoor</option><option>Dr. Sara Khan</option></select></label><label>Your name<input name="name" autocomplete="name" required placeholder="Enter your name"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" required pattern="[0-9+()\\s-]{8,18}" placeholder="Enter your phone number"></label><label>Preferred date<input name="date" type="date" required></label><button class="button button-primary" type="submit">Review demo request <span>→</span></button><p class="form-feedback" id="form-feedback" role="status"></p></form></dialog>
-  <footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark"><span></span><span></span><span></span><span></span></span><span>Whereismy<span class="brand-accent">Dr.</span></span></a><p>Making healthcare easier to find, one connection at a time.</p><div class="footer-bottom"><span>© 2026 WhereismyDr. All rights reserved.</span><span>Made for healthier days <b>✳</b></span></div></footer>
+  <dialog class="app-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title"><button class="dialog-close"
+      type="button" aria-label="Close dialog">×</button>
+    <div id="profile-dialog-content"></div>
+  </dialog>
+  <dialog class="app-dialog booking-dialog" id="booking-dialog" aria-labelledby="booking-title"><button
+      class="dialog-close" type="button" aria-label="Close dialog">×</button>
+    <div class="eyebrow">YOUR NEXT STEP</div>
+    <h2 id="booking-title">Request an appointment</h2>
+    <p class="dialog-intro">This is a demo request form. No appointment will be sent or confirmed.</p>
+    <form id="booking-form"><label>Doctor<select id="booking-doctor" required>
+          <option value="">Choose a doctor</option>
+          <option>Dr. Aanya Mehta</option>
+          <option>Dr. Rohan Kapoor</option>
+          <option>Dr. Sara Khan</option>
+        </select></label><label>Your name<input name="name" autocomplete="name" required
+          placeholder="Enter your name"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel"
+          required pattern="[0-9+()\\s-]{8,18}" placeholder="Enter your phone number"></label><label>Preferred
+        date<input name="date" type="date" required></label><button class="button button-primary" type="submit">Review
+        demo request <span>→</span></button>
+      <p class="form-feedback" id="form-feedback" role="status"></p>
+    </form>
+  </dialog>
+  <footer class="site-footer"><a class="brand footer-brand" href="#"><img
+        class="brand-mark" src="assets/whereismydr-mark.png" alt="" aria-hidden="true" /><span>Whereismy<span
+          class="brand-accent">Dr.</span></span></a>
+    <p>Making healthcare easier to find, one connection at a time.</p>
+    <div class="footer-bottom"><span>© 2026 WhereismyDr. All rights reserved.</span><span>Made for healthier days
+        <b>✳</b></span></div>
+  </footer>
 </body>
 
 </html>
