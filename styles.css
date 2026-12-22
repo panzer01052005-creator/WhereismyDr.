@@ -16,3 +16,78 @@
 .footer-brand .brand-logo-image{width:190px;height:58px}
 @media(max-width:900px){.brand-logo-image{width:190px;height:58px}}
 @media(max-width:680px){.brand-logo-image{width:180px;height:54px}.footer-brand .brand-logo-image{width:170px;height:50px}}
+
+/* Figma homepage implementation */
+:root{--ink:#153b35;--muted:#71857d;--green:#1f8b70;--paper:#f7faf8;--line:#e3ece7}
+.announcement{height:36px;background:#153b35;color:#d7eee3;font-size:10px;letter-spacing:.04em}
+.site-header{height:82px;max-width:none;padding:0 max(38px,calc((100vw - 1256px)/2));background:#fff}
+.brand-logo-image{width:224px;height:68px;object-fit:contain;object-position:left center}
+.main-nav{gap:28px}.main-nav a,.login-link{font-size:12px;font-weight:500;color:#61766e}
+.hero{max-width:none;min-height:610px;padding:52px max(38px,calc((100vw - 1256px)/2)) 34px;grid-template-columns:minmax(0,720px) minmax(330px,390px);gap:70px;background:#f7faf8;align-items:center;position:relative}
+.hero-copy{padding:0}.hero .eyebrow{display:inline-flex;align-items:center;padding:8px 12px;border-radius:18px;background:#e4f3ec;color:#287d63;font-size:10px}
+.hero h1{font:800 55px/1.22 var(--display);letter-spacing:-2.7px;margin:27px 0 22px;color:#153b35;max-width:640px}
+.hero h1 span,.hero h1 em{display:block;font-style:normal}.hero h1 em{color:#269777}
+.hero-description{font-size:16px;line-height:1.7;color:#71857d;max-width:590px;margin:0 0 30px}
+.search-panel{width:min(720px,100%);min-height:88px;padding:10px 16px 10px 18px;grid-template-columns:1.1fr 1px 1fr 145px;gap:14px;border:1px solid #e3ece7;border-radius:12px;box-shadow:none}
+.search-field{gap:12px;padding:7px 0}.field-icon{font-size:26px;color:#269777}.field-content small{font-size:9px;color:#91a099}.field-content input{font-size:12px;color:#45645a}
+.search-divider{height:48px;background:#e7eeea}.search-button{height:48px;min-height:48px;padding:0 16px}
+.popular-searches{margin-top:14px;gap:9px}.popular-searches>span{font-size:10px;color:#879991}.popular-searches button{background:#fff;border:0;border-radius:16px;padding:8px 12px;color:#60776d;font-size:10px}
+.hero-proof,.hero-bottom{display:none}
+.hero-visual{width:390px;height:470px;min-height:470px;justify-self:end;position:relative;margin:0;display:flex;align-items:center;justify-content:center}
+.hero-image-wrap{width:310px;height:410px;border-radius:150px;background:#c7ded2;overflow:hidden;box-shadow:none;position:relative;z-index:1}
+.hero-image-wrap img{width:100%;height:100%;object-fit:cover;object-position:center 28%;opacity:.92}
+.hero-orbit{display:none}.hero-visual:before{content:"";position:absolute;inset:0;border-radius:190px;background:#ddeee5}.hero-visual:after{content:"";position:absolute;width:210px;height:360px;border-radius:105px;background:#e8d6c8;z-index:0;opacity:.25}
+.floating-card{z-index:2;border-radius:10px;box-shadow:0 8px 28px #153b3512;padding:14px 16px}
+.appointment-card{left:-34px;top:85px}.appointment-card strong{font-size:11px}.appointment-card small{font-size:9px}
+.rating-card{right:-14px;bottom:32px}.rating-card strong{font-size:9px}.rating-card small{display:none}.visual-spark{display:none}
+.stats-strip{height:86px;max-width:none;padding:0 max(38px,calc((100vw - 1250px)/2));background:#fff;grid-template-columns:repeat(4,1fr);gap:0}
+.stats-strip>div{display:flex;align-items:center;gap:10px}.stats-strip>div strong{color:#269777;font-size:12px}.stats-strip>div span{font-size:12px;color:#61766e}.stats-note{justify-content:flex-end}
+.section{max-width:none;padding:54px max(38px,calc((100vw - 1256px)/2)) 36px}
+.section-heading{margin-bottom:24px}.section-heading h2{font-size:36px;letter-spacing:-1.3px;margin:13px 0 0;color:#153b35}.section-heading h2 em{font-style:normal;color:#153b35}.text-link{font-size:11px;color:#23886e}
+.specialty-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.specialty-card{height:145px;min-height:145px;border-radius:10px;padding:17px 20px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;box-shadow:none}
+.specialty-card .specialty-icon{font-size:27px;color:#328b70}.specialty-card>span:nth-child(2){display:grid;gap:8px}.specialty-card strong{font-size:14px;color:#183d35}.specialty-card small{font-size:10px;color:#74877f}.specialty-card>b{position:absolute;right:16px;bottom:18px;font-size:15px;color:#54806e}
+.doctors-section{padding-top:56px;padding-bottom:60px}.doctors-section .section-description{font-size:13px;color:#7a8d85;margin-top:12px}
+.doctor-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.doctor-card{display:grid;grid-template-columns:130px minmax(0,1fr);min-height:190px;border:0;border-radius:10px;background:#ddeae3;overflow:hidden;box-shadow:none}
+.doctor-photo{height:auto;min-height:150px;margin:20px 0 20px 24px;border-radius:65px;overflow:hidden;background:#c3d9cc}
+.doctor-photo img{width:100%;height:100%;object-fit:cover}.availability{display:none}
+.doctor-info{padding:18px 16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.doctor-specialty{font-size:9px;color:#299174;font-weight:700;letter-spacing:.06em}.doctor-info h3{font-size:16px;margin:10px 0 6px;color:#183d35}.doctor-info>p{font-size:10px;color:#7d8f87;margin:0 0 15px}
+.doctor-meta{font-size:10px;color:#c28b3e;gap:12px}.doctor-meta span:last-child{color:#7d8f87}.doctor-link{font-size:10px;color:#23886e;margin-top:12px}
+.demo-note{font-size:10px;color:#879991;margin-top:15px}
+.how-section{max-width:none;min-height:310px;padding:50px max(38px,calc((100vw - 1256px)/2));display:grid;grid-template-columns:1fr 1.1fr;gap:70px;background:#eaf4ef;align-items:center}
+.how-section h2{font:800 39px/1.22 var(--display);letter-spacing:-1.5px;margin:15px 0 0;color:#153b35}.how-section h2 em{font-style:normal;color:#269777}
+.how-art{display:none}.steps{display:grid;gap:24px}.step{display:grid;grid-template-columns:30px 1fr;gap:15px;align-items:start}.step>span{font-size:12px;color:#269777;font-weight:700}.step h3{font-size:14px;color:#183d35;margin:0 0 7px}.step p{font-size:10px;line-height:1.5;color:#71857d;margin:0}
+.cta-section{min-height:160px;padding:28px max(38px,calc((100vw - 1256px)/2));background:#153b35;display:flex;align-items:center}
+.cta-content{display:flex;align-items:center;justify-content:space-between;width:100%;gap:25px}.cta-section .eyebrow{color:#a6d9bf}.cta-section h2{font:800 32px/1.2 var(--display);margin:12px 0;color:#fff;letter-spacing:-.8px}.cta-section .button-light{margin-left:auto;background:#e1f3e9;color:#153b35;min-width:205px}
+.site-footer{max-width:none;padding:28px max(38px,calc((100vw - 1256px)/2));background:#fff}.footer-brand .brand-logo-image{width:190px;height:58px}.site-footer>p{font-size:10px}.footer-bottom{margin-top:20px}
+@media(max-width:900px){
+ .site-header{padding:0 24px}.hero{padding:48px 24px;grid-template-columns:minmax(0,1fr) 320px;gap:25px}.hero h1{font-size:45px}
+ .hero-visual{width:320px;height:420px;min-height:420px}.hero-image-wrap{width:260px;height:360px}
+ .stats-strip{padding:0 24px}.section{padding-left:24px;padding-right:24px}.specialty-grid{gap:12px}
+ .doctor-grid{gap:12px}.doctor-card{grid-template-columns:105px minmax(0,1fr)}.doctor-photo{margin-left:14px}
+ .how-section{padding:48px 24px;gap:35px}.cta-section{padding-left:24px;padding-right:24px}
+}
+@media(max-width:680px){
+ .announcement{height:32px;font-size:8px}.site-header{height:65px;padding:0 19px}.brand-logo-image{width:180px;height:54px}.main-nav{top:97px}
+ .hero{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:33px 20px 28px;min-height:0}
+ .hero-copy{width:100%}.hero .eyebrow{font-size:9px}.hero h1{font-size:clamp(39px,11vw,43px);line-height:1.16;letter-spacing:-1.9px;margin:22px 0 17px}
+ .hero-description{font-size:12px;line-height:1.7;margin-bottom:22px}
+ .search-panel{display:grid;grid-template-columns:1fr;gap:7px;padding:14px 16px;min-height:160px}
+ .search-field{padding:3px 0;gap:9px}.field-content input{font-size:11px}.search-divider{display:block;width:100%;height:1px}
+ .search-button{grid-column:1;min-height:48px}.popular-searches{margin:12px 0 0;gap:7px}.popular-searches button{font-size:9px;padding:7px 10px}
+ .hero-visual{width:100%;height:315px;min-height:315px;margin:28px auto 0;justify-self:auto}
+ .hero-visual:before{inset:0 12%;border-radius:135px}.hero-image-wrap{width:205px;height:265px;border-radius:100px}.hero-visual:after{width:130px;height:230px;border-radius:65px}
+ .appointment-card{left:0;top:34px;padding:10px 12px}.appointment-card strong{font-size:8px}.appointment-card small{font-size:7px}
+ .rating-card{right:0;bottom:18px;padding:10px 12px}.rating-stars{font-size:10px}
+ .stats-strip{height:auto;padding:18px 20px;grid-template-columns:1fr 1fr;gap:16px}.stats-strip>div{gap:8px}.stats-strip>div span{font-size:10px}.stats-note{justify-content:flex-start}
+ .section{padding:50px 20px 30px}.section-heading{margin-bottom:22px;gap:12px}.section-heading h2{font-size:30px;line-height:1.2}.text-link{font-size:10px}
+ .specialty-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.specialty-card{height:120px;min-height:120px;padding:13px}.specialty-card .specialty-icon{font-size:23px}.specialty-card strong{font-size:11px}.specialty-card small{font-size:8px;line-height:1.3}.specialty-card>b{right:11px;bottom:12px}
+ .doctors-section{padding-top:34px;padding-bottom:42px}.doctors-section .section-description{font-size:11px;line-height:1.5}
+ .doctor-grid{grid-template-columns:1fr;gap:12px}.doctor-card{grid-template-columns:78px minmax(0,1fr);min-height:105px}.doctor-photo{height:80px;min-height:80px;margin:12px 0 12px 12px;border-radius:40px}
+ .doctor-info{padding:12px 14px}.doctor-info h3{font-size:13px;margin:6px 0 4px}.doctor-info>p{font-size:9px;margin-bottom:7px}.doctor-meta{font-size:9px}.doctor-link{display:none}.demo-note{font-size:9px}
+ .how-section{min-height:310px;grid-template-columns:1fr;padding:42px 20px;gap:25px}.how-section h2{font-size:31px;margin:13px 0 0}.steps{gap:18px}.step h3{font-size:12px}.step p{font-size:9px}
+ .cta-section{min-height:135px;padding:25px 20px}.cta-content{display:block}.cta-section h2{font-size:24px;max-width:260px}.cta-section .button-light{margin:10px 0 0;min-width:160px}
+ .site-footer{padding:25px 20px}.footer-brand .brand-logo-image{width:170px;height:50px}
+}
