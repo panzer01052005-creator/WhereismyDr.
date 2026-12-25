@@ -43,7 +43,7 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 <h1>Sign in</h1>
 <div class="seg"><button type="button" id="mp" aria-pressed="true">Password</button><button type="button" id="mo" aria-pressed="false">One-time code</button></div>
 <form id="f" novalidate>
-<label for="id">Email or mobile number</label><input id="id" autocomplete="username" placeholder="name@example.com or 10-digit mobile">
+<label for="id">Email, mobile number or provider ID</label><input id="id" autocomplete="username" placeholder="name@example.com, 10-digit mobile or provider ID">
 <div id="pbox"><label for="pw">Password</label><div class="row"><input id="pw" type="password" autocomplete="current-password"><button type="button" id="eye" aria-pressed="false">Show</button></div></div>
 <div id="obox" hidden><label for="otp">6-digit code</label><div class="row"><input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="button" id="send">Send code</button></div></div>
 <div class="between"><label><input type="checkbox" id="rem"> Remember me</label><button type="button" class="link" id="forgot">Forgot password?</button></div>
@@ -62,9 +62,9 @@ const REPO=0,$=s=>document.querySelector(s);
 let otpMode=false,sentTo='',fails=0,lockUntil=0,timer;
 $('#demo').hidden=!!API;
 const say=(m,err)=>{$('#msg').textContent=m;$('#msg').className=err?'err':''};
-function ident(v){v=v.trim();if(/^\S+@\S+\.\S+$/.test(v))return v.toLowerCase();const n=v.replace(/[\s-]/g,'').replace(/^\+91/,'');return /^[6-9]\d{9}$/.test(n)?n:''}
+function ident(v){v=v.trim();if(/^\S+@\S+\.\S+$/.test(v))return v.toLowerCase();const n=v.replace(/[\s-]/g,'').replace(/^\+91/,'');if(/^[6-9]\d{9}$/.test(n))return n;return /^[A-Z0-9][A-Z0-9_-]{5,}$/i.test(v)?v:''}
 async function api(path,body){
- if(!API){const i=body.identifier;if(i.includes('suspended'))return{status:403};if(body.password==='wrong'||body.otp==='000000')return{status:401};return{status:200,role:['admin','receptionist','doctor'].find(r=>i.includes(r))||'patient'}}
+ if(!API){const i=body.identifier.toLowerCase();if(i.includes('suspended'))return{status:403};if(body.password==='wrong'||body.otp==='000000')return{status:401};const role=['admin','receptionist','doctor','provider','prov','dr','pr'].find(r=>i.includes(r))||(/^\d{6,9}$/.test(i)?'doctor':null);return{status:200,role:role==='provider'||role==='prov'||role==='dr'||role==='pr'? 'doctor':role||'patient'}}
  try{const r=await fetch(API+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));return{status:r.status,role:d.role||d.user?.role}}catch{return{status:0}}
 }
 function destination(role){
@@ -84,18 +84,18 @@ function countdown(){let n=30;const b=$('#send');b.disabled=true;clearInterval(t
 $('#mp').onclick=()=>mode(false);$('#mo').onclick=()=>mode(true);
 $('#eye').onclick=()=>{const p=$('#pw'),s=p.type==='password';p.type=s?'text':'password';$('#eye').textContent=s?'Hide':'Show';$('#eye').setAttribute('aria-pressed',s)};
 $('#id').oninput=()=>{if(sentTo&&ident($('#id').value)!==sentTo){sentTo='';clearInterval(timer);$('#send').disabled=false;$('#send').textContent='Send code';$('#otp').value=''}};
-$('#send').onclick=async()=>{const i=ident($('#id').value);if(!i)return say('Enter a valid email or 10-digit mobile number.',1);$('#send').disabled=true;const r=await api('otp/send',{identifier:i});if(r.status!==200){$('#send').disabled=false;return say(r.status===403?'This account is suspended. Contact support.':'We couldn’t send a code. Try again shortly.',1)}sentTo=i;countdown();say(API?'Code sent.':'Demo: no code is sent. Type any 6 digits.')};
+$('#send').onclick=async()=>{const i=ident($('#id').value);if(!i)return say('Enter a valid email, 10-digit mobile number or provider ID.',1);$('#send').disabled=true;const r=await api('otp/send',{identifier:i});if(r.status!==200){$('#send').disabled=false;return say(r.status===403?'This account is suspended. Contact support.':'We couldn’t send a code. Try again shortly.',1)}sentTo=i;countdown();say(API?'Code sent.':'Demo: no code is sent. Type any 6 digits.')};
 $('#f').onsubmit=async e=>{
  e.preventDefault();
  const i=ident($('#id').value),pw=$('#pw').value,otp=$('#otp').value;
  if(Date.now()<lockUntil)return say('Too many attempts. Wait a minute and try again.',1);
- if(!i)return say('Enter a valid email or 10-digit mobile number.',1);
+ if(!i)return say('Enter a valid email, 10-digit mobile number or provider ID.',1);
  if(!otpMode&&!pw)return say('Enter your password.',1);
  if(otpMode&&(!sentTo||!/^\d{6}$/.test(otp)))return say(sentTo?'Enter the 6-digit code.':'Send a code first.',1);
  $('#submit').disabled=true;say('Signing in…');
  const r=await api(otpMode?'otp/verify':'login',{identifier:i,remember:$('#rem').checked,...(otpMode?{otp}:{password:pw})});
  $('#submit').disabled=false;
- if(r.status===200){fails=0;if(r.role==='patient')sessionStorage.setItem('wimdPatientAuthenticated','true');const to=destination(r.role);return location.assign(to)}
+ if(r.status===200){fails=0;if(r.role==='patient')sessionStorage.setItem('wimdPatientAuthenticated','true');if(r.role==='doctor')sessionStorage.setItem('wimdProviderAuthenticated','true');const to=destination(r.role);return location.assign(to)}
  if(r.status===403)return say('This account is suspended. Contact support to restore access.',1);
  if(r.status===429||(r.status===401&&++fails>=5)){fails=0;lockUntil=Date.now()+60000;return say('Too many attempts. Wait a minute and try again.',1)}
  say(r.status===401?'Those details don’t match. Check them and try again.':'We can’t reach the server. Try again.',1);
