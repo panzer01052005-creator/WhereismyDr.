@@ -741,6 +741,7 @@
             <form id="search"><input id="q" aria-label="Symptom or specialty"
                     placeholder="Try “acne”, “tooth pain” or “fever”"><button class="go">Find doctors</button><button
                     type="button" class="ghost" data-f="near">Near me</button></form>
+            <a class="go" id="book-appointment" href="WhereismyDr.%20sign%20in.html">Book an appointment</a>
             <div class="chips" id="chips"></div>
         </section>
         <h2 id="symptoms">What’s bothering you?</h2>
@@ -776,7 +777,7 @@
             r.sort((a, b) => on.near ? a[3] - b[3] : a[2] - b[2]);
             $('#chips').innerHTML = Object.entries(F).map(([k, v]) => `<button class="ghost" data-f="${k}" aria-pressed="${!!on[k]}">${v[0]}</button>`).join('');
             $('#spec').innerHTML = S.map((s, i) => `<button data-s="${i}" aria-pressed="${sp === i}"><span>${s[1]}</span>${s[0]}</button>`).join('');
-            $('#list').innerHTML = r.map(d => `<div class="row"><div class="wait${d[2] >= 15 ? ' mid' : ''}">${d[2]}<small>min wait</small></div><div class="who"><b>${d[0]}</b><p>${S[d[1]][0]}, ${d[3]} km away, ₹${d[4]}</p></div><button class="book" data-soon="Booking">Book</button></div>`).join('') || '<p>No sample doctors match. <button data-clear>Clear filters</button></p>';
+            $('#list').innerHTML = r.map(d => `<div class="row"><div class="wait${d[2] >= 15 ? ' mid' : ''}">${d[2]}<small>min wait</small></div><div class="who"><b>${d[0]}</b><p>${S[d[1]][0]}, ${d[3]} km away, ₹${d[4]}</p></div><button class="book" data-book="${d[0].split(' ').pop()}">Book</button></div>`).join('') || '<p>No sample doctors match. <button data-clear>Clear filters</button></p>';
         }
         let t; function say(h) { $('#toast').innerHTML = h; clearTimeout(t); t = setTimeout(() => $('#toast').innerHTML = '', 6000) }
         document.addEventListener('click', e => {
@@ -785,6 +786,15 @@
                 return;
             }
             const b = e.target.closest('button,a'); if (!b) return; const x = b.dataset;
+            if (b.matches('[data-book]') || b.id === 'book-appointment') {
+                e.preventDefault();
+                const doctor = b.dataset.book || 'Asha';
+                const booking = new URL(`WhereismyDr.%20book%20appointment.html?doctor=${encodeURIComponent(doctor)}`, location.href);
+                const target = booking.pathname + booking.search;
+                if (sessionStorage.getItem('wimdPatientAuthenticated') === 'true') location.assign(target);
+                else location.assign(`WhereismyDr.%20sign%20in.html?redirect=${encodeURIComponent(target)}`);
+                return;
+            }
             if (x.f) { on[x.f] = !on[x.f]; draw() }
             if (x.s) { sp = sp === +x.s ? null : +x.s; draw(); $('#now').scrollIntoView() }
             if ('clear' in x) { sp = null; for (const k in on) delete on[k]; draw() }

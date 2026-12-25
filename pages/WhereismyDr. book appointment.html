@@ -87,8 +87,6 @@ footer a{color:inherit}
 
 <main>
 <div>
-<div class="box alert" id="guest"><span><b>Sign in to confirm.</b><br><small>Guests are sent to sign in and brought back here.</small></span><button type="button" class="signin" id="signin">Sign in</button></div>
-
 <form id="booking" novalidate>
 <section class="box">
 <h2><span class="number">1</span>Patient details</h2>
@@ -148,11 +146,18 @@ footer a{color:inherit}
 <script>
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search);
 const API='';
+if(sessionStorage.getItem('wimdPatientAuthenticated')!=='true'){
+ const redirect=location.pathname+location.search;
+ location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(redirect));
+}else{
 const doctors={
 Asha:{name:'Dr. Asha Mehta',specialty:'Dermatology',fee:400,type:'Hospital',facility:'Sample City Hospital',department:'Dermatology',room:'204'},
 Kabir:{name:'Dr. Kabir Shah',specialty:'General Physician',fee:300,type:'Clinic',facility:'Sample Sunrise Clinic',department:'',room:'1'},
 Meera:{name:'Dr. Meera Rao',specialty:'Dentistry',fee:500,type:'Clinic',facility:'Smile Care Clinic',department:'',room:'2'},
-Rohan:{name:'Dr. Rohan Sen',specialty:'Orthopaedics',fee:700,type:'Hospital',facility:'Sample City Hospital',department:'Orthopaedics',room:'112'}
+Rohan:{name:'Dr. Rohan Sen',specialty:'Orthopaedics',fee:700,type:'Hospital',facility:'Sample City Hospital',department:'Orthopaedics',room:'112'},
+Zoya:{name:'Dr. Zoya Khan',specialty:'Mental Health',fee:600,type:'Clinic',facility:'Sample Wellness Clinic',department:'',room:'3'},
+Dev:{name:'Dr. Dev Sharma',specialty:'Eye Care',fee:450,type:'Clinic',facility:'Sample Vision Clinic',department:'',room:'4'},
+Nina:{name:'Dr. Nina Kapoor',specialty:'Women’s Health',fee:550,type:'Clinic',facility:'Sample Women’s Clinic',department:'',room:'5'}
 };
 const key=Object.hasOwn(doctors,Q.get('doctor'))?Q.get('doctor'):'Asha';
 const doctor=doctors[key];
@@ -213,7 +218,6 @@ drawDates();drawSlots();
 
 $('#who').onchange=()=>{$('#familyFields').hidden=$('#who').value==='self';if($('#who').value==='self'){$('#relation').value='';$('#familyName').value=''}};
 document.querySelectorAll('.payment-option input').forEach(i=>i.onchange=()=>document.querySelectorAll('.payment-option').forEach(o=>o.classList.toggle('selected',o.querySelector('input').checked)));
-$('#signin').onclick=()=>location.assign('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname+location.search));
 $('#booking').onsubmit=e=>{
 e.preventDefault();
 const value=id=>$('#'+id).value.trim();
@@ -243,6 +247,7 @@ const h=document.documentElement;
 const dark=h.dataset.theme?h.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
 h.dataset.theme=dark?'light':'dark';
 };
+}
 </script>
 </body>
 </html>

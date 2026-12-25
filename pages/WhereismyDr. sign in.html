@@ -68,11 +68,15 @@ async function api(path,body){
  try{const r=await fetch(API+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));return{status:r.status,role:d.role||d.user?.role}}catch{return{status:0}}
 }
 function destination(role){
- if(role==='admin')return'/admin/dashboard';
- if(role==='receptionist')return'/provider/reception';
- if(role!=='patient')return'/provider/dashboard';
+ if(role==='admin')return'../admin/dashboard.html';
+ if(role==='receptionist')return'provider-reception.html';
+ if(role!=='patient')return'provider-dashboard.html';
  const r=new URLSearchParams(location.search).get('redirect')||'';
- return /^\/(?![\/\\])[\w\-\/?=&.%]*$/.test(r)?r:'/patient/dashboard';
+ if(r){
+  const target=new URL(r,location.origin);
+  if(target.origin===location.origin&&target.pathname.startsWith('/pages/'))return target.href;
+ }
+ return new URL('WhereismyDr.%20patient%20dashboard.html',location.href).href;
 }
 function mode(o){otpMode=o;$('#obox').hidden=!o;$('#pbox').hidden=o;$('#forgot').hidden=o;$('#mo').setAttribute('aria-pressed',o);$('#mp').setAttribute('aria-pressed',!o);say('')}
 function countdown(){let n=30;const b=$('#send');b.disabled=true;clearInterval(timer);b.textContent=`Resend in ${n}s`;timer=setInterval(()=>{b.textContent=--n?`Resend in ${n}s`:'Resend code';if(!n){b.disabled=false;clearInterval(timer)}},1000)}
@@ -90,7 +94,7 @@ $('#f').onsubmit=async e=>{
  $('#submit').disabled=true;say('Signing in…');
  const r=await api(otpMode?'otp/verify':'login',{identifier:i,remember:$('#rem').checked,...(otpMode?{otp}:{password:pw})});
  $('#submit').disabled=false;
- if(r.status===200){fails=0;const to=destination(r.role);if(API)return location.assign(to);return say(`Demo: you would go to ${to}`)}
+ if(r.status===200){fails=0;if(r.role==='patient')sessionStorage.setItem('wimdPatientAuthenticated','true');const to=destination(r.role);return location.assign(to)}
  if(r.status===403)return say('This account is suspended. Contact support to restore access.',1);
  if(r.status===429||(r.status===401&&++fails>=5)){fails=0;lockUntil=Date.now()+60000;return say('Too many attempts. Wait a minute and try again.',1)}
  say(r.status===401?'Those details don’t match. Check them and try again.':'We can’t reach the server. Try again.',1);

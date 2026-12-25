@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Patient Profile | WhereIsMyDoc</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f4f8fb;--card:#fff;--ink:#0b1d3a;--muted:#64748b;--line:#dbe4ef;--blue:#1d5bff;--red:#b42318;--green:#087f5b}
+    *{box-sizing:border-box}[hidden]{display:none!important}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+    button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #4f46e5;outline-offset:2px}
+    .nav{height:72px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+    .nav-inner{max-width:1120px;height:100%;margin:auto;padding:0 20px;display:flex;align-items:center;gap:22px}
+    .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-weight:800;margin-right:auto}
+    .brand img{width:38px;height:38px}.nav-links{display:flex;gap:18px}.nav-links a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:700}
+    .avatar{width:38px;height:38px;border:0;border-radius:50%;background:#dbeafe;color:#1d4ed8;font-weight:800}.theme{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:var(--card)}
+    .wrap{max-width:1120px;margin:auto;padding:28px 20px 44px}.page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.page-head h1{margin:0;font-size:28px}.page-actions{display:flex;gap:8px;flex-wrap:wrap}.back{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:9px 12px;text-decoration:none;color:var(--ink);font-weight:700}
+    .grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px}
+    .profile-card{text-align:center}.photo-wrap{position:relative;width:100px;height:100px;margin:0 auto 12px}.photo{width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#1d5bff,#00b5c2);display:grid;place-items:center;color:#fff;font-size:38px;font-weight:800;background-size:cover;background-position:center}
+    .photo-edit{position:absolute;right:-4px;bottom:-2px;width:34px;height:34px;border:3px solid var(--card);border-radius:50%;background:#fff;display:grid;place-items:center}.photo-edit input{display:none}
+    .profile-card h2{margin:0;font-size:20px}.profile-card p{margin:4px 0;color:var(--muted);font-size:13px}.verified{display:inline-block;margin-top:8px;border-radius:999px;background:#dcfce7;color:#166534;padding:5px 9px;font-size:12px;font-weight:800}
+    .menu{display:grid;gap:4px;margin-top:18px}.menu button{border:0;border-radius:10px;background:transparent;text-align:left;padding:9px 10px;color:var(--muted);font-weight:700}.menu button.active{background:#edf3ff;color:var(--blue)}
+    section h2{margin:0 0 16px;font-size:20px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin:12px 0 6px;font-size:13px;font-weight:800}
+    input:not([type=checkbox]):not([type=file]),select{width:100%;border:1px solid var(--line);border-radius:11px;background:var(--bg);padding:11px 12px}.mobile-row{display:grid;grid-template-columns:1fr auto;gap:8px}.mobile-row button{border:1px solid var(--line);border-radius:11px;background:var(--card);padding:10px 12px}
+    .otp-row{display:grid;grid-template-columns:1fr auto;gap:8px}.otp-row button{border:0;border-radius:10px;background:var(--blue);color:#fff;padding:10px 12px;font-weight:800}.otp-row button:disabled{opacity:.55}
+    .save{border:0;border-radius:11px;background:var(--blue);color:#fff;padding:11px 16px;font-weight:800}.status{min-height:22px;margin:10px 0 0;font-size:13px;font-weight:700}.status.error{color:var(--red)}.status.success{color:var(--green)}
+    .family-head{display:flex;justify-content:space-between;align-items:center}.family-head h2{margin:0}.add{border:1px solid var(--blue);border-radius:10px;background:#edf3ff;color:var(--blue);padding:8px 10px;font-weight:800}
+    .family-item{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:12px 0}.family-item:first-child{border-top:0}.family-avatar{width:42px;height:42px;border-radius:12px;background:#edf3ff;color:var(--blue);display:grid;place-items:center;font-weight:800}.family-info{flex:1}.family-info b{display:block}.family-info small{color:var(--muted)}.family-actions{display:flex;gap:6px}.family-actions button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:7px 9px;font-size:12px}.family-actions .remove{color:var(--red)}
+    .toggle-row{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:12px 0}.toggle-row:first-of-type{border-top:0}.toggle-row span{font-weight:700}.toggle{appearance:none;width:44px;height:24px;border-radius:999px;background:#cbd5e1;position:relative}.toggle:checked{background:var(--blue)}.toggle:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}.toggle:checked:before{left:23px}
+    .security-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:9px 12px}.danger{border-color:#fecaca;color:var(--red)}
+    dialog{width:min(440px,calc(100vw - 28px));border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:#071226aa}dialog h2{margin:0 0 10px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.modal-actions button{border:1px solid var(--line);border-radius:10px;padding:9px 12px}.modal-actions .confirm{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:800}.modal-actions .danger{border-color:#fecaca;color:var(--red)}
+    footer{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:24px}footer a{color:inherit}
+    @media(max-width:760px){.nav{height:64px}.nav-inner{padding:0 12px}.nav-links{display:none}.wrap{padding:20px 12px 32px}.page-head h1{font-size:24px}.grid{grid-template-columns:1fr}.profile-card{display:none}.row{grid-template-columns:1fr}.mobile-row,.otp-row{grid-template-columns:1fr}.family-item{align-items:flex-start}.family-actions{margin-left:auto}footer{flex-direction:column;gap:6px}}
+  </style>
+</head>
+<body>
+  <nav class="nav" aria-label="Main navigation">
+    <div class="nav-inner">
+      <a class="brand" href="index.html"><img src="../assets/whereismydr-mark.png" alt=""> <span>WhereIsMyDoc</span></a>
+      <div class="nav-links"><a href="explore.html">Find Doctors</a><a href="WhereismyDr. clinics and labs.html">Hospitals &amp; Clinics</a><a href="WhereismyDr. specialties.html">Specialties</a></div>
+      <button class="theme" id="theme" aria-label="Switch theme">◐</button><button class="avatar" aria-label="Patient menu">SP</button>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <div class="page-head"><h1>My profile</h1><div class="page-actions"><a class="back" href="WhereismyDr. my appointments.html">Appointment history</a><a class="back" href="WhereismyDr. patient dashboard.html">Back to dashboard</a></div></div>
+    <div class="grid">
+      <aside>
+        <section class="card profile-card">
+          <div class="photo-wrap"><div class="photo" id="photoAvatar">SP</div><label class="photo-edit" title="Change photo">✎<input id="photo" type="file" accept="image/jpeg,image/png"></label></div>
+          <h2 id="sideName">Sample Patient</h2><p id="sideEmail">patient@example.com</p><span class="verified">Verified profile</span>
+        </section>
+        <section class="card">
+          <nav class="menu" aria-label="Profile sections">
+            <button class="active" type="button" data-target="personal">Personal details</button>
+            <button type="button" data-target="family">Family members</button>
+            <button type="button" data-target="notifications">Notifications</button>
+            <button type="button" data-target="security">Account security</button>
+          </nav>
+        </section>
+      </aside>
+
+      <div>
+        <section class="card" id="personal">
+          <h2>Personal details</h2>
+          <form id="profileForm" novalidate>
+            <div class="row">
+              <div><label for="name">Full name</label><input id="name" autocomplete="name" value="Sample Patient"></div>
+              <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" value="patient@example.com"></div>
+            </div>
+            <div class="row">
+              <div><label for="phone">Mobile number</label><div class="otp-row"><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" value="9000000000"><button type="button" id="sendOtp">Send OTP</button></div></div>
+              <div><label for="city">Default city</label><input id="city" autocomplete="address-level2" value="Delhi"></div>
+            </div>
+            <div id="otpArea" hidden><label for="otp">Enter 6-digit OTP</label><div class="otp-row"><input id="otp" inputmode="numeric" maxlength="6" placeholder="123456"><button type="button" id="verifyOtp">Verify</button></div></div>
+            <div class="row">
+              <div><label for="gender">Gender</label><select id="gender"><option value="">Choose one</option><option selected>Female</option><option>Male</option><option>Other</option></select></div>
+              <div><label for="dob">Date of birth</label><input id="dob" type="date" value="1998-06-14"></div>
+            </div>
+            <p class="status" id="profileStatus" role="status"></p>
+            <button class="save" type="submit">Save details</button>
+          </form>
+        </section>
+
+        <section class="card" id="family">
+          <div class="family-head"><h2>Family members</h2><button class="add" type="button" id="addFamily">+ Add member</button></div>
+          <p id="familyEmpty" hidden></p><div id="familyList"></div>
+        </section>
+
+        <section class="card" id="notifications">
+          <h2>Notifications</h2>
+          <div class="toggle-row"><span>SMS confirmations</span><input class="toggle" type="checkbox" data-notification="sms" checked></div>
+          <div class="toggle-row"><span>Email reminders</span><input class="toggle" type="checkbox" data-notification="email" checked></div>
+          <div class="toggle-row"><span>Live token alerts</span><input class="toggle" type="checkbox" data-notification="token" checked></div>
+          <div class="toggle-row"><span>Leave and reschedule alerts</span><input class="toggle" type="checkbox" data-notification="leave"></div>
+        </section>
+
+        <section class="card" id="security">
+          <h2>Account security</h2>
+          <form id="passwordForm" novalidate>
+            <div class="row"><div><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password"></div><div><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8"></div></div>
+            <label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password">
+            <p class="status" id="securityStatus" role="status"></p>
+            <div class="security-actions"><button class="save" type="submit">Change password</button><button class="secondary" type="button" id="logoutAll">Log out all devices</button><button class="secondary danger" type="button" id="deleteAccount">Request account deletion</button></div>
+          </form>
+        </section>
+      </div>
+    </div>
+    <footer><span>Right doctor. Right clinic. Right now.</span><span><a href="WhereismyDr. clinics and labs.html">Find care</a> · <a href="#">Help &amp; support</a></span></footer>
+  </main>
+
+  <dialog id="familyDialog" aria-labelledby="familyDialogTitle">
+    <h2 id="familyDialogTitle">Add family member</h2>
+    <form id="familyForm" novalidate>
+      <div class="row"><div><label for="memberName">Name</label><input id="memberName" required></div><div><label for="relation">Relation</label><input id="relation" placeholder="Parent, spouse, child"></div></div>
+      <div class="row"><div><label for="memberDob">Date of birth</label><input id="memberDob" type="date"></div><div><label for="memberAge">Age (if DOB unknown)</label><input id="memberAge" type="number" min="0" max="120"></div></div>
+      <div class="row"><div><label for="memberGender">Gender</label><select id="memberGender"><option value="">Choose one</option><option>Female</option><option>Male</option><option>Other</option></select></div><div><label for="memberPhone">Mobile (optional)</label><input id="memberPhone" type="tel"></div></div>
+      <p class="status" id="familyStatus" role="status"></p>
+      <div class="modal-actions"><button type="button" id="closeFamily">Cancel</button><button class="confirm" type="submit">Save member</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><input id="confirmInput" hidden><div class="modal-actions"><button type="button" id="confirmClose">Close</button><button class="danger" type="button" id="confirmAction">Confirm</button></div></dialog>
+
+  <script>
+    const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+    const storageKey="wimd-patient-profile";
+    let state={profile:{name:"Sample Patient",email:"patient@example.com",phone:"9000000000",city:"Delhi",gender:"Female",dob:"1998-06-14"},family:[{id:1,name:"Sample Family Member",relation:"Parent",age:52,gender:"Female",phone:""}],mobileVerified:true};
+    try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||"{}")}}catch{}
+    let editingFamilyId=null;
+    const save=()=>localStorage.setItem(storageKey,JSON.stringify(state));
+    const ageFromDob=dob=>{const d=new Date(dob),n=new Date();return n.getFullYear()-d.getFullYear()-((n.getMonth()<d.getMonth()||(n.getMonth()==d.getMonth()&&n.getDate()<d.getDate()))?1:0)};
+    function setStatus(el,text,type=""){el.textContent=text;el.className="status "+type}
+    function fillProfile(){const p=state.profile;["name","email","phone","city","gender","dob"].forEach(k=>$("#"+k).value=p[k]||"");$("#sideName").textContent=p.name;$("#sideEmail").textContent=p.email;$("#photoAvatar").textContent=p.name.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase()}
+    function renderFamily(){const list=$("#familyList");list.textContent="";state.family.forEach(m=>{const item=document.createElement("div");item.className="family-item";item.innerHTML=`<div class="family-avatar">${m.name[0].toUpperCase()}</div><div class="family-info"><b>${m.name}</b><small>${m.relation} · ${(m.dob?ageFromDob(m.dob):m.age)||"Age not set"} years · ${m.gender}${m.phone?" · "+m.phone:""}</small></div>`;const actions=document.createElement("div");actions.className="family-actions";const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>openFamily(m);const remove=document.createElement("button");remove.textContent="Remove";remove.className="remove";remove.onclick=()=>{state.family=state.family.filter(x=>x.id!==m.id);save();renderFamily()};actions.append(edit,remove);item.append(actions);list.append(item)});$("#familyEmpty").hidden=state.family.length>0;if(!state.family.length){$("#familyEmpty").hidden=false;$("#familyEmpty").textContent="No family members yet."}}
+    function openFamily(member=null){editingFamilyId=member?.id||null;$("#familyDialogTitle").textContent=member?"Edit family member":"Add family member";["memberName","relation","memberDob","memberAge","memberGender","memberPhone"].forEach(id=>$("#"+id).value="");if(member){$("#memberName").value=member.name;$("#relation").value=member.relation;$("#memberDob").value=member.dob||"";$("#memberAge").value=member.age||"";$("#memberGender").value=member.gender;$("#memberPhone").value=member.phone||""}setStatus($("#familyStatus"),"");$("#familyDialog").showModal()}
+    function confirm(title,text,action,requiresDelete=false){$("#confirmTitle").textContent=title;$("#confirmText").textContent=text;const input=$("#confirmInput");input.hidden=!requiresDelete;input.value="";$("#confirmAction").onclick=()=>{if(requiresDelete&&input.value.trim().toUpperCase()!=="DELETE")return setStatus($("#securityStatus"),"Type DELETE to confirm.","error");action();$("#confirmDialog").close()};$("#confirmDialog").showModal()}
+
+    $$(".menu button").forEach(b=>b.onclick=()=>{$$(".menu button").forEach(x=>x.classList.remove("active"));b.classList.add("active");$("#"+b.dataset.target).scrollIntoView({behavior:"smooth",block:"start"})});
+    $("#theme").onclick=()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";document.body.style.filter=root.dataset.theme==="dark"?"invert(.88) hue-rotate(180deg)":""};
+    $("#profileForm").onsubmit=e=>{e.preventDefault();const p={name:$("#name").value.trim(),email:$("#email").value.trim(),phone:$("#phone").value.replace(/\D/g,""),city:$("#city").value.trim(),gender:$("#gender").value,dob:$("#dob").value};if(p.name.length<2)return setStatus($("#profileStatus"),"Enter your full name.","error");if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(p.email))return setStatus($("#profileStatus"),"Enter a valid email address.","error");if(!/^[6-9]\\d{9}$/.test(p.phone))return setStatus($("#profileStatus"),"Enter a valid 10-digit mobile number.","error");if(p.dob&&p.dob>new Date().toLocaleDateString("en-CA"))return setStatus($("#profileStatus"),"Date of birth cannot be in the future.","error");if(p.phone!==state.profile.phone&&!state.mobileVerified)return setStatus($("#profileStatus"),"Verify the new mobile number with OTP.","error");state.profile=p;state.mobileVerified=true;save();fillProfile();setStatus($("#profileStatus"),"Details saved.","success")};
+    $("#phone").oninput=()=>{if($("#phone").value.replace(/\D/g,"")!==state.profile.phone){$("#otpArea").hidden=false;state.mobileVerified=false}else{$("#otpArea").hidden=true;state.mobileVerified=true}};
+    $("#sendOtp").onclick=()=>{const phone=$("#phone").value.replace(/\D/g,"");if(!/^[6-9]\\d{9}$/.test(phone))return setStatus($("#profileStatus"),"Enter a valid 10-digit mobile number.","error");let seconds=30;$("#sendOtp").disabled=true;const timer=setInterval(()=>{seconds--;$("#sendOtp").textContent=seconds?`Resend in ${seconds}s`:"Send OTP";if(!seconds){clearInterval(timer);$("#sendOtp").disabled=false}},1000);setStatus($("#profileStatus"),"Demo OTP sent. Use 123456.","success")};
+    $("#verifyOtp").onclick=()=>{$("#otp").value==="123456"?($("#otpArea").hidden=true,state.mobileVerified=true,setStatus($("#profileStatus"),"Mobile number verified.","success")):setStatus($("#profileStatus"),"Enter the demo OTP 123456.","error")};
+    $("#photo").onchange=e=>{const file=e.target.files[0];if(!file)return;if(!["image/jpeg","image/png"].includes(file.type)||file.size>2097152)return setStatus($("#profileStatus"),"Choose a JPG or PNG up to 2 MB.","error");const reader=new FileReader();reader.onload=()=>{$("#photoAvatar").style.backgroundImage=`url("${reader.result}")`;$("#photoAvatar").textContent=""};reader.readAsDataURL(file)};
+    $("#addFamily").onclick=()=>openFamily();
+    $("#closeFamily").onclick=()=>$("#familyDialog").close();
+    $("#familyForm").onsubmit=e=>{e.preventDefault();const name=$("#memberName").value.trim(),relation=$("#relation").value.trim(),dob=$("#memberDob").value,age=dob?ageFromDob(dob):$("#memberAge").value===""?null:Number($("#memberAge").value),gender=$("#memberGender").value,phone=$("#memberPhone").value.replace(/\D/g,"");if(name.length<2||!relation)return setStatus($("#familyStatus"),"Enter name and relation.","error");if(age===null||age<0||age>120||!gender)return setStatus($("#familyStatus"),"Enter age and gender.","error");if(phone&&!/^[6-9]\\d{9}$/.test(phone))return setStatus($("#familyStatus"),"Enter a valid mobile number or leave it empty.","error");const member={id:editingFamilyId||Date.now(),name,relation,dob:dob||null,age,gender,phone};if(editingFamilyId)state.family=state.family.map(m=>m.id===editingFamilyId?member:m);else state.family.push(member);save();renderFamily();$("#familyDialog").close()};
+    $$("[data-notification]").forEach(input=>{const key=input.dataset.notification;input.checked=state.notifications?.[key]??input.checked;input.onchange=()=>{state.notifications={...(state.notifications||{}),[key]:input.checked};save()}});
+    $("#passwordForm").onsubmit=e=>{e.preventDefault();const current=$("#currentPassword").value,newPassword=$("#newPassword").value,confirmPassword=$("#confirmPassword").value;if(!current)return setStatus($("#securityStatus"),"Enter your current password.","error");if(newPassword.length<8)return setStatus($("#securityStatus"),"Use at least 8 characters.","error");if(newPassword!==confirmPassword)return setStatus($("#securityStatus"),"Passwords do not match.","error");e.currentTarget.reset();setStatus($("#securityStatus"),"Password changed.","success")};
+    $("#logoutAll").onclick=()=>confirm("Log out everywhere","You will need to sign in again on every device.",()=>setStatus($("#securityStatus"),"Signed out on all devices.","success"));
+    $("#deleteAccount").onclick=()=>{const input=$("#confirmInput");input.hidden=false;input.placeholder="Type DELETE";confirm("Request account deletion","This will send an account deletion request. Type DELETE to confirm.",()=>{if(input.value.trim().toUpperCase()!=="DELETE")return setStatus($("#securityStatus"),"Type DELETE to confirm.","error");setStatus($("#securityStatus"),"Deletion request sent.","success")},true)};
+    $("#confirmClose").onclick=()=>$("#confirmDialog").close();
+    fillProfile();renderFamily();
+  </script>
+</body>
+</html>
