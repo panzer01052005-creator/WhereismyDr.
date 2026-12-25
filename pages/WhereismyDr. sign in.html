@@ -68,9 +68,10 @@ async function api(path,body){
  try{const r=await fetch(API+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));return{status:r.status,role:d.role||d.user?.role}}catch{return{status:0}}
 }
 function destination(role){
- if(role==='admin')return'../admin/dashboard.html';
- if(role==='receptionist')return'provider-reception.html';
- if(role!=='patient')return'provider-dashboard.html';
+ if(role==='admin')return'admin-dashboard.html';
+ if(role==='receptionist')return'WhereismyDr.%20reception%20queue.html';
+ if(role==='doctor')return'WhereismyDr.%20provider%20overview.html';
+ if(role!=='patient')return'WhereismyDr.%20provider%20overview.html';
  const r=new URLSearchParams(location.search).get('redirect')||'';
  if(r){
   const target=new URL(r,location.origin);

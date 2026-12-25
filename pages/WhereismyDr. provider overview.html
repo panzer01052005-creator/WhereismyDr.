@@ -91,8 +91,8 @@ function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
  if(role==='receptionist')nav.append(item('🧾','Reception queue',soon('Reception queue',19)));
- else{const o=item('🏠','Overview',()=>$('#shell').classList.remove('open'));o.setAttribute('aria-current','page');nav.append(o)}
- if(A){head('Facility');[['🏥','Facility profile',15],['🗂️','Departments',16],['🧑‍⚕️','Doctors',17],['👥','Staff',18],['🧾','Reception queue',19]].forEach(([i,t,n])=>{if(n!==16||f.type==='hospital')nav.append(item(i,t,soon(t,n)))})}
+ else{const o=item('🏠','Overview',()=>location.assign('WhereismyDr.%20provider%20overview.html'));o.setAttribute('aria-current','page');nav.append(o)}
+ if(A){head('Facility');[['🏥','Facility profile',15],['🗂️','Departments',16],['🧑‍⚕️','Doctors',17],['👥','Staff',18],['🧾','Reception queue',19]].forEach(([i,t,n])=>{if(n!==16||f.type==='hospital')nav.append(item(i,t,n===15?()=>location.assign('WhereismyDr.%20facility%20profile.html'):n===16?()=>location.assign('WhereismyDr.%20departments.html'):soon(t,n)))})}
  if(B){head('My practice');[['👤','My profile',20],['📍','My facilities',21],['🗓️','Schedule and fees',22],['🔢','My queue',23],['⭐','Reviews and stats',24]].forEach(([i,t,n])=>nav.append(item(i,t,soon(t,n))))}
  head('More');nav.append(item('🔎','View public profile',()=>say(f.verified?'The public profile page isn’t built yet.':'Your listing is hidden until it’s verified.')),item('❓','Help',()=>say('The help page isn’t built yet.')),item('🚪','Log out',logout));
  $('#type').textContent=f.type==='hospital'?'Hospital':'Clinic';$('#ver').textContent=f.verified?'✓ Verified':'Pending';$('#ver').className='badge'+(f.verified?'':' p');
@@ -102,8 +102,8 @@ function fill(d,f,role){
  if(A){const t=(d.walkIns||0)+(d.online||0);k.push(['Bookings today, all doctors',n(d.bookingsToday)],['Active doctors today',n(d.activeDoctors)],['Join requests',n(d.joinRequests)],['Walk-in to online',t?`${Math.round(d.walkIns/t*100)}:${100-Math.round(d.walkIns/t*100)}`:'–'])}
  if(B)k.push(['My patients today',n(d.patientsToday)],['My next token',d.nextToken?'#'+d.nextToken:'–'],['My pending visits',n(d.pendingAppointments)],['My average rating',d.avgRating?d.avgRating+' ★':'–']);
  $('#kpis').replaceChildren(...k.map(([l,v])=>{const c=el('div',l,'kpi');c.append(el('b',v));return c}));
- const acts=[['Open live queue',A?'Reception queue':'My queue',A?19:23],A&&['+ Add walk-in','Reception queue',19],B&&['Update availability or leave','Schedule and fees',22],A&&['Invite doctor','Doctors',17]].filter(Boolean);
- $('#acts').replaceChildren(...acts.map(([t,p,pg],i)=>{const b=el('button',t,i?'':'go');b.type='button';b.style.width='auto';b.style.margin=0;b.onclick=soon(p,pg);return b}));
+ const acts=[['Open live queue',A?'Reception queue':'My queue',A?19:23],A&&f.type==='hospital'&&['Manage departments','Departments',16],A&&['+ Add walk-in','Reception queue',19],B&&['Update availability or leave','Schedule and fees',22],A&&['Invite doctor','Doctors',17]].filter(Boolean);
+ $('#acts').replaceChildren(...acts.map(([t,p,pg],i)=>{const b=el('button',t,i?'':'go');b.type='button';b.style.width='auto';b.style.margin=0;b.onclick=pg===16?()=>location.assign('WhereismyDr.%20departments.html'):soon(p,pg);return b}));
  const rows=(box,list,text,empty)=>$(box).replaceChildren(...(list?.length?list.slice(0,5).map(x=>el('p',text(x))):[el('p',empty)]));
  rows('#queue',d.queue,q=>`#${q.token} ${q.patient}${A&&q.doctor?', '+q.doctor:''}`,'No one is waiting.');
  $('#nowbox').hidden=!A;rows('#docs',d.doctorsNow,x=>`${x.name}, Room ${x.room}`,'No doctors are active.');

@@ -94,8 +94,8 @@ function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
  if(role==='receptionist')nav.append(item('🧾','Reception queue',soon('Reception queue',19)));
- else{nav.append(item('🏠','Overview',()=>REPO?location.href='provider-dashboard.html':say('Overview opens from your repo copy.')))}
- if(A){head('Facility');[['🏥','Facility profile',15],['🗂️','Departments',16],['🧑‍⚕️','Doctors',17],['👥','Staff',18],['🧾','Reception queue',19]].forEach(([i,t,n])=>{if(n!==16||f.type==='hospital'){const P={15:'provider-facility.html',16:'provider-departments.html'},b=item(i,t,n===16?()=>$('#shell').classList.remove('open'):P[n]?()=>REPO?location.href=P[n]:say(t+' opens from your repo copy.'):soon(t,n));if(n===16)b.setAttribute('aria-current','page');nav.append(b)}})}
+ else{nav.append(item('🏠','Overview',()=>location.assign('WhereismyDr.%20provider%20overview.html')))}
+ if(A){head('Facility');[['🏥','Facility profile',15],['🗂️','Departments',16],['🧑‍⚕️','Doctors',17],['👥','Staff',18],['🧾','Reception queue',19]].forEach(([i,t,n])=>{if(n!==16||f.type==='hospital'){const P={15:'WhereismyDr.%20facility%20profile.html',16:'WhereismyDr.%20departments.html'},b=item(i,t,n===16?()=>$('#shell').classList.remove('open'):P[n]?()=>location.assign(P[n]):soon(t,n));if(n===16)b.setAttribute('aria-current','page');nav.append(b)}})}
  if(B){head('My practice');[['👤','My profile',20],['📍','My facilities',21],['🗓️','Schedule and fees',22],['🔢','My queue',23],['⭐','Reviews and stats',24]].forEach(([i,t,n])=>nav.append(item(i,t,soon(t,n))))}
  head('More');nav.append(item('🔎','View public profile',()=>say(f.verified?'The public profile page isn’t built yet.':'Your listing is hidden until it’s verified.')),item('❓','Help',()=>say('The help page isn’t built yet.')),item('🚪','Log out',logout));
  $('#type').textContent=f.type==='hospital'?'Hospital':'Clinic';$('#ver').textContent=f.verified?'✓ Verified':'Pending';$('#ver').className='badge'+(f.verified?'':' p');
