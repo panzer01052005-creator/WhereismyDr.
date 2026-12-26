@@ -1,12 +1,25 @@
 const jwt = require('jsonwebtoken');
 const { User, FacilityStaff, Facility, Doctor, DoctorFacility } = require('./models');
 
-function signIn(res, user) {
-  const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+function getJwtSecret() {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.VERCEL) {
+    return 'wmd-vercel-' + (process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'preview-secret');
+  }
+  throw new Error('Set JWT_SECRET before starting the server.');
+}
+
+function signIn(res, user, req) {
+  const token = jwt.sign({ sub: user.id, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
+  const isHttps = Boolean(
+    req?.secure ||
+    req?.headers?.['x-forwarded-proto'] === 'https' ||
+    (process.env.VERCEL && process.env.NODE_ENV === 'production')
+  );
   res.cookie('wimd_session', token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttps,
     maxAge: 7 * 24 * 60 * 60 * 1000
   });
 }
@@ -15,7 +28,7 @@ async function authenticate(req, res, next) {
   try {
     const token = req.cookies.wimd_session || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     if (!token) return res.status(401).json({ message: 'Sign in required.' });
-    const claims = jwt.verify(token, process.env.JWT_SECRET);
+    const claims = jwt.verify(token, getJwtSecret());
     const user = await User.findById(claims.sub);
     if (!user || user.status !== 'active') return res.status(403).json({ message: 'This account is unavailable.' });
     req.user = user;
@@ -41,11 +54,19 @@ async function facilityAccess(req, res, next) {
       return next();
     }
     if (req.user.role === 'solo_doctor') {
-      const [facility, doctor] = await Promise.all([Facility.findById(facilityId).select('ownerUserId'), Doctor.findOne({ userId: req.user.id }).select('_id')]);
-      if (String(facility?.ownerUserId) === req.user.id || (doctor && await DoctorFacility.exists({ doctorId: doctor.id, facilityId, status: 'active' }))) return next();
+      const [facility, doctor] = await Promise.all([
+        Facility.findById(facilityId).select('ownerUserId'),
+        Doctor.findOne({ userId: req.user.id }).select('_id')
+      ]);
+      if (
+        String(facility?.ownerUserId) === req.user.id ||
+        (doctor && await DoctorFacility.exists({ doctorId: doctor.id, facilityId, status: 'active' }))
+      ) {
+        return next();
+      }
     }
     res.status(403).json({ message: 'You do not have access to this facility.' });
   } catch (error) { next(error); }
 }
 
-module.exports = { signIn, authenticate, allow, facilityAccess };
+module.exports = { getJwtSecret, signIn, authenticate, allow, facilityAccess };

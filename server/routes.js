@@ -32,7 +32,13 @@ router.post('/auth/me/deletion-request', authenticate, async (req, res, next) =>
     next(error);
   }
 });
-const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false });
+const authLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, trustProxy: false }
+});
 const idOk = value => mongoose.isValidObjectId(value);
 const publicDoctor = d => ({
   id: d.id, name: d.userId?.name, email: d.userId?.email, specialty: d.specialty || d.specialtyId?.name,
@@ -98,27 +104,29 @@ router.post('/auth/verify-otp', authLimit, async (req, res, next) => {
     if (!user) return fail(res, 400, 'Invalid or expired code.');
     const saved = otpStore.get(`register:${user.id}`);
     if (!saved || saved.expires < Date.now() || saved.otp !== otp) return fail(res, 400, 'Invalid or expired code.');
-    user.status = 'active'; await user.save(); otpStore.delete(`register:${user.id}`); signIn(res, user);
+    user.status = 'active'; await user.save(); otpStore.delete(`register:${user.id}`); signIn(res, user, req);
     res.json({ role: user.role, user: { id: user.id, name: user.name, role: user.role } });
   } catch (error) { next(error); }
 });
 
 router.post('/auth/login', authLimit, async (req, res, next) => {
   try {
-    const { identifier, password } = req.body;
-    const normalized = String(identifier || '').toLowerCase();
-    const user = await User.findOne({ $or: [{ email: normalized }, { phone: identifier }, { name: identifier }] });
+    const rawId = req.body.identifier || req.body.email || req.body.phone || '';
+    const password = req.body.password;
+    const normalized = String(rawId).trim().toLowerCase();
+    const user = await User.findOne({ $or: [{ email: normalized }, { phone: rawId }, { name: rawId }] });
     if (!user || !(await bcrypt.compare(password || '', user.passwordHash))) return fail(res, 401, 'Email or password is incorrect.');
     if (user.status !== 'active') return fail(res, 403, 'This account is pending review or suspended.');
-    signIn(res, user);
-    res.json({ role: user.role, user: { id: user.id, name: user.name, role: user.role } });
+    signIn(res, user, req);
+    res.json({ role: user.role, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (error) { next(error); }
 });
 
 router.post('/auth/otp/send', authLimit, async (req, res, next) => {
   try {
-    const identifier = String(req.body.identifier || '').toLowerCase();
-    const user = await User.findOne({ $or: [{ email: identifier }, { phone: req.body.identifier }] });
+    const rawId = req.body.identifier || req.body.email || req.body.phone || '';
+    const identifier = String(rawId).toLowerCase();
+    const user = await User.findOne({ $or: [{ email: identifier }, { phone: rawId }] });
     if (!user || user.status !== 'active') return fail(res, 401, 'No active account matches that identifier.');
     const otp = String(crypto.randomInt(100000, 1000000));
     otpStore.set(`login:${user.id}`, { otp, expires: Date.now() + 5 * 60 * 1000 });
@@ -128,11 +136,12 @@ router.post('/auth/otp/send', authLimit, async (req, res, next) => {
 
 router.post('/auth/otp/verify', authLimit, async (req, res, next) => {
   try {
-    const identifier = String(req.body.identifier || '').toLowerCase();
-    const user = await User.findOne({ $or: [{ email: identifier }, { phone: req.body.identifier }] });
+    const rawId = req.body.identifier || req.body.email || req.body.phone || '';
+    const identifier = String(rawId).toLowerCase();
+    const user = await User.findOne({ $or: [{ email: identifier }, { phone: rawId }] });
     const saved = user && otpStore.get(`login:${user.id}`);
     if (!saved || saved.expires < Date.now() || saved.otp !== req.body.otp) return fail(res, 401, 'Invalid or expired code.');
-    otpStore.delete(`login:${user.id}`); signIn(res, user);
+    otpStore.delete(`login:${user.id}`); signIn(res, user, req);
     res.json({ role: user.role, user: { id: user.id, name: user.name, role: user.role } });
   } catch (error) { next(error); }
 });
