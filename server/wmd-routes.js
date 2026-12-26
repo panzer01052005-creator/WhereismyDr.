@@ -15,8 +15,10 @@ const {
   Review,
   Specialty,
   Symptom,
-  City
+  City,
+  Counter
 } = require('./models');
+const { getJwtSecret } = require('./auth');
 const {
   DoctorLiveMeta,
   FacilityLiveMeta,
@@ -86,7 +88,7 @@ function getGuestKey(req, res) {
 }
 
 async function resolveCurrentUser(req) {
-  const secret = process.env.JWT_SECRET;
+  const secret = getJwtSecret();
   const token = req.cookies?.wimd_session || req.cookies?.wmd_auth;
   if (!token || !secret) return null;
   try {
@@ -100,22 +102,64 @@ async function resolveCurrentUser(req) {
   }
 }
 
+async function allocateNextToken(doctorFacilityId, appointmentDate, minStart = 11) {
+  const counterKey = `token:${doctorFacilityId}:${appointmentDate}`;
+  const latestAppt = await Appointment.findOne({ doctorFacilityId, appointmentDate }).sort({ tokenNo: -1 }).lean();
+  const floorVal = Math.max(minStart, (latestAppt?.tokenNo || minStart - 1) + 1);
+  const existingCounter = await Counter.findOne({ key: counterKey }).lean();
+  if (!existingCounter || (existingCounter.value || 0) < floorVal - 1) {
+    await Counter.updateOne(
+      { key: counterKey },
+      { $max: { value: floorVal - 1 }, $setOnInsert: { key: counterKey } },
+      { upsert: true }
+    );
+  }
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const updated = await Counter.findOneAndUpdate(
+      { key: counterKey },
+      { $inc: { value: 1 } },
+      { returnDocument: 'after', upsert: true }
+    );
+    const candidate = Math.max(updated?.value || floorVal, floorVal + attempt);
+    const collision = await Appointment.exists({ doctorFacilityId, appointmentDate, tokenNo: candidate });
+    if (!collision) return candidate;
+  }
+  return floorVal + 50;
+}
+
 async function enrichDoctors(filter = {}) {
   const doctors = await Doctor.find({ status: 'active' }).populate('userId', 'name email phone').lean();
   const metas = await DoctorLiveMeta.find({}).lean();
   const dfs = await DoctorFacility.find({ status: 'active' }).populate('facilityId').lean();
 
   const metaByDoc = new Map(metas.map((m) => [String(m.doctorId), m]));
-  const dfByDoc = new Map();
+  const dfsByDoc = new Map();
   for (const df of dfs) {
     const key = String(df.doctorId);
-    if (!dfByDoc.has(key)) dfByDoc.set(key, df);
+    if (!dfsByDoc.has(key)) dfsByDoc.set(key, []);
+    dfsByDoc.get(key).push(df);
   }
 
   let list = doctors.map((doc) => {
     const meta = metaByDoc.get(String(doc._id)) || {};
-    const df = dfByDoc.get(String(doc._id)) || {};
+    const docDfs = dfsByDoc.get(String(doc._id)) || [];
+    const preferredDf = meta.doctorFacilityId
+      ? docDfs.find((x) => String(x._id) === String(meta.doctorFacilityId))
+      : null;
+    const df = preferredDf || docDfs[0] || {};
     const fac = df.facilityId && typeof df.facilityId === 'object' ? df.facilityId : null;
+    const allFacilities = docDfs
+      .filter((x) => x.facilityId && typeof x.facilityId === 'object')
+      .map((x) => ({
+        doctorFacilityId: String(x._id),
+        facilityId: String(x.facilityId._id),
+        name: x.facilityId.name,
+        type: x.facilityId.type,
+        locality: x.facilityId.locality,
+        address: x.facilityId.address,
+        consultationFee: x.consultationFee,
+        roomNo: x.roomNo || 'Room 101'
+      }));
 
     return {
       id: String(doc._id),
@@ -140,6 +184,7 @@ async function enrichDoctors(filter = {}) {
       consultationFee: df.consultationFee || 500,
       roomNo: df.roomNo || 'Room 101',
       weeklySchedule: df.weeklySchedule || [],
+      allFacilities,
       facility: fac
         ? {
             id: String(fac._id),
@@ -534,7 +579,10 @@ router.get('/facilities', async (req, res) => {
 
     let list = facs.map((f) => {
       const m = metaByFac.get(String(f._id)) || {};
-      const facDocs = docs.filter((d) => d.facility && d.facility.id === String(f._id));
+      const facDocs = docs.filter((d) =>
+        (d.facility && d.facility.id === String(f._id)) ||
+        (d.allFacilities || []).some((af) => af.facilityId === String(f._id))
+      );
       return {
         id: String(f._id),
         slug: m.slug || String(f._id),
@@ -603,7 +651,10 @@ router.get('/facilities/:idOrSlug', async (req, res) => {
     if (!fac) return res.status(404).json({ error: 'Clinic or hospital not found' });
 
     const allDocs = await enrichDoctors({});
-    const doctors = allDocs.filter((d) => d.facility && d.facility.id === String(fac._id));
+    const doctors = allDocs.filter((d) =>
+      (d.facility && d.facility.id === String(fac._id)) ||
+      (d.allFacilities || []).some((af) => af.facilityId === String(fac._id))
+    );
 
     res.json({
       facility: {
@@ -666,6 +717,7 @@ router.post('/bookings', async (req, res) => {
     const gk = getGuestKey(req, res);
     const {
       doctorId,
+      doctorFacilityId: requestedDfId,
       visitMode = 'in_clinic',
       appointmentDate = todayISO(0),
       timeSlot = 'Live Queue (Next)',
@@ -682,20 +734,23 @@ router.post('/bookings', async (req, res) => {
       return res.status(404).json({ error: 'Doctor slot profile not found' });
     }
 
-    const latestAppt = await Appointment.findOne({
-      doctorFacilityId: doctor.doctorFacilityId,
-      appointmentDate
-    }).sort({ tokenNo: -1 }).lean();
-    const baseToken = Math.max((doctor.servingToken || 10) + 1, (latestAppt?.tokenNo || 10) + 1);
+    const chosenFacility = requestedDfId
+      ? (doctor.allFacilities || []).find((af) => af.doctorFacilityId === String(requestedDfId))
+      : null;
+    const chosenDfId = chosenFacility ? chosenFacility.doctorFacilityId : doctor.doctorFacilityId;
+    const chosenFacilityName = chosenFacility?.name || doctor.facility?.name || 'Verified Clinic';
+    const baseFee = chosenFacility?.consultationFee || doctor.consultationFee;
+
+    const baseToken = await allocateNextToken(chosenDfId, appointmentDate, (doctor.servingToken || 10) + 1);
     const uniqueSuffix = crypto.randomBytes(3).toString('hex');
-    const slotKey = `${doctor.doctorFacilityId}_${appointmentDate}_${uniqueSuffix}`;
+    const slotKey = `${chosenDfId}_${appointmentDate}_${uniqueSuffix}`;
 
     const patientUserId = user?._id || (await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean())?._id;
-    const fee = visitMode === 'video' ? doctor.telehealthFee : doctor.consultationFee;
+    const fee = visitMode === 'video' ? doctor.telehealthFee : baseFee;
 
     const appt = await Appointment.create({
       patientId: patientUserId,
-      doctorFacilityId: doctor.doctorFacilityId,
+      doctorFacilityId: chosenDfId,
       appointmentDate,
       timeSlot: visitMode === 'live_queue' ? 'Live Queue (Instant)' : timeSlot,
       slotKey,
@@ -742,7 +797,7 @@ router.post('/bookings', async (req, res) => {
         videoRoomCode,
         doctorName: doctor.name,
         doctorSlug: doctor.slug,
-        facilityName: doctor.facility?.name || 'Verified Clinic'
+        facilityName: chosenFacilityName
       }
     });
   } catch (err) {
@@ -847,10 +902,25 @@ router.post('/bookings/:id/action', async (req, res) => {
     if (!ext) ext = await BookingExtension.create({ appointmentId: appt._id });
 
     if (action === 'push_back_one_slot') {
-      appt.tokenNo = (appt.tokenNo || 14) + 1;
+      const currentToken = appt.tokenNo || 14;
+      const laterAppts = await Appointment.find({
+        doctorFacilityId: appt.doctorFacilityId,
+        appointmentDate: appt.appointmentDate,
+        tokenNo: { $gt: currentToken }
+      }).select('tokenNo').lean();
+      const takenTokens = new Set(laterAppts.map((a) => a.tokenNo));
+      let nextToken = currentToken + 1;
+      while (takenTokens.has(nextToken)) nextToken += 1;
+      appt.tokenNo = nextToken;
       ext.pushedBackCount = (ext.pushedBackCount || 0) + 1;
       await appt.save();
       await ext.save();
+      const counterKey = `token:${appt.doctorFacilityId}:${appt.appointmentDate}`;
+      await Counter.updateOne(
+        { key: counterKey },
+        { $max: { value: nextToken }, $setOnInsert: { key: counterKey } },
+        { upsert: true }
+      );
     } else if (action === 'cancel') {
       appt.status = 'cancelled';
       await appt.save();
@@ -910,19 +980,28 @@ router.post('/reviews', async (req, res) => {
     const doc = await resolveDoctorRecord(resolvedDoctorId);
     if (!doc) return res.status(404).json({ error: 'Doctor not found' });
 
+    const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
     let reviewDoc = null;
+    let isNewRating = true;
     const authorId = user?._id || appt?.patientId || (await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean())?._id;
     if (authorId && appt) {
       reviewDoc = await Review.findOne({ appointmentId: appt._id });
-      if (!reviewDoc) {
+      if (reviewDoc) {
+        isNewRating = false;
+        reviewDoc.rating = numericRating;
+        reviewDoc.comment = String(comment || '').slice(0, 280);
+        reviewDoc.tags = vibeTags;
+        reviewDoc.status = 'visible';
+        await reviewDoc.save();
+      } else {
         reviewDoc = await Review.create({
           patientId: authorId,
           doctorId: doc.id,
           appointmentId: appt._id,
-          rating: Number(rating),
+          rating: numericRating,
           comment: String(comment || '').slice(0, 280),
           tags: vibeTags,
-          status: 'active'
+          status: 'visible'
         });
       }
     }
@@ -965,10 +1044,16 @@ router.post('/reviews', async (req, res) => {
       await liveMeta.save();
     }
 
-    // Update doctor's rating count
-    await Doctor.updateOne({ _id: doc.id }, { $inc: { ratingCount: 1 } });
+    // Update doctor's rating count & weighted average
+    if (isNewRating) {
+      const prevCount = Number(doc.ratingCount || 0);
+      const prevAvg = Number(doc.ratingAverage || 4.8);
+      const nextCount = prevCount + 1;
+      const nextAvg = Math.round(((prevAvg * prevCount + numericRating) / nextCount) * 10) / 10;
+      await Doctor.updateOne({ _id: doc.id }, { $set: { ratingCount: nextCount, ratingAverage: nextAvg } });
+    }
 
-    res.status(201).json({ ok: true, review: vibeMeta, doctorSlug: doc.slug });
+    res.status(201).json({ ok: true, review: vibeMeta, reviewId: reviewDoc ? String(reviewDoc._id) : null, doctorSlug: doc.slug });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1371,8 +1456,7 @@ router.post('/clinic/queue/walkin', async (req, res) => {
     if (!doc || !doc.doctorFacilityId) return res.status(404).json({ error: 'Doctor not found' });
 
     const today = todayISO(0);
-    const latest = await Appointment.findOne({ doctorFacilityId: doc.doctorFacilityId, appointmentDate: today }).sort({ tokenNo: -1 }).lean();
-    const nextToken = Math.max((doc.servingToken || 11) + 1, (latest?.tokenNo || 11) + 1);
+    const nextToken = await allocateNextToken(doc.doctorFacilityId, today, (doc.servingToken || 11) + 1);
     const demoPatient = await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean();
 
     const appt = await Appointment.create({
@@ -1380,7 +1464,7 @@ router.post('/clinic/queue/walkin', async (req, res) => {
       doctorFacilityId: doc.doctorFacilityId,
       appointmentDate: today,
       timeSlot: 'Walk-In',
-      slotKey: `${doc.doctorFacilityId}_${today}_WI_${Date.now()}`,
+      slotKey: `${doc.doctorFacilityId}_${today}_WI_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       tokenNo: nextToken,
       status: 'checked_in',
       patientSnapshot: { name: patientName.trim(), phone: patientPhone.trim(), relation: 'Self' },

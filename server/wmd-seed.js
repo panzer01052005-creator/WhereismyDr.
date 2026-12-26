@@ -869,13 +869,17 @@ async function runWmdSeed({ skipConnect = false, skipDisconnect = false } = {}) 
       await doc.save();
     }
 
-    const dept = await ensureDept(ds.facility._id, ds.deptName);
+    const isHospital = ds.facility.type === 'hospital';
+    const dept = isHospital ? await ensureDept(ds.facility._id, ds.deptName) : null;
+    if (!isHospital) {
+      await Department.deleteMany({ facilityId: ds.facility._id });
+    }
     let df = await DoctorFacility.findOne({ doctorId: doc._id, facilityId: ds.facility._id });
     if (!df) {
       df = await DoctorFacility.create({
         doctorId: doc._id,
         facilityId: ds.facility._id,
-        departmentId: dept._id,
+        ...(dept ? { departmentId: dept._id } : {}),
         consultationFee: ds.fee,
         roomNo: ds.roomNo,
         status: 'active',
@@ -883,6 +887,8 @@ async function runWmdSeed({ skipConnect = false, skipDisconnect = false } = {}) 
         maxPatientsPerSlot: 2
       });
     } else {
+      if (dept) df.departmentId = dept._id;
+      else df.departmentId = undefined;
       df.consultationFee = ds.fee;
       df.roomNo = ds.roomNo;
       df.status = 'active';
@@ -1167,6 +1173,179 @@ async function runWmdSeed({ skipConnect = false, skipDisconnect = false } = {}) 
         }
       ]);
     }
+  }
+
+  // RBAC Staff Accounts (Receptionist & Solo Doctor) + FacilityStaff links across all 5 facilities + Verified Reviews + Counter sync
+  const { FacilityStaff: FacilityStaffModel, Counter: CounterModel } = require('./models');
+  let providerHash = null;
+  try { providerHash = await require('bcryptjs').hash('Provider123!', 10); }
+  catch { try { providerHash = await require('bcrypt').hash('Provider123!', 10); } catch {} }
+
+  async function ensureRoleUser(name, email, phone, role) {
+    let u = await User.findOne({ email });
+    if (!u) {
+      u = await User.create({
+        name,
+        email,
+        phone,
+        passwordHash: providerHash || patientUser?.passwordHash,
+        role,
+        city: 'Meerut'
+      });
+    } else {
+      u.role = role;
+      if (providerHash) u.passwordHash = providerHash;
+      await u.save();
+    }
+    return u;
+  }
+
+  const receptionistUser = await ensureRoleUser('Priya Nair (Front Desk)', 'receptionist@whereismydoc.test', '+91 98110 22222', 'receptionist');
+  const soloDoctorUser = await ensureRoleUser('Dr. Rohan Kapoor (Solo Practice)', 'solo@whereismydoc.test', '+91 98110 44444', 'solo_doctor');
+
+  const staffFacilities = [cityHospital, eveningClinic, pulseUrgentClinic, medvaultLab, metroHospital].filter(Boolean);
+  for (const fac of staffFacilities) {
+    await FacilityStaffModel.updateOne(
+      { userId: receptionistUser._id, facilityId: fac._id },
+      { $setOnInsert: { userId: receptionistUser._id, facilityId: fac._id, permissions: ['manage_queue', 'view_appointments', 'check_in_walkin'], status: 'active' } },
+      { upsert: true }
+    );
+  }
+  if (eveningClinic && soloDoctorUser) {
+    await FacilityStaffModel.updateOne(
+      { userId: soloDoctorUser._id, facilityId: eveningClinic._id },
+      { $setOnInsert: { userId: soloDoctorUser._id, facilityId: eveningClinic._id, permissions: ['manage_queue', 'manage_schedule', 'reply_reviews'], status: 'active' } },
+      { upsert: true }
+    );
+  }
+
+  // Clean legacy unlinked ReviewVibeMeta entries before upserting canonical linked Reviews
+  await ReviewVibeMeta.deleteMany({ appointmentId: { $exists: false } });
+
+  // Canonical Reviews linked to completed appointments + ReviewVibeMeta
+  const reviewSpecs = [
+    {
+      doc: aanyaDoc,
+      df: aanyaDf,
+      slotSuffix: 'REV_AANYA_1',
+      tokenNo: 6,
+      date: todayISO(-4),
+      timeSlot: '11:00 AM',
+      reviewer: 'Ananya S.',
+      rating: 5,
+      comment: 'Explained a clear 3-step routine with zero expensive add-ons.',
+      vibeTags: ['Explains Clearly', 'No Pushy Upsells', 'On-Time'],
+      waitAccuracy: 'shorter',
+      waitReportedMins: 7
+    },
+    {
+      doc: aanyaDoc,
+      df: aanyaDf,
+      slotSuffix: 'REV_AANYA_2',
+      tokenNo: 7,
+      date: todayISO(-8),
+      timeSlot: '12:15 PM',
+      reviewer: 'Kshitij R.',
+      rating: 5,
+      comment: 'Walked in right on token call. Super friendly clinic vibe.',
+      vibeTags: ['Judgment-Free', 'Explains Clearly', 'Clean Clinic'],
+      waitAccuracy: 'exact',
+      waitReportedMins: 10
+    },
+    {
+      doc: kavyaDoc,
+      df: kavyaDf,
+      slotSuffix: 'REV_KAVYA_1',
+      tokenNo: 4,
+      date: todayISO(-5),
+      timeSlot: '04:30 PM',
+      reviewer: 'Verified Patient',
+      rating: 5,
+      comment: 'Felt genuinely heard and never rushed. Practical burnout & sleep steps.',
+      vibeTags: ['Judgment-Free', 'Explains Clearly', 'On-Time'],
+      waitAccuracy: 'exact',
+      waitReportedMins: 6
+    },
+    {
+      doc: rohanDoc,
+      df: rohanDf,
+      slotSuffix: 'REV_ROHAN_1',
+      tokenNo: 8,
+      date: todayISO(-6),
+      timeSlot: '06:00 PM',
+      reviewer: 'Aarav S.',
+      rating: 5,
+      comment: 'Fast evening check and honest fever recovery advice.',
+      vibeTags: ['Fair Fees', 'Explains Clearly', 'Clean Clinic'],
+      waitAccuracy: 'exact',
+      waitReportedMins: 12
+    }
+  ];
+
+  for (const rs of reviewSpecs) {
+    if (!patientUser || !rs.doc || !rs.df) continue;
+    const revSlotKey = `${rs.df._id}_${rs.date}_${rs.slotSuffix}`;
+    let revAppt = await Appointment.findOne({ slotKey: revSlotKey });
+    if (!revAppt) {
+      revAppt = await Appointment.create({
+        patientId: patientUser._id,
+        doctorFacilityId: rs.df._id,
+        appointmentDate: rs.date,
+        timeSlot: rs.timeSlot,
+        slotKey: revSlotKey,
+        tokenNo: rs.tokenNo,
+        status: 'completed',
+        patientSnapshot: { name: rs.reviewer, phone: '+91 98110 12345', relation: 'Self' },
+        reason: 'Verified Consultation',
+        paymentMethod: 'online',
+        feeSnapshot: 500,
+        source: 'online',
+        completedAt: new Date(Date.now() - 4 * 86400000)
+      });
+    }
+    let rev = await Review.findOne({ appointmentId: revAppt._id });
+    if (!rev) {
+      rev = await Review.create({
+        patientId: patientUser._id,
+        doctorId: rs.doc._id,
+        appointmentId: revAppt._id,
+        rating: rs.rating,
+        comment: rs.comment,
+        tags: rs.vibeTags,
+        status: 'visible'
+      });
+    }
+    await ReviewVibeMeta.updateOne(
+      { appointmentId: revAppt._id },
+      {
+        $set: {
+          reviewId: rev._id,
+          appointmentId: revAppt._id,
+          doctorId: rs.doc._id,
+          waitAccuracy: rs.waitAccuracy,
+          waitReportedMins: rs.waitReportedMins,
+          vibeTags: rs.vibeTags,
+          anonymous: rs.reviewer === 'Verified Patient',
+          reviewerName: rs.reviewer
+        }
+      },
+      { upsert: true }
+    );
+  }
+
+  // Sync Counter tokens per (doctorFacilityId, appointmentDate) from existing appointments
+  const maxTokens = await Appointment.aggregate([
+    { $match: { tokenNo: { $gt: 0 } } },
+    { $group: { _id: { df: '$doctorFacilityId', date: '$appointmentDate' }, maxToken: { $max: '$tokenNo' } } }
+  ]);
+  for (const mt of maxTokens) {
+    if (!mt._id?.df || !mt._id?.date) continue;
+    const key = `token:${mt._id.df}:${mt._id.date}`;
+    await CounterModel.updateOne(
+      { key },
+      { $max: { value: mt.maxToken }, $setOnInsert: { key } },
+      { upsert: true }
+    );
   }
 
   // Sample Clinic Holiday & Partner Onboarding Application

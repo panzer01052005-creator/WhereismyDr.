@@ -1,4 +1,4 @@
-require('dotenv').config();
+if (!process.env.VERCEL) require('dotenv').config();
 const os = require('os');
 const path = require('path');
 const express = require('express');

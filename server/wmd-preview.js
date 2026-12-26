@@ -545,18 +545,176 @@ function buildBookingView(store, b) {
   };
 }
 
-router.get('/health', (_req, res) => res.json({ status: 'ok', mode: 'preview' }));
-router.post('/auth/login', (req, res) => {
+function getDemoUsers(store) {
+  return {
+    'patient@whereismydoc.test': store.user,
+    'receptionist@whereismydoc.test': {
+      id: 'preview-receptionist',
+      name: 'Priya Nair (Front Desk)',
+      email: 'receptionist@whereismydoc.test',
+      phone: '+91 98110 22222',
+      role: 'receptionist',
+      facilityId: 'fac-city-care',
+      city: 'Meerut',
+      familyMembers: [],
+      preferences: { theme: 'light', alertChannel: 'whatsapp' }
+    },
+    'doctor@whereismydoc.test': {
+      id: 'preview-doctor',
+      name: 'Dr. Aanya Mehta',
+      email: 'doctor@whereismydoc.test',
+      phone: '+91 98110 33333',
+      role: 'doctor',
+      facilityId: 'fac-city-care',
+      city: 'Meerut',
+      familyMembers: [],
+      preferences: { theme: 'light', alertChannel: 'whatsapp' }
+    },
+    'solo@whereismydoc.test': {
+      id: 'preview-solo',
+      name: 'Dr. Rohan Kapoor',
+      email: 'solo@whereismydoc.test',
+      phone: '+91 98110 44444',
+      role: 'solo_doctor',
+      facilityId: 'fac-evening-care',
+      city: 'Meerut',
+      familyMembers: [],
+      preferences: { theme: 'light', alertChannel: 'whatsapp' }
+    },
+    'admin@whereismydoc.test': {
+      id: 'preview-admin',
+      name: 'Platform Admin',
+      email: 'admin@whereismydoc.test',
+      phone: '+91 98110 55555',
+      role: 'admin',
+      city: 'Meerut',
+      familyMembers: [],
+      preferences: { theme: 'light', alertChannel: 'whatsapp' }
+    }
+  };
+}
+
+function resolvePreviewUser(req, store) {
+  const cookieEmail = req.cookies?.wmd_preview_user;
+  if (!cookieEmail) return null;
+  if (cookieEmail === 'logged_out') return null;
+  const users = getDemoUsers(store);
+  if (users[cookieEmail]) return users[cookieEmail];
+  if (store.registeredUsers && store.registeredUsers[cookieEmail]) {
+    return store.registeredUsers[cookieEmail];
+  }
+  return { ...store.user, email: cookieEmail };
+}
+
+function setPreviewCookie(res, req, email) {
+  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
+  res.cookie('wmd_preview_user', email, {
+    httpOnly: false,
+    sameSite: 'lax',
+    secure: isSecure,
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  });
+}
+
+router.get('/health', (_req, res) => res.json({ status: 'ok', mode: 'preview', database: 'in-memory-preview' }));
+
+router.get('/auth/me', (req, res) => {
   const s = getStore();
-  res.json({ user: s.user, previewMode: true });
+  const u = resolvePreviewUser(req, s);
+  if (!u) {
+    return res.json({
+      authenticated: false,
+      user: null,
+      previewMode: true
+    });
+  }
+  res.json({
+    authenticated: true,
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    city: u.city,
+    role: u.role,
+    preferences: u.preferences || {},
+    facilities: u.facilityId ? [s.facilities.find((f) => f.id === u.facilityId)].filter(Boolean) : [],
+    user: u,
+    previewMode: true
+  });
 });
 
-router.get('/wmd/bootstrap', (_req, res) => {
+router.patch('/auth/me', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s) || s.user;
+  if (req.body?.name) u.name = String(req.body.name).trim();
+  if (req.body?.city) u.city = String(req.body.city).trim();
+  if (req.body?.preferences) u.preferences = { ...(u.preferences || {}), ...req.body.preferences };
+  res.json({ ...u, user: u, previewMode: true });
+});
+
+router.post('/auth/login', (req, res) => {
+  const s = getStore();
+  const raw = String(req.body?.email || req.body?.phone || req.body?.identifier || 'patient@whereismydoc.test').trim().toLowerCase();
+  const users = getDemoUsers(s);
+  let user = users[raw] || (s.registeredUsers && s.registeredUsers[raw]);
+  if (!user) {
+    if (raw.includes('admin')) user = users['admin@whereismydoc.test'];
+    else if (raw.includes('recep') || raw.includes('desk')) user = users['receptionist@whereismydoc.test'];
+    else if (raw.includes('solo')) user = users['solo@whereismydoc.test'];
+    else if (raw.includes('doc')) user = users['doctor@whereismydoc.test'];
+    else user = users['patient@whereismydoc.test'];
+  }
+  setPreviewCookie(res, req, user.email);
+  res.json({ role: user.role, user, previewMode: true });
+});
+
+router.post('/auth/register', (req, res) => {
+  const s = getStore();
+  const { name = 'New Patient', email, phone = '+91 98110 99999', city = 'Meerut' } = req.body || {};
+  const cleanEmail = String(email || `user_${Date.now()}@whereismydoc.test`).trim().toLowerCase();
+  if (!s.registeredUsers) s.registeredUsers = {};
+  const newUser = {
+    id: 'preview-' + Date.now(),
+    name: String(name).trim(),
+    email: cleanEmail,
+    phone: String(phone).trim(),
+    role: 'patient',
+    city,
+    familyMembers: [],
+    preferences: { theme: 'light', alertChannel: 'whatsapp' }
+  };
+  s.registeredUsers[cleanEmail] = newUser;
+  setPreviewCookie(res, req, cleanEmail);
+  res.status(201).json({ user: newUser, previewMode: true });
+});
+
+router.post('/auth/otp/request', (req, res) => {
+  const id = req.body?.phone || req.body?.email || req.body?.identifier || '';
+  if (!id) return res.status(400).json({ error: 'Phone or email is required' });
+  res.json({ ok: true, otpSent: true, demoOtp: '4821', message: 'Demo OTP dispatched (Use 4821)' });
+});
+
+router.post('/auth/otp/verify', (req, res) => {
+  const s = getStore();
+  const u = s.user;
+  setPreviewCookie(res, req, u.email);
+  res.json({ user: u, previewMode: true });
+});
+
+router.post('/auth/logout', (req, res) => {
+  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
+  res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isSecure });
+  res.clearCookie('wimd_session', { sameSite: 'lax', secure: isSecure });
+  res.json({ ok: true, previewMode: true });
+});
+
+router.get('/wmd/bootstrap', (req, res) => {
+  const s = getStore();
+  const u = resolvePreviewUser(req, s);
   const active = s.bookings.find((b) => ['confirmed', 'checked_in'].includes(b.status) && b.patientSnapshot.name.includes('Aarav')) || s.bookings[0];
   const doc = s.doctors.find((d) => d.slug === active?.doctorSlug) || s.doctors[0];
   res.json({
-    user: null,
+    user: u,
     activeQueue: active ? { bookingId: active.id, tokenNo: active.tokenNo, servingToken: doc.servingToken, doctorName: doc.name, facilityName: doc.facility.name, timeSlot: active.timeSlot, waitMins: doc.currentWaitMins } : null,
     cities: [{ name: 'Meerut' }, { name: 'Delhi NCR' }, { name: 'Bengaluru' }, { name: 'Mumbai' }]
   });
@@ -732,8 +890,9 @@ router.post('/wmd/reviews', (req, res) => {
   res.status(201).json({ ok: true, doctorSlug: doc.slug });
 });
 
-router.get('/wmd/dashboard', (_req, res) => {
+router.get('/wmd/dashboard', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
   const appointments = s.bookings.map((b) => {
     const d = s.doctors.find((x) => x.slug === b.doctorSlug) || s.doctors[0];
     return { ...b, doctorId: d.id, doctorSlug: d.slug, doctorName: d.name, specialty: d.specialty, doctorPhoto: d.photo, facilityName: d.facility.name, servingToken: d.servingToken, currentWaitMins: d.currentWaitMins };
@@ -743,7 +902,7 @@ router.get('/wmd/dashboard', (_req, res) => {
     const d = s.doctors.find((x) => x.id === item.doctorId);
     return d ? { ...d, listName: item.listName } : null;
   }).filter(Boolean);
-  res.json({ isAuthenticated: false, user: s.user, spotlight, appointments, savedDoctors, records: s.records });
+  res.json({ isAuthenticated: Boolean(u), user: u || s.user, spotlight, appointments, savedDoctors, records: s.records });
 });
 
 router.post('/wmd/saved', (req, res) => {
@@ -816,7 +975,10 @@ router.get('/wmd/clinic/queue', (req, res) => {
   const s = getStore();
   const slug = req.query.doctorSlug || 'dr-aanya-mehta';
   const doc = s.doctors.find((d) => d.slug === slug || d.id === slug) || s.doctors[0];
-  const queue = s.bookings.filter((b) => b.doctorSlug === doc.slug).map((q) => ({ id: q.id, tokenNo: q.tokenNo, patientName: q.patientSnapshot.name, reason: q.reason, timeSlot: q.timeSlot, source: q.source || 'online', status: q.status }));
+  const queue = s.bookings
+    .filter((b) => b.doctorSlug === doc.slug)
+    .sort((a, b) => (a.tokenNo || 0) - (b.tokenNo || 0))
+    .map((q) => ({ id: q.id, tokenNo: q.tokenNo, patientName: q.patientSnapshot.name, reason: q.reason, timeSlot: q.timeSlot, source: q.source || 'online', status: q.status }));
   res.json({
     doctors: s.doctors.map((d) => ({ id: d.id, slug: d.slug, name: d.name, specialty: d.specialty })),
     doctor: doc,
@@ -871,6 +1033,191 @@ router.delete('/wmd/clinic/holidays/:id', (req, res) => {
   const s = getStore();
   s.holidays = s.holidays.filter((h) => h._id !== req.params.id);
   res.json({ ok: true });
+});
+
+// LEGACY REST API COMPATIBILITY ROUTES (PREVENT UNCONFIGURED MONGOOSE FALL-THROUGH ON VERCEL)
+router.get('/users/family-members', (req, res) => {
+  const s = getStore();
+  const u = resolvePreviewUser(req, s) || s.user;
+  res.json({ familyMembers: u.familyMembers || [] });
+});
+
+router.post('/users/family-members', (req, res) => {
+  const s = getStore();
+  const u = resolvePreviewUser(req, s) || s.user;
+  const { name, relation = 'Family', age, gender } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'Name is required' });
+  u.familyMembers = [...(u.familyMembers || []), { name: String(name).trim(), relation, age: age ? Number(age) : undefined, gender }];
+  res.status(201).json({ familyMembers: u.familyMembers });
+});
+
+router.delete('/users/family-members/:index', (req, res) => {
+  const s = getStore();
+  const u = resolvePreviewUser(req, s) || s.user;
+  const idx = Number(req.params.index);
+  if (!Number.isNaN(idx) && u.familyMembers && idx >= 0 && idx < u.familyMembers.length) {
+    u.familyMembers.splice(idx, 1);
+  }
+  res.json({ familyMembers: u.familyMembers || [] });
+});
+
+router.get('/search/suggestions', (req, res) => {
+  const s = getStore();
+  const q = String(req.query.q || '').toLowerCase().trim();
+  const suggestions = [
+    ...s.doctors.map((d) => ({ type: 'doctor', label: d.name, sublabel: d.specialty, slug: d.slug })),
+    ...s.specialties.map((sp) => ({ type: 'specialty', label: sp.name, slug: sp.slug })),
+    ...s.facilities.map((f) => ({ type: 'facility', label: f.name, sublabel: f.locality, slug: f.slug }))
+  ].filter((item) => !q || `${item.label} ${item.sublabel || ''}`.toLowerCase().includes(q));
+  res.json({ suggestions: suggestions.slice(0, 10) });
+});
+
+router.get('/search', (req, res) => {
+  const s = getStore();
+  const doctors = filterDoctors(s, req.query);
+  const q = String(req.query.q || '').toLowerCase().trim();
+  const facilities = s.facilities.filter((f) => !q || `${f.name} ${f.locality} ${f.city}`.toLowerCase().includes(q));
+  res.json({
+    doctors,
+    facilities,
+    specialties: s.specialties,
+    cities: ['Meerut', 'Delhi NCR', 'Bengaluru', 'Mumbai'],
+    count: doctors.length
+  });
+});
+
+router.get('/doctors', (req, res) => {
+  const list = filterDoctors(getStore(), req.query);
+  res.json({ doctors: list, count: list.length });
+});
+
+router.get('/doctors/:id', (req, res) => {
+  const s = getStore();
+  const d = s.doctors.find((x) => x.id === req.params.id || x.slug === req.params.id);
+  if (!d) return res.status(404).json({ error: 'Doctor not found' });
+  const reviews = s.reviews.filter((r) => r.doctorSlug === d.slug);
+  res.json({ doctor: d, reviews, slots: ['11:45 AM', '12:15 PM', '02:00 PM', '05:15 PM'] });
+});
+
+router.get('/facilities/meta/specialties', (_req, res) => {
+  const s = getStore();
+  res.json({ specialties: s.specialties, cities: [{ name: 'Meerut' }, { name: 'Delhi NCR' }, { name: 'Bengaluru' }, { name: 'Mumbai' }] });
+});
+
+router.get('/facilities', (req, res) => {
+  const s = getStore();
+  let list = s.facilities.map((f) => ({
+    ...f,
+    departments: f.type === 'hospital' ? ['Dermatology', 'General Medicine', 'Cardiology', 'Emergency & Trauma'] : [],
+    doctors: s.doctors.filter((d) => d.facility.id === f.id)
+  }));
+  if (req.query.type) list = list.filter((f) => f.type === req.query.type || f.category === req.query.type);
+  res.json({ facilities: list });
+});
+
+router.get('/facilities/:id', (req, res) => {
+  const s = getStore();
+  const f = s.facilities.find((x) => x.id === req.params.id || x.slug === req.params.id);
+  if (!f) return res.status(404).json({ error: 'Facility not found' });
+  res.json({
+    facility: {
+      ...f,
+      departments: f.type === 'hospital' ? ['Dermatology', 'General Medicine', 'Cardiology', 'Emergency & Trauma'] : []
+    },
+    doctors: s.doctors.filter((d) => d.facility.id === f.id)
+  });
+});
+
+router.get('/appointments', (_req, res) => {
+  const s = getStore();
+  res.json({ appointments: s.bookings.map((b) => buildBookingView(s, b)) });
+});
+
+router.get('/appointments/my', (_req, res) => {
+  const s = getStore();
+  res.json({ appointments: s.bookings.map((b) => buildBookingView(s, b)) });
+});
+
+router.post('/appointments/hold', (req, res) => {
+  res.status(201).json({
+    holdId: 'hold-' + crypto.randomBytes(4).toString('hex'),
+    expiresAt: new Date(Date.now() + 7 * 60 * 1000).toISOString(),
+    previewMode: true,
+    ...(req.body || {})
+  });
+});
+
+router.post('/appointments', (req, res) => {
+  const s = getStore();
+  const doc = s.doctors.find((d) => d.id === req.body?.doctorId || d.slug === req.body?.doctorId) || s.doctors[0];
+  const tokenNo = Math.max(doc.servingToken + doc.queueCount + 1, 15);
+  doc.queueCount += 1;
+  const b = {
+    id: 'bk-' + crypto.randomBytes(4).toString('hex'),
+    tokenNo,
+    status: 'confirmed',
+    visitMode: req.body?.visitMode || 'in_clinic',
+    appointmentDate: req.body?.appointmentDate || todayISO(0),
+    timeSlot: req.body?.timeSlot || '12:15 PM',
+    feeSnapshot: doc.consultationFee,
+    paymentMethod: req.body?.paymentMethod || 'clinic',
+    patientSnapshot: { name: req.body?.patientName || s.user.name, phone: req.body?.patientPhone || s.user.phone, relation: 'Self' },
+    reason: req.body?.reason || 'Consultation',
+    doctorSlug: doc.slug,
+    source: req.body?.source || 'online'
+  };
+  s.bookings.unshift(b);
+  res.status(201).json({ appointment: buildBookingView(s, b) });
+});
+
+router.patch('/appointments/:id/status', (req, res) => {
+  const s = getStore();
+  const b = s.bookings.find((x) => x.id === req.params.id);
+  if (!b) return res.status(404).json({ error: 'Appointment not found' });
+  b.status = req.body?.status || b.status;
+  res.json({ appointment: buildBookingView(s, b) });
+});
+
+router.post('/appointments/:id/cancel', (req, res) => {
+  const s = getStore();
+  const b = s.bookings.find((x) => x.id === req.params.id);
+  if (!b) return res.status(404).json({ error: 'Appointment not found' });
+  b.status = 'cancelled';
+  res.json({ ok: true, appointment: buildBookingView(s, b) });
+});
+
+router.get('/reviews', (req, res) => {
+  const s = getStore();
+  const list = req.query.doctorSlug ? s.reviews.filter((r) => r.doctorSlug === req.query.doctorSlug) : s.reviews;
+  res.json({ reviews: list });
+});
+
+router.post('/reviews', (req, res) => {
+  const s = getStore();
+  const { doctorId, doctorSlug, rating = 5, comment = '', vibeTags = [] } = req.body || {};
+  const doc = s.doctors.find((d) => d.id === doctorId || d.slug === (doctorSlug || doctorId)) || s.doctors[0];
+  const rev = { id: 'rev-' + Date.now(), doctorSlug: doc.slug, author: s.user.name, rating, comment, vibeTags, status: 'visible' };
+  s.reviews.unshift(rev);
+  res.status(201).json({ review: rev });
+});
+
+router.get('/admin/overview', (_req, res) => {
+  const s = getStore();
+  res.json({
+    counts: {
+      doctors: s.doctors.length,
+      facilities: s.facilities.length,
+      appointments: s.bookings.length,
+      reviews: s.reviews.length
+    },
+    facilities: s.facilities,
+    doctors: s.doctors,
+    partners: s.partners
+  });
+});
+
+router.use((_req, res) => {
+  res.status(404).json({ error: 'Preview API endpoint not found', previewMode: true });
 });
 
 module.exports = router;
