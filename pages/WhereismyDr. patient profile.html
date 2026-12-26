@@ -47,7 +47,7 @@
   </nav>
 
   <main class="wrap">
-    <div class="page-head"><h1>My profile</h1><div class="page-actions"><a class="back" href="WhereismyDr. my appointments.html">Appointment history</a><a class="back" href="WhereismyDr. patient dashboard.html">Back to dashboard</a></div></div>
+    <div class="page-head"><h1>My profile</h1><div class="page-actions"><a class="back" href="WhereismyDr. my appointments.html">Appointment history</a><a class="back" href="WhereismyDr. patient dashboard.html">Back to dashboard</a><button type="button" class="back" id="profileLogoutBtn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="border-color:#fecaca;color:#b42318">🚪 Log out</button></div></div>
     <div class="grid">
       <aside>
         <section class="card profile-card">
@@ -211,7 +211,7 @@
       $$('[data-notification]').forEach(item=>preferences[keys[item.dataset.notification]]=item.checked);
       const r=await request('PATCH','/api/auth/me',{preferences});if(!r.ok)setStatus($('#profileStatus'),r.data.message||'Could not save notification preferences.','error');
     });
-    $('#logoutAll').onclick=async()=>{await request('POST','/api/auth/logout');location.assign('WhereismyDr.%20sign%20in.html')};
+    $('#logoutAll').onclick=async()=>{await request('POST','/api/auth/logout');location.assign('/login?loggedOut=1')};
     $('#deleteAccount').onclick=()=>confirm('Request account deletion','This will submit a request for review. Type DELETE to confirm.',async()=>{const input=$('#confirmInput');if(input.value.trim().toUpperCase()!=='DELETE')return setStatus($('#securityStatus'),'Type DELETE to confirm.','error');const r=await request('POST','/api/auth/me/deletion-request');if(!r.ok)return setStatus($('#securityStatus'),'Could not send your request.','error');setStatus($('#securityStatus'),'Account deletion requested.','success')},true);
     loadProfile();
   </script>
