@@ -65,7 +65,7 @@ main{display:block;max-width:980px;margin:0;padding:16px;background:none;border:
 <div id="dash"><div class="kpis" id="kpis"></div><div class="acts" id="acts"></div><div class="cols"><section class="box"><h2>Next in queue</h2><div id="queue"></div></section><section class="box" id="nowbox"><h2>Doctors active now</h2><div id="docs"></div></section></div></div>
 </main></div></div>
 <script>
-const API=''; // set to your server's address to leave demo mode
+const API='..';
 // Assumed: /api/auth/me returns {name, role, facilities:[{id,name,type,verified,role}]}. Server must enforce every role.
 const REPO=0,$=s=>document.querySelector(s);
 let U={},F=[],seq=0;

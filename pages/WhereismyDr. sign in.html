@@ -57,7 +57,7 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 </div>
 <dialog id="dlg" aria-label="Reset password"><form method="dialog" id="rf"><h2>Reset password</h2><label for="rid">Email or mobile number</label><input id="rid"><p id="rmsg" role="status"></p><button type="button" class="go" id="rsend">Send reset steps</button> <button class="link">Close</button></form></dialog>
 <script>
-const API=''; // set to your server's address, e.g. 'https://api.example.com', to leave demo mode
+const API='..';
 const REPO=0,$=s=>document.querySelector(s);
 let otpMode=false,sentTo='',fails=0,lockUntil=0,timer;
 $('#demo').hidden=!!API;
@@ -95,7 +95,7 @@ $('#f').onsubmit=async e=>{
  $('#submit').disabled=true;say('Signing in…');
  const r=await api(otpMode?'otp/verify':'login',{identifier:i,remember:$('#rem').checked,...(otpMode?{otp}:{password:pw})});
  $('#submit').disabled=false;
- if(r.status===200){fails=0;if(r.role==='patient')sessionStorage.setItem('wimdPatientAuthenticated','true');if(r.role==='doctor')sessionStorage.setItem('wimdProviderAuthenticated','true');const to=destination(r.role);return location.assign(to)}
+ if(r.status===200){fails=0;if(r.role==='patient')sessionStorage.setItem('wimdPatientAuthenticated','true');if(['doctor','solo_doctor','facility_admin','receptionist'].includes(r.role))sessionStorage.setItem('wimdProviderAuthenticated','true');const to=destination(r.role);return location.assign(to)}
  if(r.status===403)return say('This account is suspended. Contact support to restore access.',1);
  if(r.status===429||(r.status===401&&++fails>=5)){fails=0;lockUntil=Date.now()+60000;return say('Too many attempts. Wait a minute and try again.',1)}
  say(r.status===401?'Those details don’t match. Check them and try again.':'We can’t reach the server. Try again.',1);

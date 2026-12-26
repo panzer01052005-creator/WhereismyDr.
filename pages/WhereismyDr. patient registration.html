@@ -66,17 +66,16 @@ meter{width:100%;height:10px}.chk{display:flex;gap:8px;align-items:flex-start;fo
 </main>
 </div>
 <script>
-const API=''; // set to your server's address to leave demo mode
+const API='..';
 const REPO=0,$=s=>document.querySelector(s);
 let user=null,timer;
 $('#demo').hidden=!!API;
 const say=(m,err)=>{$('#msg').textContent=m;$('#msg').className=err?'err':''};
 const fail=(id,m)=>{say(m,1);$('#'+id).focus()};
 async function api(path,body){
- if(!API){if(body.email?.includes('taken'))return 409;return body.otp==='000000'?401:200}
- try{return(await fetch(API+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)})).status}catch{return 0}
+ try{const r=await fetch(API+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});return{status:r.status,data:await r.json().catch(()=>({}))}}catch{return{status:0,data:{}}}
 }
-const ok=s=>s>=200&&s<300;
+const ok=s=>s.status>=200&&s.status<300;
 function destination(){const r=new URLSearchParams(location.search).get('redirect')||'';return /^\/(?![\/\\])[\w\-\/?=&.%]*$/.test(r)?r:'/patient/dashboard'}
 function step(n){$('#f1').hidden=n!==1;$('#f2').hidden=n!==2}
 function countdown(){let n=30;const b=$('#send');b.disabled=true;clearInterval(timer);b.textContent=`Resend in ${n}s`;timer=setInterval(()=>{b.textContent=--n?`Resend in ${n}s`:'Resend code';if(!n){b.disabled=false;clearInterval(timer)}},1000)}
@@ -93,24 +92,24 @@ $('#f1').onsubmit=async e=>{
  if(pw.length<8)return fail('pw','Use at least 8 characters for your password.');
  if(pw!==$('#pw2').value)return fail('pw2','The two passwords don’t match.');
  if(!$('#terms').checked)return fail('terms','Please accept the Terms and Privacy Policy.');
- user={name:v('name'),phone:'+91'+phone,email:v('email').toLowerCase(),city:v('city')};
+ user={name:v('name'),phone:'+91'+phone,email:v('email').toLowerCase(),city:v('city'),acceptedTerms:true};
  const b=e.submitter;if(b)b.disabled=true;say('Sending your code…');
  const s=await api('register',{...user,password:pw});if(b)b.disabled=false;
- if(s===409)return duplicate();
- if(!ok(s))return say(s===429?'Too many attempts. Wait a minute and try again.':'We couldn’t register you. Try again shortly.',1);
- $('#to').textContent=`Enter the code sent for the mobile number ending ${phone.slice(-4)}.`;step(2);countdown();$('#otp').focus();say(API?'':'Demo: no code is sent. Type any 6 digits.');
+ if(s.status===409)return duplicate();
+ if(!ok(s))return say(s.status===429?'Too many attempts. Wait a minute and try again.':'We couldn’t register you. Try again shortly.',1);
+ $('#to').textContent=s.data.developmentCode?`Development verification code: ${s.data.developmentCode}`:`Enter the code sent for the mobile number ending ${phone.slice(-4)}.`;step(2);countdown();$('#otp').focus();
 };
 $('#f2').onsubmit=async e=>{
  e.preventDefault();const otp=$('#otp').value;
  if(!/^\d{6}$/.test(otp))return fail('otp','Enter the 6-digit code.');
  say('Checking…');const s=await api('verify-otp',{phone:user.phone,email:user.email,otp});
- if(s===409)return duplicate();
- if(!ok(s))return say(s===429?'Too many attempts. Wait a minute and try again.':s?'That code is wrong or has expired.':'We can’t reach the server. Try again.',1);
+ if(s.status===409)return duplicate();
+ if(!ok(s))return say(s.status===429?'Too many attempts. Wait a minute and try again.':s.status?'That code is wrong or has expired.':'We can’t reach the server. Try again.',1);
  $('#pw').value=$('#pw2').value='';
  if(API)return location.assign(destination());
  say(`Demo: the account would be created and you’d go to ${destination()}`);
 };
-$('#send').onclick=async()=>{countdown();const s=await api('otp/send',{identifier:user.phone});say(ok(s)?(API?'A new code is on its way.':'Demo: no code is sent.'):'We couldn’t resend the code.',!ok(s))};
+$('#send').onclick=async()=>{const s=await api('otp/send',{identifier:user.phone});countdown();say(s.data.developmentCode?`Development verification code: ${s.data.developmentCode}`:ok(s)?'A new code is on its way.':'We couldn’t resend the code.',!ok(s))};
 $('#back').onclick=()=>{step(1);$('#otp').value='';clearInterval(timer);say('')};
 document.addEventListener('click',e=>{
  if(e.target.closest('.logo')){location.href='index.html';return}

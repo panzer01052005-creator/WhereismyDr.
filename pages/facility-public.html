@@ -4,4 +4,25 @@
 <main class="w"><section class="hero"><h1>City Care Hospital <span class="badge">Verified</span></h1><p>Sector 12, Meerut • Open 24 hours • Emergency and ambulance available</p></section>
 <section class="section"><h2>Departments</h2><div class="tabs"><button class="active">All</button><button>Cardiology</button><button>Dermatology</button><button>Orthopedics</button></div>
 <div class="grid"><article class="card"><h3>Dr. Aanya Mehta</h3><p>Dermatology • Room 204</p><p>Today 9:00 AM–2:00 PM</p><span class="badge">Next slot 10:15 AM</span><div class="tabs"><a href="doctor-public.html">View profile</a><a class="active" href="WhereismyDr.%20book%20appointment.html">Book slot</a></div></article><article class="card"><h3>Dr. Rohan Kapoor</h3><p>Cardiology • Room 310</p><p>Today 10:00 AM–4:00 PM</p><span class="badge">Next slot 11:30 AM</span><div class="tabs"><a href="doctor-public.html">View profile</a><a class="active" href="WhereismyDr.%20book%20appointment.html">Book slot</a></div></article></div></section>
-<section class="section grid3"><article class="card"><h3>Hours</h3><p>Open 24 hours</p></article><article class="card"><h3>Insurance</h3><p>Star Health, HDFC ERGO, Ayushman</p></article><article class="card"><h3>Amenities</h3><p>Pharmacy • Lab • Parking • Wheelchair access</p></article></section></main></body></html>
+<section class="section grid3"><article class="card"><h3>Hours</h3><p>Open 24 hours</p></article><article class="card"><h3>Insurance</h3><p>Star Health, HDFC ERGO, Ayushman</p></article><article class="card"><h3>Amenities</h3><p>Pharmacy • Lab • Parking • Wheelchair access</p></article></section></main>
+<script>
+const facilityId=new URLSearchParams(location.search).get('facilityId');
+if(facilityId){
+ const $=s=>document.querySelector(s),facilityTitle=$('.hero h1'),facilityIntro=$('.hero p'),roster=document.querySelector('.section .grid'),departmentSection=document.querySelector('.section'),details=[...document.querySelectorAll('.grid3 .card')];
+ const addText=(tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node};
+ const load=async()=>{try{
+  const response=await fetch(`../api/facilities/${encodeURIComponent(facilityId)}`,{cache:'no-store'});if(!response.ok)throw new Error();const facility=await response.json();
+  document.title=`${facility.name} | WhereIsMyDoc`;facilityTitle.textContent=facility.name;const badge=document.createElement('span');badge.className='badge';badge.textContent='Verified';facilityTitle.append(' ',badge);
+  facilityIntro.textContent=`${facility.address}, ${facility.city}${facility.emergency24x7?' • 24/7 emergency':''}${facility.ambulancePhone?' • Ambulance '+facility.ambulancePhone:''}`;
+    const hospital=facility.type==='hospital';departmentSection.querySelector('h2').textContent=hospital?'Departments':'Doctors';departmentSection.querySelector('.tabs').hidden=!hospital;
+  const departments=facility.departments||[],doctors=facility.doctors||[];let active='';
+  const draw=()=>{roster.replaceChildren(...doctors.filter(d=>!active||d.department===active).map(doctor=>{const card=document.createElement('article');card.className='card';card.append(addText('h3',doctor.name),addText('p',`${doctor.specialty||'General practice'}${doctor.department?' • '+doctor.department:''} • Room ${doctor.roomNo||'—'}`),addText('p',`Consultation ₹${doctor.consultationFee}`),addText('span','Verified doctor','badge'));const actions=document.createElement('div');actions.className='tabs';const profile=document.createElement('a');profile.href=`/doctor/${encodeURIComponent(doctor.id)}`;profile.textContent='View profile';const booking=document.createElement('a');booking.className='active';booking.href=`/book/${encodeURIComponent(doctor.doctorFacilityId)}`;booking.textContent='Book slot';actions.append(profile,booking);card.append(actions);return card}));if(!roster.children.length)roster.append(addText('p','No doctors match this department.','muted'))};
+  if(hospital){const tabs=departmentSection.querySelector('.tabs');tabs.replaceChildren(...[{name:'All departments',id:''},...departments.map(d=>({name:d.name,id:d.id}))].map(d=>{const button=document.createElement('button');button.textContent=d.name;button.classList.toggle('active',d.id==='');button.onclick=()=>{active=d.id;tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===button));draw()};return button}))}
+  draw();
+  details[0].querySelector('p').textContent=facility.hours?.open&&facility.hours?.close?`${facility.hours.open}–${facility.hours.close}`:'Hours not provided';
+  details[1].querySelector('p').textContent=hospital?(facility.insurance||[]).join(', ')||'Insurance details not provided':'Not applicable to this clinic';
+  details[2].querySelector('p').textContent=(facility.amenities||[]).join(' • ')||'No amenities listed';
+ }catch{facilityTitle.textContent='Listing unavailable';facilityIntro.textContent='This facility is not currently available in the verified directory.';departmentSection.hidden=true}}
+ load();
+}
+</script></body></html>

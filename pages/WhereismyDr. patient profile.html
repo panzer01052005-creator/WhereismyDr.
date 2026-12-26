@@ -126,7 +126,7 @@
   <dialog id="confirmDialog" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><input id="confirmInput" hidden><div class="modal-actions"><button type="button" id="confirmClose">Close</button><button class="danger" type="button" id="confirmAction">Confirm</button></div></dialog>
 
   <script>
-    const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+    const API='..',$=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
     const storageKey="wimd-patient-profile";
     let state={profile:{name:"Sample Patient",email:"patient@example.com",phone:"9000000000",city:"Delhi",gender:"Female",dob:"1998-06-14"},family:[{id:1,name:"Sample Family Member",relation:"Parent",age:52,gender:"Female",phone:""}],mobileVerified:true};
     try{state={...state,...JSON.parse(localStorage.getItem(storageKey)||"{}")}}catch{}
@@ -135,7 +135,7 @@
     const ageFromDob=dob=>{const d=new Date(dob),n=new Date();return n.getFullYear()-d.getFullYear()-((n.getMonth()<d.getMonth()||(n.getMonth()==d.getMonth()&&n.getDate()<d.getDate()))?1:0)};
     function setStatus(el,text,type=""){el.textContent=text;el.className="status "+type}
     function fillProfile(){const p=state.profile;["name","email","phone","city","gender","dob"].forEach(k=>$("#"+k).value=p[k]||"");$("#sideName").textContent=p.name;$("#sideEmail").textContent=p.email;$("#photoAvatar").textContent=p.name.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase()}
-    function renderFamily(){const list=$("#familyList");list.textContent="";state.family.forEach(m=>{const item=document.createElement("div");item.className="family-item";item.innerHTML=`<div class="family-avatar">${m.name[0].toUpperCase()}</div><div class="family-info"><b>${m.name}</b><small>${m.relation} · ${(m.dob?ageFromDob(m.dob):m.age)||"Age not set"} years · ${m.gender}${m.phone?" · "+m.phone:""}</small></div>`;const actions=document.createElement("div");actions.className="family-actions";const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>openFamily(m);const remove=document.createElement("button");remove.textContent="Remove";remove.className="remove";remove.onclick=()=>{state.family=state.family.filter(x=>x.id!==m.id);save();renderFamily()};actions.append(edit,remove);item.append(actions);list.append(item)});$("#familyEmpty").hidden=state.family.length>0;if(!state.family.length){$("#familyEmpty").hidden=false;$("#familyEmpty").textContent="No family members yet."}}
+    function renderFamily(){const list=$("#familyList");list.textContent="";state.family.forEach(m=>{const item=document.createElement("div");item.className="family-item";item.innerHTML=`<div class="family-avatar">${m.name[0].toUpperCase()}</div><div class="family-info"><b>${m.name}</b><small>${m.relation} · ${(m.dob?ageFromDob(m.dob):m.age)||"Age not set"} years · ${m.gender}${m.phone?" · "+m.phone:""}</small></div>`;const actions=document.createElement("div");actions.className="family-actions";const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>openFamily(m);const remove=document.createElement("button");remove.textContent="Remove";remove.className="remove";remove.onclick=async()=>{const r=await request('DELETE',`/api/users/family-members/${encodeURIComponent(m.id)}`);if(!r.ok)return setStatus($('#familyStatus'),'Could not remove family member.','error');state.family=state.family.filter(x=>x.id!==m.id);renderFamily()};actions.append(edit,remove);item.append(actions);list.append(item)});$("#familyEmpty").hidden=state.family.length>0;if(!state.family.length){$("#familyEmpty").hidden=false;$("#familyEmpty").textContent="No family members yet."}}
     function openFamily(member=null){editingFamilyId=member?.id||null;$("#familyDialogTitle").textContent=member?"Edit family member":"Add family member";["memberName","relation","memberDob","memberAge","memberGender","memberPhone"].forEach(id=>$("#"+id).value="");if(member){$("#memberName").value=member.name;$("#relation").value=member.relation;$("#memberDob").value=member.dob||"";$("#memberAge").value=member.age||"";$("#memberGender").value=member.gender;$("#memberPhone").value=member.phone||""}setStatus($("#familyStatus"),"");$("#familyDialog").showModal()}
     function confirm(title,text,action,requiresDelete=false){$("#confirmTitle").textContent=title;$("#confirmText").textContent=text;const input=$("#confirmInput");input.hidden=!requiresDelete;input.value="";$("#confirmAction").onclick=()=>{if(requiresDelete&&input.value.trim().toUpperCase()!=="DELETE")return setStatus($("#securityStatus"),"Type DELETE to confirm.","error");action();$("#confirmDialog").close()};$("#confirmDialog").showModal()}
 
@@ -154,7 +154,65 @@
     $("#logoutAll").onclick=()=>confirm("Log out everywhere","You will need to sign in again on every device.",()=>setStatus($("#securityStatus"),"Signed out on all devices.","success"));
     $("#deleteAccount").onclick=()=>{const input=$("#confirmInput");input.hidden=false;input.placeholder="Type DELETE";confirm("Request account deletion","This will send an account deletion request. Type DELETE to confirm.",()=>{if(input.value.trim().toUpperCase()!=="DELETE")return setStatus($("#securityStatus"),"Type DELETE to confirm.","error");setStatus($("#securityStatus"),"Deletion request sent.","success")},true)};
     $("#confirmClose").onclick=()=>$("#confirmDialog").close();
-    fillProfile();renderFamily();
+    async function request(method,path,body){
+      try{const r=await fetch(API+path,{method,credentials:'include',headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)});return{ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))}}catch{return{ok:false,status:0,data:{}}}
+    }
+    async function loadFamily(){const r=await request('GET','/api/users/family-members');if(!r.ok)return false;state.family=r.data.map(m=>({id:m._id,name:m.name,relation:m.relation,dob:m.dateOfBirth?.slice(0,10),age:m.dateOfBirth?ageFromDob(m.dateOfBirth):null,gender:m.gender,phone:m.phone||''}));renderFamily();return true}
+    async function loadProfile(){
+      const r=await request('GET','/api/auth/me');
+      if(r.status===401)return location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname));
+      if(!r.ok)return setStatus($('#profileStatus'),'We could not load your profile. Reload to try again.','error');
+      state.profile={name:r.data.name||'',email:r.data.email||'',phone:(r.data.phone||'').replace(/^\+91/,''),city:r.data.city||'',gender:r.data.gender||'',dob:r.data.dateOfBirth?.slice(0,10)||''};
+      const p=r.data.preferences||{};state.notifications={sms:p.sms,email:p.email,token:p.liveToken,leave:p.scheduleChanges};
+      $$('[data-notification]').forEach(input=>{input.checked=state.notifications[input.dataset.notification]??input.checked});
+      state.mobileVerified=true;fillProfile();await loadFamily();
+    }
+    $('#profileForm').onsubmit=async e=>{
+      e.preventDefault();const p={name:$('#name').value.trim(),email:$('#email').value.trim(),phone:$('#phone').value.replace(/\D/g,''),city:$('#city').value.trim(),gender:$('#gender').value,dob:$('#dob').value};
+      if(p.name.length<2)return setStatus($('#profileStatus'),'Enter your full name.','error');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))return setStatus($('#profileStatus'),'Enter a valid email address.','error');
+      if(!/^[6-9]\d{9}$/.test(p.phone))return setStatus($('#profileStatus'),'Enter a valid 10-digit mobile number.','error');
+      if(p.phone!==state.profile.phone&&!state.mobileVerified)return setStatus($('#profileStatus'),'Verify the new mobile number with OTP.','error');
+      const r=await request('PATCH','/api/auth/me',{name:p.name,city:p.city,gender:p.gender,dateOfBirth:p.dob||null});
+      if(!r.ok)return setStatus($('#profileStatus'),r.data.message||'Could not save profile details.','error');
+      state.profile=p;fillProfile();setStatus($('#profileStatus'),'Details saved.','success');
+    };
+    $('#sendOtp').onclick=async()=>{
+      const phone=$('#phone').value.replace(/\D/g,'');if(!/^[6-9]\d{9}$/.test(phone))return setStatus($('#profileStatus'),'Enter a valid 10-digit mobile number.','error');
+      const r=await request('POST','/api/auth/me/phone/send',{phone:'+91'+phone});
+      if(!r.ok)return setStatus($('#profileStatus'),r.data.message||'Could not send a verification code.','error');
+      $('#otpArea').hidden=false;setStatus($('#profileStatus'),r.data.developmentCode?`Development OTP: ${r.data.developmentCode}`:'A verification code has been sent.','success');
+    };
+    $('#verifyOtp').onclick=async()=>{
+      const r=await request('POST','/api/auth/me/phone/verify',{otp:$('#otp').value});
+      if(!r.ok)return setStatus($('#profileStatus'),r.data.message||'Invalid or expired code.','error');
+      state.profile.phone=$('#phone').value.replace(/\D/g,'');state.mobileVerified=true;$('#otpArea').hidden=true;setStatus($('#profileStatus'),'Mobile number verified.','success');
+    };
+    $('#familyForm').onsubmit=async e=>{
+      e.preventDefault();const dob=$('#memberDob').value,name=$('#memberName').value.trim(),relation=$('#relation').value.trim(),gender=$('#memberGender').value,phone=$('#memberPhone').value.replace(/\D/g,'');
+      if(name.length<2||!relation)return setStatus($('#familyStatus'),'Enter name and relation.','error');
+      if((!dob&&($('#memberAge').value===''||+$('#memberAge').value<0||+$('#memberAge').value>120))||!gender)return setStatus($('#familyStatus'),'Enter age or date of birth and gender.','error');
+      if(phone&&!/^[6-9]\d{9}$/.test(phone))return setStatus($('#familyStatus'),'Enter a valid mobile number or leave it empty.','error');
+      const body={name,relation,age:dob?undefined:Number($('#memberAge').value),dateOfBirth:dob||undefined,gender,phone:phone?'+91'+phone:undefined};
+      const r=await request(editingFamilyId?'PATCH':'POST',`/api/users/family-members${editingFamilyId?'/'+encodeURIComponent(editingFamilyId):''}`,body);
+      if(!r.ok)return setStatus($('#familyStatus'),r.data.message||'Could not save family member.','error');
+      await loadFamily();$('#familyDialog').close();
+    };
+    $('#passwordForm').onsubmit=async e=>{
+      e.preventDefault();const current=$('#currentPassword').value,newPassword=$('#newPassword').value;
+      if(newPassword.length<8||newPassword!==$('#confirmPassword').value)return setStatus($('#securityStatus'),'Check the new password and confirmation.','error');
+      const r=await request('PATCH','/api/auth/change-password',{currentPassword:current,newPassword});
+      if(!r.ok)return setStatus($('#securityStatus'),r.data.message||'Could not change password.','error');
+      e.currentTarget.reset();setStatus($('#securityStatus'),'Password changed.','success');
+    };
+    $$('[data-notification]').forEach(input=>input.onchange=async()=>{
+      const keys={sms:'sms',email:'email',token:'liveToken',leave:'scheduleChanges'},preferences={};
+      $$('[data-notification]').forEach(item=>preferences[keys[item.dataset.notification]]=item.checked);
+      const r=await request('PATCH','/api/auth/me',{preferences});if(!r.ok)setStatus($('#profileStatus'),r.data.message||'Could not save notification preferences.','error');
+    });
+    $('#logoutAll').onclick=async()=>{await request('POST','/api/auth/logout');location.assign('WhereismyDr.%20sign%20in.html')};
+    $('#deleteAccount').onclick=()=>confirm('Request account deletion','This will submit a request for review. Type DELETE to confirm.',async()=>{const input=$('#confirmInput');if(input.value.trim().toUpperCase()!=='DELETE')return setStatus($('#securityStatus'),'Type DELETE to confirm.','error');const r=await request('POST','/api/auth/me/deletion-request');if(!r.ok)return setStatus($('#securityStatus'),'Could not send your request.','error');setStatus($('#securityStatus'),'Account deletion requested.','success')},true);
+    loadProfile();
   </script>
 </body>
 </html>

@@ -1,35 +1,37 @@
-# WhereismyDr.
+# WhereIsMyDoc
 
-A responsive doctor-discovery homepage prototype.
+WhereIsMyDoc helps patients find verified doctors and facilities, check location-specific OPD availability, book appointments, and follow their queue token. The repository includes the HTML page prototypes in `pages/` and a same-origin Express API backed by MongoDB.
 
 ## Run locally
 
-This is currently a framework-free frontend. You can preview it by opening `index.html` in a browser, or serve the folder with a local static server:
+Requirements: Node.js 20.19 or newer and Docker with the Compose plugin. `TRUST_PROXY` defaults to one hop for the Codespaces proxy; set it to the actual reverse-proxy hop count in other deployments.
 
-```bash
-python -m http.server 8000
-```
+1. Start MongoDB: `docker compose up -d mongodb`
+2. Create local config: `cp .env.example .env` and set a private `JWT_SECRET`.
+3. Install dependencies: `npm install`
+4. Load the development directory and demo accounts: `npm run seed`
+5. Start the web app and API: `npm start`
+6. Open http://localhost:3000/pages/index.html
 
-Then visit http://localhost:8000.
+`npm run dev` restarts the server when backend files change. `npm run check` runs Node syntax checks. `docker compose down` stops the local database; its data remains in the named volume.
 
-## Homepage features
+### Development accounts
 
-- Responsive desktop and mobile layout.
-- Search demo doctor cards by name, specialty, and location.
-- Specialty shortcut filters.
-- Sample doctor profile dialogs.
-- Appointment request form UI with client-side validation.
-- Mobile navigation menu.
+The seed script is disabled when `NODE_ENV=production`. It creates the following local-only accounts; passwords can be overridden with `DEMO_PATIENT_PASSWORD`, `DEMO_PROVIDER_PASSWORD`, and `DEMO_ADMIN_PASSWORD` before running the seed.
 
-## Important prototype notes
+| Role | Email | Default password |
+| --- | --- | --- |
+| Patient | `patient@whereismydoc.test` | `Patient123!` |
+| Solo doctor / facility owner | `doctor@whereismydoc.test` | `Provider123!` |
+| Doctor | `rohan@whereismydoc.test` | `Provider123!` |
+| Platform admin | `admin@whereismydoc.test` | `Admin123!` |
 
-Doctor profiles, ratings, photos, availability, and locations are illustrative content. The appointment form does not transmit or store information and does not create a real booking. Do not enter real patient information in this prototype.
+In development, OTP endpoints return a `developmentCode` and the patient registration screen displays it. No SMS or email provider is configured. Do not use real patient details or credentials in this local environment.
 
-## Next development steps
+## Backend
 
-1. Choose the production frontend/backend stack and database.
-2. Add verified doctor, clinic, specialty, and location records.
-3. Connect search and filters to an API.
-4. Implement authentication and role-based access for patients, doctors, and administrators.
-5. Build appointment slot availability, booking, cancellation, and notifications.
-6. Add privacy, security, consent, and audit controls before handling patient data.
+The Express API uses Mongoose models for users, facilities, departments, doctors, doctor-facility assignments, facility staff, weekly availability, appointments, reviews, specialties, symptoms, cities, leaves, slot holds, and token counters. Doctors and facilities remain separate records connected by `DoctorFacility`, so a doctor can work at multiple facilities and a facility can host multiple doctors.
+
+Implemented API areas include authentication and role checks, public search and profiles, provider facility/departments/staff/roster management, doctor schedules and leaves, appointment slot holds and bookings, patient history and verified reviews, OPD queues, and admin verification/catalog/listing/review endpoints. A unique MongoDB slot key protects concurrent bookings, and expiring holds use a TTL index. Uploaded verification files are stored outside the public static directory and have an admin-only download endpoint.
+
+External integrations still needed before production: SMS/email delivery, password-reset delivery, cloud document storage, online payments, real-time SSE/WebSocket queue updates, audited admin actions, account recovery, and deployment-grade MongoDB authentication/backup. Configure HTTPS and a strong secret; do not expose development OTPs or seed accounts in production.

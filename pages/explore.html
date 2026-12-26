@@ -460,9 +460,9 @@
     </div>
     <main class="w" id="main">
         <div id="map"></div>
-        <div class="key"><span><i style="background:#84E116"></i>Under 15 min</span><span><i
-                    style="background:#f5a623"></i>15 to 35 min</span><span><i
-                    style="background:#64748b"></i>Closed</span><span>Demo map with sample doctors</span></div>
+        <div class="key"><span><i style="background:#84E116"></i>Verified provider</span><span><i
+                style="background:#f5a623"></i>Facility location</span><span><i
+                style="background:#64748b"></i>Availability not confirmed</span><span>Distances depend on location access</span></div>
         <p id="count" aria-live="polite"></p>
         <div id="cards"></div>
     </main>
@@ -470,10 +470,11 @@
             data-soon="Live queue">🟢 Queue</button><button data-soon="Health hub">👤 Hub</button></div>
     <div id="toast" role="status"></div>
     <script>
-        const REPO = 1, $ = s => document.querySelector(s);
+        const REPO = 1, API = '..', $ = s => document.querySelector(s);
         const V = ['Judgment-Free', 'Explains Clearly', 'On-Time', 'No Pushy Upsells'];
         // Sample data: name, specialty, wait, km, angle, fee, gender, languages, vibe indexes, people in queue, open
-        const D = [['Asha', 'Dermatology', 8, 1.2, 200, 400, 'F', 'English Hindi', [0, 1], 2, 1], ['Kabir', 'General physician', 12, .8, 330, 300, 'M', 'Hindi Urdu', [2, 3], 3, 1], ['Meera', 'Dentistry', 25, 2.1, 60, 500, 'F', 'English Punjabi', [1, 2], 6, 1], ['Rohan', 'Orthopaedics', 20, 3.4, 130, 700, 'M', 'English Hindi', [3, 1], 4, 1], ['Zoya', 'Mental health', 5, 4, 270, 600, 'F', 'English Urdu', [0, 1], 1, 1], ['Dev', 'Eye care', 30, 1.9, 15, 450, 'M', 'Hindi', [2, 0], 7, 1], ['Nina', 'Women’s health', 14, 2.7, 100, 550, 'F', 'English Hindi', [0, 3], 2, 1], ['Imran', 'General physician', 0, 1.6, 240, 350, 'M', 'Hindi Urdu', [1, 3], 0, 0]];
+        let D = [['Asha', 'Dermatology', 8, 1.2, 200, 400, 'F', 'English Hindi', [0, 1], 2, 1], ['Kabir', 'General physician', 12, .8, 330, 300, 'M', 'Hindi Urdu', [2, 3], 3, 1], ['Meera', 'Dentistry', 25, 2.1, 60, 500, 'F', 'English Punjabi', [1, 2], 6, 1], ['Rohan', 'Orthopaedics', 20, 3.4, 130, 700, 'M', 'English Hindi', [3, 1], 4, 1], ['Zoya', 'Mental health', 5, 4, 270, 600, 'F', 'English Urdu', [0, 1], 1, 1], ['Dev', 'Eye care', 30, 1.9, 15, 450, 'M', 'Hindi', [2, 0], 7, 1], ['Nina', 'Women’s health', 14, 2.7, 100, 550, 'F', 'English Hindi', [0, 3], 2, 1], ['Imran', 'General physician', 0, 1.6, 240, 350, 'M', 'Hindi Urdu', [1, 3], 0, 0]];
+        let liveResults = false, searchTimer;
         const on = new Set; let sel = 0;
         [...new Set(D.map(d => d[1]))].forEach(s => $('#sp').add(new Option(s)));
         $('#vibes').innerHTML = V.map((v, i) => `<button data-v="${i}" aria-pressed="false">${v}</button>`).join(' ');
@@ -484,7 +485,7 @@
             const list = D.map((d, i) => [d, i]).filter(([d]) => (!q || (d[0] + ' ' + d[1]).toLowerCase().includes(q)) && (!$('#sp').value || d[1] === $('#sp').value) && d[3] <= R && d[5] <= fee && (!$('#g').value || d[6] === $('#g').value) && d[7].includes($('#l').value) && [...on].every(v => d[8].includes(v))).sort((a, b) => b[0][10] - a[0][10] || a[0][2] - b[0][2]);
             if (!list.some(x => x[1] === sel)) sel = list[0]?.[1];
             $('#map').innerHTML = '<div class="area"><div class="ring"></div><div class="ring" style="width:62%;height:62%"></div><div class="ring" style="width:28%;height:28%"></div><div class="ring pulse"></div><div class="me" title="You (demo location)"></div>' + list.map(([d, i]) => { const a = d[4] * Math.PI / 180, k = 12 + d[3] / R * 33; return `<button class="pin${cls(d)}" data-i="${i}" style="left:${50 + k * Math.cos(a)}%;top:${50 + k * Math.sin(a)}%" aria-label="Dr. ${d[0]}, ${d[10] ? d[2] + ' minute wait' : 'closed'}">${d[10] ? d[2] + 'm' : '✕'}</button>` }).join('') + '</div>';
-            $('#cards').innerHTML = list.map(([d, i]) => `<article class="c" data-i="${i}" tabindex="0"><div class="h"><div class="av">${d[0][0]}</div><div><b>Dr. Sample ${d[0]}</b><div>${d[1]}</div></div></div><p>${d[10] ? `${d[9]} in queue, about ${d[2]} min` : 'Closed now'}<br>${d[3]} km away, about ${Math.round(d[3] * 4)} min drive</p><p>${d[8].map(v => `<span class="tag">${V[v]}</span>`).join('')}</p><div class="b"><b>₹${d[5]}</b><button class="book" data-soon="Booking"${d[10] ? '' : ' disabled style="opacity:.4"'}>Quick book</button></div></article>`).join('');
+            $('#cards').innerHTML = list.map(([d, i]) => { const name = d[11] || `Dr. Sample ${d[0]}`, booking = d[12] ? `WhereismyDr.%20book%20appointment.html?id=${encodeURIComponent(d[12])}` : ''; return `<article class="c" data-i="${i}" tabindex="0"><div class="h"><div class="av">${name.replace(/^Dr\.\s*/, '')[0]}</div><div><b>${name}</b><div>${d[1]}</div></div></div><p>${liveResults ? 'Verified listing' : d[10] ? `${d[9]} in queue, about ${d[2]} min` : 'Closed now'}<br>${liveResults ? 'Facility location available' : `${d[3]} km away, about ${Math.round(d[3] * 4)} min drive`}</p><p>${d[8].map(v => `<span class="tag">${V[v]}</span>`).join('')}</p><div class="b"><b>₹${d[5]}</b>${booking ? `<button class="book" data-go="${booking}">Book slot</button>` : `<button class="book" data-soon="Booking"${d[10] ? '' : ' disabled style="opacity:.4"'}>Quick book</button>`}</div></article>` }).join('');
             $('#count').textContent = list.length ? `${list.length} doctors within ${R} km` : 'No doctors match. Widen the distance or remove a filter.';
             mark();
         }
@@ -501,8 +502,26 @@
             if (b.id === 'sos') say('In an emergency, call <a href="tel:112">112</a> or <a href="tel:108">108 for an ambulance</a>.');
             if (b.id === 'theme') { const h = document.documentElement, dark = h.dataset.theme ? h.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; h.dataset.theme = dark ? 'light' : 'dark'; h.style.setProperty('--lt', dark ? 'block' : 'none'); h.style.setProperty('--dk', dark ? 'none' : 'block') }
         });
-        ['q', 'sp', 'r', 'fee', 'g', 'l'].forEach(i => $('#' + i).addEventListener('input', draw));
+        async function loadLive() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(async () => {
+                const params = new URLSearchParams({ q: $('#q').value.trim(), specialty: $('#sp').value, maxFee: $('#fee').value, gender: $('#g').value });
+                try {
+                    const response = await fetch(`${API}/api/search?${params}`, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('Search unavailable');
+                    const result = await response.json();
+                    D = result.doctors.map((d, index) => [d.name.replace(/^Dr\.\s*/, ''), d.specialty || 'General practice', 0, 1, index * 47, d.consultationFee || 0, d.gender === 'Female' ? 'F' : d.gender === 'Male' ? 'M' : '', (d.languages || []).join(' '), [], 0, 1, d.name, d.doctorFacilityId]);
+                    liveResults = true;
+                    const specialty = $('#sp').value;
+                    $('#sp').replaceChildren(new Option('All specialties', ''), ...[...new Set(D.map(d => d[1]))].sort().map(s => new Option(s, s)));
+                    if ([...$('#sp').options].some(option => option.value === specialty)) $('#sp').value = specialty;
+                    draw();
+                } catch { say('Live search is temporarily unavailable. Showing the sample directory.'); }
+            }, 220);
+        }
+        ['q', 'sp', 'r', 'fee', 'g', 'l'].forEach(i => $('#' + i).addEventListener('input', () => { draw(); loadLive() }));
         draw();
+        loadLive();
     </script>
 </body>
 

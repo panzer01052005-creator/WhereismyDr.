@@ -76,7 +76,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}.checks{display:flex;gap:14px;f
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><button type="button" class="go" id="yes"></button> <button type="button" class="link" id="no">Cancel</button></dialog>
 </main></div></div>
 <script>
-const API=''; // set to your server's address to leave demo mode
+const API='..';
 // Assumed: /api/auth/me returns {name, role, facilities:[{id,name,type,verified,role}]}. Server must enforce every role.
 const REPO=0,$=s=>document.querySelector(s);
 let U={},F=[],seq=0;
@@ -145,7 +145,7 @@ async function load(){
  if(!allowed)return say('Only the facility admin or a solo doctor can change these settings.');
  say('Loading…');
  try{
-  const d=API?await get('/api/facilities/'+encodeURIComponent(f.id)):{name:f.name,type:f.type,phone:'9000000000',email:'desk@example.com',address:'12 Sample Road',locality:'Sample Nagar',city:'Delhi',pincode:'110001',lat:28.6139,lng:77.209,insurance:['Sample TPA'],amenities:['Pharmacy','Parking'],hours:{open:'09:00',close:'21:00',closedDays:['Sun']}};
+  const d=API?await get('/api/facilities/'+encodeURIComponent(f.id)+'/manage'):{name:f.name,type:f.type,phone:'9000000000',email:'desk@example.com',address:'12 Sample Road',locality:'Sample Nagar',city:'Delhi',pincode:'110001',lat:28.6139,lng:77.209,insurance:['Sample TPA'],amenities:['Pharmacy','Parking'],hours:{open:'09:00',close:'21:00',closedDays:['Sun']}};
   if(n!==seq)return;saved=d.facility||d;$('#f').hidden=false;fill();say('');
  }catch{if(n===seq)say('We can’t load this facility. Try again.')}
 }

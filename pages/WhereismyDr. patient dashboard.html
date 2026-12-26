@@ -159,7 +159,7 @@
   </dialog>
 
   <script>
-    const $=s=>document.querySelector(s);
+    const API='..',$=s=>document.querySelector(s);
     const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
     const iso=d=>d.toLocaleDateString("en-CA");
     const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
@@ -225,7 +225,7 @@
       data.rebook.forEach(r=>{
         const b=el("button");b.className="quick-item";
         b.innerHTML=`<span>+</span><div><b>${r.doctorName}</b><small>${r.facilityName}</small></div>`;
-        b.onclick=()=>location.href=`WhereismyDr. book appointment.html?doctor=${encodeURIComponent(r.id)}`;
+        b.onclick=()=>location.href=`WhereismyDr.%20book%20appointment.html?id=${encodeURIComponent(r.id)}`;
         re.append(b);
       });
     }
@@ -240,9 +240,11 @@
       $("#dialog").showModal();
       if(kind==="reschedule")loadSlots();
     }
-    function loadSlots(){
+    async function loadSlots(){
       const box=$("#slots");selectedSlot="";box.textContent="";
-      ["09:30","10:00","10:30","16:30","17:00"].forEach(t=>{
+      let slots=["09:30","10:00","10:30","16:30","17:00"];
+      if(API){try{const r=await fetch(`${API}/api/appointments/slot-preview?doctorFacilityId=${encodeURIComponent(selectedVisit.doctorFacilityId)}&date=${encodeURIComponent($('#date').value)}`,{credentials:'include',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error();slots=d.slots||[]}catch{$('#dialogMsg').textContent='Could not load available times.';return}}
+      slots.forEach(t=>{
         const b=el("button",t);b.type="button";b.onclick=()=>{
           selectedSlot=t;[...box.children].forEach(c=>c.setAttribute("aria-pressed",c===b));
         };box.append(b);
@@ -250,17 +252,17 @@
     }
     for(let i=0;i<7;i++)$("#date").add(new Option(new Date(day(i)+"T12:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}),day(i)));
     $("#close").onclick=()=>$("#dialog").close();
-    $("#confirm").onclick=()=>{
+    $("#confirm").onclick=async()=>{
       if(action==="reschedule"&&!selectedSlot){$("#dialogMsg").textContent="Please select a time.";return}
-      if(action==="reschedule"){Object.assign(selectedVisit,{date:$("#date").value,slot:selectedSlot})}
-      else{data.upcoming=data.upcoming.filter(v=>v!==selectedVisit)}
-      $("#dialog").close();render();
-      $("#msg").textContent=action==="reschedule"?"Visit rescheduled successfully.":"Visit cancelled.";
+      const endpoint=action==='cancel'?`/api/appointments/${encodeURIComponent(selectedVisit.id)}/cancel`:`/api/appointments/${encodeURIComponent(selectedVisit.id)}/reschedule`;
+      const body=action==='reschedule'?{date:$('#date').value,slot:selectedSlot}:{};
+      try{const r=await fetch(API+endpoint,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json().catch(()=>({}));if(!r.ok){$('#dialogMsg').textContent=result.message||'This appointment could not be changed.';return}}catch{$('#dialogMsg').textContent='Could not reach the server. Try again.';return}
+      $('#dialog').close();await loadDashboard();$('#msg').textContent=action==="reschedule"?"Visit rescheduled successfully.":"Visit cancelled.";
     };
-    $("#reviewButton").onclick=()=>$("#msg").textContent="The verified review page is connected here.";
-    $("#viewAll").onclick=()=>location.href="WhereismyDr. patient dashboard.html";
+    $("#reviewButton").onclick=()=>location.href="patient-reviews.html";
+    $("#viewAll").onclick=()=>location.href="WhereismyDr. my appointments.html";
     $("#profile").onclick=()=>location.href="WhereismyDr. patient profile.html";
-    $("#qr").onclick=()=>location.href="WhereismyDr. booking confirmed.html";
+    $("#qr").onclick=()=>{if(data.active?.id)location.href=`WhereismyDr.%20booking%20confirmed.html?id=${encodeURIComponent(data.active.id)}`};
     $("#directions").onclick=()=>window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(data.active.facilityName),"_blank","noopener");
     $("#theme").onclick=()=>{
       const root=document.documentElement;
@@ -272,10 +274,12 @@
         root.style.setProperty("--muted","#9fb0cc");root.style.setProperty("--line","#243151");$("#theme").textContent="☀";
       }
     };
-    data=sample();render();
-    setInterval(()=>{
-      if(data.active&&data.active.status!=="paused"&&data.active.nowServing<data.active.yourToken){data.active.nowServing++;render()}
-    },8000);
+    async function loadDashboard(){
+      try{const r=await fetch(`${API}/api/appointments/patient/dashboard`,{credentials:'include',cache:'no-store'});if(r.status===401)return location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname));const d=await r.json();if(!r.ok)throw new Error();data=d;render()}
+      catch{$('#msg').textContent='We could not load your appointments. Please reload to try again.'}
+    }
+    loadDashboard();
+    setInterval(()=>{if(!document.hidden)loadDashboard()},15000);
   </script>
 </body>
 </html>

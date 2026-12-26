@@ -145,7 +145,7 @@ footer a{color:inherit}
 
 <script>
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search);
-const API='';
+const API='..';
 if(sessionStorage.getItem('wimdPatientAuthenticated')!=='true'){
  const redirect=location.pathname+location.search;
  location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(redirect));
@@ -160,9 +160,9 @@ Dev:{name:'Dr. Dev Sharma',specialty:'Eye Care',fee:450,type:'Clinic',facility:'
 Nina:{name:'Dr. Nina Kapoor',specialty:'Women’s Health',fee:550,type:'Clinic',facility:'Sample Women’s Clinic',department:'',room:'5'}
 };
 const key=Object.hasOwn(doctors,Q.get('doctor'))?Q.get('doctor'):'Asha';
-const doctor=doctors[key];
-const times=['10:00','10:30','11:00','11:30','17:00','17:30','18:00'];
-let slot='',holdUntil=0,taken=new Set(),seq=0;
+let doctor=doctors[key];
+let times=['10:00','10:30','11:00','11:30','17:00','17:30','18:00'];
+let linkId=Q.get('id')||'',slot='',holdUntil=0,taken=new Set(),seq=0;
 
 $('#doctorName').innerHTML=`${doctor.name} <span class="verified">✓</span>`;
 $('#crumbDoctor').textContent=doctor.name;
@@ -172,7 +172,7 @@ $('#fee').textContent=$('#total').textContent='₹'+doctor.fee;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let dates=[];
 for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);dates.push(d)}
-let selectedDate=iso(dates[0]);
+let selectedDate=dates.some(d=>iso(d)===Q.get('date'))?Q.get('date'):iso(dates[0]);
 function drawDates(){
 $('#dateStrip').textContent='';
 $('#dateStrip').dataset.value=selectedDate;
@@ -180,7 +180,7 @@ dates.forEach(d=>{
 const b=document.createElement('button');b.type='button';
 const label=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 b.textContent=(d===dates[0]?'Today':d===dates[1]?'Tomorrow':label);b.setAttribute('aria-pressed',iso(d)===$('#dateStrip').dataset.value);
-b.onclick=()=>{selectedDate=iso(d);$('#dateStrip').dataset.value=selectedDate;slot='';holdUntil=0;taken=new Set();drawDates();drawSlots();tick();say('')};$('#dateStrip').append(b)
+b.onclick=()=>{selectedDate=iso(d);$('#dateStrip').dataset.value=selectedDate;slot='';holdUntil=0;taken=new Set();drawDates();loadSlots();tick();say('')};$('#dateStrip').append(b)
 })
 $('#dateStrip').dataset.value=selectedDate;
 }
@@ -194,10 +194,10 @@ b.onclick=()=>pick(t);$('#slots').append(b)
 $('#selectedDate').textContent=dates.find(d=>iso(d)===selectedDate)?.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})||''
 }
 async function pick(t){
+if(!linkId)return say('This provider has no bookable location yet.',true);
 const n=++seq;slot=t;holdUntil=0;drawSlots();say('Holding your slot…');
-if(!API){holdUntil=Date.now()+270000;say('');tick();drawSlots();return}
 try{
-const r=await fetch(API+'/api/appointments/lock',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({doctorFacilityId:Q.get('id')||key,date:selectedDate,slot:t})});
+const r=await fetch(API+'/api/appointments/lock',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({doctorFacilityId:linkId,date:selectedDate,slot:t})});
 if(n!==seq)return;
 if(r.status===401)return location.assign('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname+location.search));
 const d=await r.json().catch(()=>({}));
@@ -205,6 +205,25 @@ if(r.status===409){taken.add(t);slot='';drawSlots();return say(`${t} was just ta
 if(r.status!==200&&r.status!==201)return say('We could not hold that slot. Try again.',1);
 holdUntil=d.expiresAt?Date.parse(d.expiresAt):Date.now()+270000;say('');tick()
 }catch{say('We could not reach the server. Try again.',1)}
+}
+async function loadSlots(){
+ if(!linkId){times=[];drawSlots();return}
+ const n=++seq;
+ try{const r=await fetch(`${API}/api/appointments/slot-preview?doctorFacilityId=${encodeURIComponent(linkId)}&date=${encodeURIComponent(selectedDate)}`,{credentials:'include',cache:'no-store'});const d=await r.json().catch(()=>({}));if(n!==seq)return;if(!r.ok)throw 0;times=d.slots||[];drawSlots()}
+ catch{times=[];drawSlots();say('We could not load appointment times. Try again.',true)}
+}
+async function resolveProvider(){
+ const specialty=key==='Asha'?'Dermatology':key==='Rohan'?'Cardiology':doctor.specialty;
+ try{
+  const r=await fetch(`${API}/api/search${linkId?'':`?specialty=${encodeURIComponent(specialty)}`}`,{cache:'no-store'}),d=await r.json();
+  const target=key==='Asha'?'Aanya':key==='Rohan'?'Rohan':doctor.name.replace(/^Dr\.\s*/,'').split(' ')[0];
+    const found=(d.doctors||[]).find(x=>linkId?x.doctorFacilityId===linkId:x.name?.toLowerCase().includes(target.toLowerCase()));
+    if(!found&&linkId)return loadSlots();
+  if(!found){times=[];drawSlots();say('No verified bookable location was found for this provider.',true);return}
+  linkId=found.doctorFacilityId;doctor={...doctor,name:found.name,specialty:found.specialty,fee:found.consultationFee,facility:found.facility?.name,department:found.department,room:found.roomNo};
+  $('#doctorName').textContent=doctor.name;$('#crumbDoctor').textContent=doctor.name;$('#place').textContent=`${doctor.specialty} • ${doctor.facility}${doctor.department?` • ${doctor.department}`:''} • Room ${doctor.room||'—'}`;$('#fee').textContent=$('#total').textContent='₹'+doctor.fee;
+  loadSlots();
+ }catch{times=[];drawSlots();say('We could not load this provider. Try again.',true)}
 }
 function say(message,error=false){$('#msg').textContent=message;$('#msg').className=error?'err':''}
 function tick(){
@@ -214,11 +233,11 @@ if(holdUntil&&!left){holdUntil=0;slot='';drawSlots();hold.textContent='Your hold
 hold.textContent=left?`${slot} is held for ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'Pick a time slot to hold it.'
 }
 setInterval(tick,1000);
-drawDates();drawSlots();
+drawDates();drawSlots();resolveProvider();
 
 $('#who').onchange=()=>{$('#familyFields').hidden=$('#who').value==='self';if($('#who').value==='self'){$('#relation').value='';$('#familyName').value=''}};
 document.querySelectorAll('.payment-option input').forEach(i=>i.onchange=()=>document.querySelectorAll('.payment-option').forEach(o=>o.classList.toggle('selected',o.querySelector('input').checked)));
-$('#booking').onsubmit=e=>{
+$('#booking').onsubmit=async e=>{
 e.preventDefault();
 const value=id=>$('#'+id).value.trim();
 const fail=(id,message)=>{say(message,true);$('#'+id).focus()};
@@ -234,12 +253,18 @@ const phone=value('mob').replace(/[\s-]/g,'').replace(/^\+91/,'');
 if(!/^[6-9]\d{9}$/.test(phone))return fail('mob','Enter a valid 10-digit mobile number.');
 if(!slot||!holdUntil)return say('Pick a time slot first.',true);
 $('#confirm').disabled=true;
-say(`Demo: ${selectedDate} at ${slot} would now be confirmed. No appointment was made.`);
-$('#hold').textContent='';
+say('Confirming your appointment…');
+try{
+ const r=await fetch(API+'/api/appointments',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({doctorFacilityId:linkId,date:selectedDate,slot,patient:{name:patientName,age:Number(value('age')),gender:value('gender'),phone:'+91'+phone,relation:$('#who').value==='family'?value('relation'):'Self'},reason:value('why'),paymentMethod:document.querySelector('input[name="pay"]:checked').value})});
+ const data=await r.json().catch(()=>({}));
+ if(r.status===401)return location.assign('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname+location.search));
+ if(!r.ok){$('#confirm').disabled=false;return say(data.message||'We could not confirm this appointment. Please choose another slot.',true)}
+ $('#hold').textContent='';location.assign(`WhereismyDr.%20booking%20confirmed.html?id=${encodeURIComponent(data.id||data.appointmentId)}`);
+}catch{$('#confirm').disabled=false;say('We could not reach the server. Try again.',true)}
 };
 
 const initialSlot=Q.get('slot');
-if(times.includes(initialSlot)&&!past(initialSlot))pick(initialSlot);
+if(initialSlot&&!past(initialSlot))pick(initialSlot);
 $('.logo').onclick=()=>location.href='index.html';
 $('.logo').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')location.href='index.html'};
 $('#theme').onclick=()=>{
