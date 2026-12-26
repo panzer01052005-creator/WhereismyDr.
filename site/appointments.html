@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Appointments &amp; Visit History — WhereismyDr.</title>
+  <meta name="description" content="View upcoming live appointments, reschedule slots, book follow-ups, or leave verified Vibe Reviews.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">📅 My Appointments &amp; History</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Track active queue tokens, reschedule upcoming slots, or rate past clinic visits.</p>
+      </div>
+      <a href="/explore" class="btn btn-primary btn-sm">+ Book New Visit</a>
+    </div>
+
+    <div class="wmd-pills" id="appt-tabs" style="margin-bottom:18px">
+      <button type="button" class="wmd-pill active" data-tab="upcoming">🟢 Upcoming / Live</button>
+      <button type="button" class="wmd-pill" data-tab="past">✅ Past Visits</button>
+      <button type="button" class="wmd-pill" data-tab="cancelled">Cancelled</button>
+    </div>
+
+    <div id="appt-list"><div class="skeleton skeleton-card"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const wrap = document.getElementById('appt-list');
+      let tab = 'upcoming';
+      let all = [];
+
+      async function load() {
+        const dash = await WMD.api('/api/wmd/dashboard');
+        all = dash.appointments || [];
+        render();
+      }
+
+      function render() {
+        const filtered = all.filter((a) => {
+          if (tab === 'upcoming') return ['confirmed', 'checked_in', 'in_consultation'].includes(a.status);
+          if (tab === 'past') return a.status === 'completed';
+          return ['cancelled', 'no_show'].includes(a.status);
+        });
+
+        if (!filtered.length) {
+          wrap.innerHTML = WMD.emptyState('📅', `No ${tab} appointments found`, 'Explore verified clinics or instant video doctors to reserve your token.', 'Find Doctors', '/explore');
+          return;
+        }
+
+        wrap.innerHTML = `<div class="grid-2">${filtered.map((a) => `
+          <article class="wmd-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span class="badge ${tab === 'upcoming' ? 'badge-live' : (tab === 'past' ? 'badge-cyan' : 'badge-closed')}">Token #${a.tokenNo} • ${WMD.esc(a.status.replace('_', ' '))}</span>
+              <span style="font-weight:800">₹${a.feeSnapshot}</span>
+            </div>
+            <div class="doc-card-head" style="margin-bottom:12px">
+              <img class="doc-avatar" src="${WMD.esc(a.doctorPhoto)}" alt="${WMD.esc(a.doctorName)}" style="width:54px;height:54px">
+              <div>
+                <h2 style="margin:0;font-size:1.08rem">${WMD.esc(a.doctorName)}</h2>
+                <div style="font-size:0.84rem;color:var(--ink-muted)">${WMD.esc(a.specialty)} • ${WMD.esc(a.facilityName)}</div>
+                <div style="font-size:0.82rem;font-weight:700;color:var(--blue)">${WMD.esc(a.appointmentDate)} • ${WMD.esc(a.timeSlot)} (${a.visitMode === 'video' ? '📹 Video' : '🏥 In-Clinic'})</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border)">
+              ${tab === 'upcoming' ? `
+                <a href="/track/${WMD.esc(a.id)}" class="btn btn-primary btn-sm">⏱️ Track Queue</a>
+                <a href="/booking/confirmed/${WMD.esc(a.id)}" class="btn btn-outline btn-sm">QR Pass</a>
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.resched('${WMD.esc(a.id)}')">Reschedule</button>
+              ` : ''}
+              ${tab === 'past' ? `
+                <a href="/book/${WMD.esc(a.doctorSlug || a.doctorId)}" class="btn btn-primary btn-sm">Book Follow-Up</a>
+                <a href="/review/${WMD.esc(a.id)}" class="btn btn-lime btn-sm">${a.reviewed ? '✓ Reviewed • Edit' : '✨ Leave Vibe Review'}</a>
+              ` : ''}
+              ${tab === 'cancelled' ? `<a href="/book/${WMD.esc(a.doctorSlug || a.doctorId)}" class="btn btn-outline btn-sm">Book Again</a>` : ''}
+            </div>
+          </article>`).join('')}</div>`;
+      }
+
+      window.resched = async function (id) {
+        await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}/action`, {
+          method: 'POST',
+          body: { action: 'reschedule', timeSlot: '05:15 PM' }
+        });
+        WMD.toast('Rescheduled to 05:15 PM today');
+        load();
+      };
+
+      document.getElementById('appt-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-tab]');
+        if (!b) return;
+        tab = b.dataset.tab;
+        document.querySelectorAll('#appt-tabs button').forEach((x) => x.classList.toggle('active', x === b));
+        render();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>One-Tap Booking Checkout — WhereismyDr.</title>
+  <meta name="description" content="Lock your clinic token or video consultation slot in 30 seconds with Pay at Clinic ₹0 booking fee.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:860px">
+    <div id="book-root"><div class="skeleton skeleton-card" style="height:320px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('book-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const idOrSlug = decodeURIComponent(parts[1] || 'dr-aanya-mehta');
+      const qs = new URLSearchParams(window.location.search);
+      const mode = qs.get('mode') || 'in_clinic';
+      const slot = qs.get('slot') || (mode === 'live_queue' ? 'Live Queue (Instant)' : '11:45 AM');
+      const date = qs.get('date') || new Date().toISOString().slice(0, 10);
+
+      try {
+        const [{ doctor }, dash] = await Promise.all([
+          WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}`),
+          WMD.api('/api/wmd/dashboard').catch(() => ({ user: {} }))
+        ]);
+
+        const fee = mode === 'video' ? doctor.telehealthFee : doctor.consultationFee;
+        const user = dash.user || {};
+        const family = user.familyMembers || [];
+
+        root.innerHTML = `
+          <div style="margin-bottom:14px"><a href="/doctor/${WMD.esc(doctor.slug)}" class="btn btn-outline btn-sm">← Change Slot or Mode</a></div>
+          <h1 style="margin:0 0 18px;font-size:clamp(1.45rem,3vw,2rem)">⚡ One-Tap Booking Checkout</h1>
+
+          <!-- Booking Summary Strip -->
+          <section class="wmd-card" style="margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(115deg, var(--navy), #163979);color:#fff;border:none">
+            <div style="display:flex;align-items:center;gap:14px">
+              <img src="${WMD.esc(doctor.photo)}" alt="${WMD.esc(doctor.name)}" style="width:62px;height:62px;border-radius:16px;object-fit:cover;border:2px solid rgba(255,255,255,0.28)">
+              <div>
+                <div style="font-size:0.78rem;font-weight:800;color:var(--lime)">${mode === 'video' ? '📹 VIDEO CONSULTATION' : (mode === 'live_queue' ? '⚡ INSTANT LIVE QUEUE' : '🏥 IN-CLINIC VISIT')}</div>
+                <strong style="font-size:1.12rem">${WMD.esc(doctor.name)}</strong>
+                <div style="font-size:0.86rem;color:#D6E6FB">${WMD.esc(doctor.facility?.name || 'Clinic')} • ${WMD.esc(date)} at ${WMD.esc(slot)}</div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:0.76rem;color:#CBE1FA">TOTAL CONSULT FEE</div>
+              <div style="font-size:1.5rem;font-weight:800">₹${fee}</div>
+            </div>
+          </section>
+
+          <form class="wmd-card" id="checkout-form" style="display:flex;flex-direction:column;gap:16px">
+            <h2 style="margin:0;font-size:1.15rem">Patient Details (30-Second Form)</h2>
+            <div class="wmd-pills" id="relation-pills">
+              <button type="button" class="wmd-pill active" data-rel="Self" data-name="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : 'Aarav Sharma')}">Booking for Myself</button>
+              ${family.map((f) => `<button type="button" class="wmd-pill" data-rel="${WMD.esc(f.relation)}" data-name="${WMD.esc(f.name)}">👪 ${WMD.esc(f.name)}</button>`).join('')}
+            </div>
+
+            <div class="grid-2">
+              <div class="wmd-field">
+                <label for="bk-name">Patient Full Name</label>
+                <input id="bk-name" class="wmd-input" type="text" required value="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : 'Aarav Sharma')}">
+              </div>
+              <div class="wmd-field">
+                <label for="bk-phone">Mobile Number (WhatsApp Token Alerts)</label>
+                <input id="bk-phone" class="wmd-input" type="tel" required value="${WMD.esc(user.phone || '+91 98110 12345')}">
+              </div>
+            </div>
+
+            <div class="wmd-field">
+              <label for="bk-reason">1-Line Reason for Visit (Optional)</label>
+              <input id="bk-reason" class="wmd-input" type="text" placeholder="e.g. Sudden fever since last night, skin rash, routine follow-up">
+            </div>
+
+            <div>
+              <label style="display:block;font-size:0.84rem;font-weight:700;color:var(--ink-secondary);margin-bottom:8px">Payment Option</label>
+              <div class="grid-2">
+                <label class="wmd-card" style="padding:14px;cursor:pointer;display:flex;align-items:center;gap:10px;border-color:var(--blue)">
+                  <input type="radio" name="paymentMethod" value="clinic" ${mode !== 'video' ? 'checked' : ''}>
+                  <div><strong>Pay at Clinic (₹0 Booking Fee)</strong><div style="font-size:0.8rem;color:var(--ink-muted)">Pay UPI or cash directly at reception</div></div>
+                </label>
+                <label class="wmd-card" style="padding:14px;cursor:pointer;display:flex;align-items:center;gap:10px">
+                  <input type="radio" name="paymentMethod" value="online" ${mode === 'video' ? 'checked' : ''}>
+                  <div><strong>UPI / Card Instant Pay</strong><div style="font-size:0.8rem;color:var(--ink-muted)">Fastest express pass &amp; required for Video</div></div>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" id="confirm-book-btn" class="btn btn-primary btn-lg" style="width:100%">
+              Confirm Token &amp; Book Now (₹${fee}) →
+            </button>
+          </form>`;
+
+        let relation = 'Self';
+        document.getElementById('relation-pills').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-rel]');
+          if (!b) return;
+          relation = b.dataset.rel;
+          document.querySelectorAll('#relation-pills button').forEach((x) => x.classList.toggle('active', x === b));
+          document.getElementById('bk-name').value = b.dataset.name;
+        });
+
+        document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById('confirm-book-btn');
+          btn.disabled = true;
+          btn.textContent = 'Locking your token...';
+          try {
+            const pm = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'clinic';
+            const res = await WMD.api('/api/wmd/bookings', {
+              method: 'POST',
+              body: {
+                doctorId: doctor.id,
+                visitMode: mode,
+                appointmentDate: date,
+                timeSlot: slot,
+                patientName: document.getElementById('bk-name').value,
+                patientPhone: document.getElementById('bk-phone').value,
+                relation,
+                reason: document.getElementById('bk-reason').value,
+                paymentMethod: pm
+              }
+            });
+            window.location.href = `/booking/confirmed/${encodeURIComponent(res.booking.id)}`;
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = `Confirm Token & Book Now (₹${fee}) →`;
+            WMD.toast(err.message);
+          }
+        });
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('⚠️', 'Could not open checkout', err.message, 'Find Doctors', '/explore');
+      }
+    })();
+  </script>
+</body>
+</html>

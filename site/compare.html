@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compare Doctors Side-by-Side — WhereismyDr.</title>
+  <meta name="description" content="Compare 2 to 3 shortlisted doctors side by side by fee, live wait time, distance, experience, vibe tags, and next available slot.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">⚖️ Doctor Compare Tool</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Side-by-side clarity — automatic Neon Lime winner badges highlight shortest wait, lowest fee, and closest clinic.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="cmp-add-select" class="wmd-select" style="width:auto;min-width:220px" aria-label="Add doctor to comparison"></select>
+        <button type="button" class="btn btn-outline btn-sm" id="cmp-clear-btn">Clear Selection</button>
+      </div>
+    </div>
+
+    <div id="cmp-root"><div class="skeleton skeleton-card" style="height:320px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('cmp-root');
+      const sel = document.getElementById('cmp-add-select');
+      const { doctors: allDocs } = await WMD.api('/api/wmd/doctors');
+
+      sel.innerHTML = `<option value="">+ Add doctor to compare...</option>` +
+        allDocs.map((d) => `<option value="${WMD.esc(d.slug)}">${WMD.esc(d.name)} (${WMD.esc(d.specialty)})</option>`).join('');
+
+      function render() {
+        let list = WMD.getCompareList();
+        const urlIds = new URLSearchParams(window.location.search).get('ids');
+        if (urlIds && !list.length) {
+          list = urlIds.split(',').filter(Boolean).slice(0, 3);
+        }
+        if (!list.length && allDocs.length >= 2) {
+          list = allDocs.slice(0, 3).map((d) => d.slug);
+          localStorage.setItem('wmd_compare', JSON.stringify(list));
+        }
+
+        const picked = list.map((id) => allDocs.find((d) => d.slug === id || d.id === id)).filter(Boolean).slice(0, 3);
+        if (!picked.length) {
+          root.innerHTML = WMD.emptyState('⚖️', 'No doctors shortlisted yet', 'Add doctors from Explore or use the dropdown above to compare side by side.', 'Explore Doctors', '/explore');
+          return;
+        }
+
+        const minWait = Math.min(...picked.map((d) => d.currentWaitMins));
+        const minFee = Math.min(...picked.map((d) => d.consultationFee));
+        const minDist = Math.min(...picked.map((d) => d.distanceKm));
+
+        root.innerHTML = `
+          <div style="overflow-x:auto">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th style="width:170px">Criteria</th>
+                  ${picked.map((d) => `
+                    <th>
+                      <div style="display:flex;align-items:center;gap:10px;justify-content:space-between">
+                        <div style="display:flex;align-items:center;gap:10px">
+                          <img src="${WMD.esc(d.photo)}" alt="${WMD.esc(d.name)}" style="width:46px;height:46px;border-radius:12px;object-fit:cover">
+                          <div>
+                            <div style="font-size:1rem;color:var(--ink)">${WMD.esc(d.name)}</div>
+                            <div style="font-size:0.78rem;color:var(--blue)">${WMD.esc(d.specialty)}</div>
+                          </div>
+                        </div>
+                        <button type="button" class="wmd-icon-btn" style="width:28px;height:28px;font-size:0.8rem" onclick="window.removeCmp('${WMD.esc(d.slug)}')" aria-label="Remove ${WMD.esc(d.name)}">✕</button>
+                      </div>
+                    </th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Live Wait Time</strong></td>
+                  ${picked.map((d) => `<td><strong style="font-size:1.1rem">~${d.currentWaitMins} mins</strong> ${d.currentWaitMins === minWait ? '<span class="badge badge-live" style="margin-left:6px">Shortest Wait</span>' : ''}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Clinic Fee / Video Fee</strong></td>
+                  ${picked.map((d) => `<td><strong>₹${d.consultationFee}</strong> / ₹${d.telehealthFee} ${d.consultationFee === minFee ? '<span class="badge badge-live" style="margin-left:6px">Lowest Fee</span>' : ''}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Distance &amp; ETA</strong></td>
+                  ${picked.map((d) => `<td>${d.distanceKm} km (${d.etaMins}m) ${d.distanceKm === minDist ? '<span class="badge badge-live" style="margin-left:6px">Closest</span>' : ''}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Experience &amp; Rating</strong></td>
+                  ${picked.map((d) => `<td>${d.experienceYears} years • ⭐ ${WMD.esc(d.ratingAverage)} (${d.ratingCount})</td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Top Vibe Tags</strong></td>
+                  ${picked.map((d) => `<td><div style="display:flex;flex-wrap:wrap;gap:6px">${(d.vibeTags || []).slice(0, 3).map((v) => `<span class="vibe-chip">${WMD.esc(v.emoji)} ${WMD.esc(v.label)}</span>`).join('')}</div></td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Next Available</strong></td>
+                  ${picked.map((d) => `<td>Live Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1} • ${WMD.esc(d.facility?.name || 'Clinic')}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td><strong>Action</strong></td>
+                  ${picked.map((d) => `<td><a href="/book/${WMD.esc(d.slug)}" class="btn btn-primary btn-sm" style="width:100%">Book Now →</a></td>`).join('')}
+                </tr>
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      window.removeCmp = function (slug) {
+        const next = WMD.getCompareList().filter((s) => s !== slug);
+        localStorage.setItem('wmd_compare', JSON.stringify(next));
+        render();
+      };
+
+      sel.onchange = () => {
+        if (!sel.value) return;
+        WMD.toggleCompare(sel.value, sel.options[sel.selectedIndex].text);
+        sel.value = '';
+        render();
+      };
+
+      document.getElementById('cmp-clear-btn').onclick = () => {
+        localStorage.setItem('wmd_compare', '[]');
+        render();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

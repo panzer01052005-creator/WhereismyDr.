@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy, Terms &amp; Medical Disclaimer — WhereismyDr.</title>
+  <meta name="description" content="Plain-English Gen-Z TL;DR legal summaries: we never sell your location or health records, Vault encryption details, and medical disclaimer.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:880px">
+    <h1 style="margin:0 0 6px;font-size:clamp(1.6rem,3vw,2.2rem)">🛡️ Privacy, Terms &amp; Medical Disclaimer</h1>
+    <p style="margin:0 0 20px;color:var(--ink-muted)">No confusing wall of legalese — every policy starts with an honest plain-English TL;DR.</p>
+
+    <div class="wmd-card" style="background:rgba(0,194,209,0.1);border-color:var(--cyan);margin-bottom:20px">
+      <strong>TL;DR Summary:</strong> We <strong>never sell or rent</strong> your GPS coordinates, clinic searches, or uploaded Digital Health Vault documents. Temporary Vault share links expire automatically after 24 hours.
+    </div>
+
+    <div class="wmd-pills" id="legal-tabs" style="margin-bottom:18px">
+      <button type="button" class="wmd-pill active" data-t="privacy">Privacy Policy</button>
+      <button type="button" class="wmd-pill" data-t="terms">Terms of Service</button>
+      <button type="button" class="wmd-pill" data-t="security">Vault Encryption</button>
+      <button type="button" class="wmd-pill" data-t="medical">Medical Disclaimer</button>
+    </div>
+
+    <section class="wmd-card" id="legal-body"></section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (function () {
+      WMD.renderShell();
+      const bodyEl = document.getElementById('legal-body');
+      const copy = {
+        privacy: {
+          title: 'Privacy Policy — Zero Data Selling',
+          tldr: 'We collect your location solely to calculate clinic distance and Leave-By ETAs on your screen.',
+          text: 'Your personal details (name, WhatsApp alert number, and optional family member tags) are used exclusively to manage your tokens, send live queue proximity alerts, and store prescriptions inside your encrypted Vault. You can delete records or remove family profiles at any time.'
+        },
+        terms: {
+          title: 'Terms of Service — Fair Queue Rules',
+          tldr: 'Bookings with Pay at Clinic cost ₹0 on WhereismyDr.; kindly push back or cancel if plans change.',
+          text: 'WhereismyDr. facilitates real-time discovery and queue token coordination with verified independent clinics and hospitals. Running Late push-backs help receptionists keep waiting times accurate for everyone in line.'
+        },
+        security: {
+          title: 'Data Security & Vault Encryption',
+          tldr: 'Your medical PDFs & photos are private by default and shared only when you trigger an expiring 24h link.',
+          text: 'Uploaded prescriptions, lab reports, and clinic receipts are access-scoped to your authenticated session or browser vault token. Generating a doctor share link mints a cryptographic token redeemable only for read-only viewing until expiry.'
+        },
+        medical: {
+          title: 'Medical & Emergency Disclaimer',
+          tldr: 'The Symptom Matcher is a navigation guide, not a medical diagnosis. For emergencies call 112 immediately.',
+          text: 'Information on WhereismyDr.—including Symptom Matcher guidance, average consult fees, and community Vibe Tags—does not substitute for a licensed physician’s clinical evaluation. If you experience chest pain, breathing distress, severe bleeding, or trauma, call 112 or visit the nearest 24/7 ER on our Urgent page.'
+        }
+      };
+
+      function show(k) {
+        const d = copy[k];
+        bodyEl.innerHTML = `
+          <h2 style="margin:0 0 10px;font-size:1.35rem">${WMD.esc(d.title)}</h2>
+          <div class="badge badge-cyan" style="margin-bottom:14px">TL;DR: ${WMD.esc(d.tldr)}</div>
+          <p style="margin:0;color:var(--ink-secondary);line-height:1.7">${WMD.esc(d.text)}</p>`;
+      }
+
+      document.getElementById('legal-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-t]');
+        if (!b) return;
+        document.querySelectorAll('#legal-tabs button').forEach((x) => x.classList.toggle('active', x === b));
+        show(b.dataset.t);
+      });
+      show('privacy');
+    })();
+  </script>
+</body>
+</html>

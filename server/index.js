@@ -1,30 +1,110 @@
 require('dotenv').config();
+const os = require('os');
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
+const { connectDb } = require('./db');
 const routes = require('./routes');
 
-if (!process.env.JWT_SECRET) throw new Error('Set JWT_SECRET before starting the server.');
+if (!process.env.JWT_SECRET && !process.env.VERCEL) {
+  throw new Error('Set JWT_SECRET before starting the server.');
+}
+
 const app = express();
 const root = path.resolve(__dirname, '..');
+const uploadStaticDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : (process.env.VERCEL ? path.join(os.tmpdir(), 'wmd-uploads') : path.resolve(process.cwd(), 'uploads'));
+
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
+
+// Serve static assets cleanly locally and in serverless fallback
+app.use(express.static(path.join(root, 'public'), { dotfiles: 'ignore' }));
+app.use('/assets', express.static(path.join(root, 'assets'), { dotfiles: 'ignore' }));
+app.use('/uploads', express.static(uploadStaticDir));
+
+// Ensure MongoDB connection is ready for API calls; serve interactive preview store on Vercel if MONGODB_URI is unset
+app.use('/api', async (req, res, next) => {
+  if (process.env.VERCEL && !process.env.MONGODB_URI) {
+    res.setHeader('X-WMD-Storage', 'preview-memory');
+    return require('./wmd-preview')(req, res, next);
+  }
+  try {
+    await connectDb();
+    next();
+  } catch (err) {
+    res.status(503).json({
+      error: err.message || 'Database connection unavailable.',
+      hint: 'Configure MONGODB_URI in your Vercel Project Environment Variables.'
+    });
+  }
+});
+
+app.use('/api/wmd', require('./wmd-routes'));
 app.use('/api', routes);
+
+const sitePage = (file) => (_req, res) => res.sendFile(path.join(root, 'site', file));
+
+const v2Routes = {
+  '/': 'home.html',
+  '/explore': 'explore.html',
+  '/symptoms': 'symptoms.html',
+  '/specialties': 'specialties.html',
+  '/specialties/:slug': 'specialties.html',
+  '/clinics': 'clinics.html',
+  '/telehealth': 'telehealth.html',
+  '/doctor/:id': 'doctor.html',
+  '/clinic/:id': 'clinic.html',
+  '/facility/:id': 'clinic.html',
+  '/book/:doctorId': 'book.html',
+  '/booking/confirmed/:id': 'booking-confirmed.html',
+  '/booking-success/:id': 'booking-confirmed.html',
+  '/track': 'track.html',
+  '/track/:bookingId': 'track.html',
+  '/emergency': 'emergency.html',
+  '/pharmacies': 'pharmacies.html',
+  '/compare': 'compare.html',
+  '/dashboard': 'dashboard.html',
+  '/dashboard/appointments': 'appointments.html',
+  '/dashboard/saved': 'saved.html',
+  '/dashboard/records': 'records.html',
+  '/dashboard/settings': 'settings.html',
+  '/review': 'review.html',
+  '/review/:bookingId': 'review.html',
+  '/login': 'login.html',
+  '/onboarding': 'onboarding.html',
+  '/for-doctors': 'for-doctors.html',
+  '/partner/register': 'partner-register.html',
+  '/clinic-dashboard': 'clinic-dashboard.html',
+  '/clinic-dashboard/analytics': 'clinic-analytics.html',
+  '/help': 'help.html',
+  '/about': 'about.html',
+  '/legal': 'legal.html',
+  '/patient-dashboard': 'dashboard.html',
+  '/my-appointments': 'appointments.html',
+  '/patient-profile': 'settings.html',
+  '/sign-in': 'login.html',
+  '/register': 'partner-register.html',
+  '/provider-overview': 'for-doctors.html',
+  '/provider-registration': 'partner-register.html',
+  '/reception-queue': 'clinic-dashboard.html',
+  '/reviews-analytics': 'clinic-analytics.html'
+};
+for (const [routePath, fileName] of Object.entries(v2Routes)) {
+  app.get(routePath, sitePage(fileName));
+}
+
 const page = file => (req, res) => {
   const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
   res.redirect(302, `/pages/${file}${query}`);
 };
 const routePages = {
   '/search': 'explore.html',
-  '/specialties': 'WhereismyDr.%20specialties.html',
-  '/about': 'about.html',
-  '/help': 'help.html',
-  '/login': 'WhereismyDr.%20sign%20in.html',
-  '/register': 'WhereismyDr.%20patient%20registration.html',
   '/register-provider': 'WhereismyDr.%20provider%20registration.html',
   '/patient/dashboard': 'WhereismyDr.%20patient%20dashboard.html',
   '/patient/appointments': 'WhereismyDr.%20my%20appointments.html',
@@ -51,12 +131,10 @@ const routePages = {
   '/pages/register-provider.html': 'WhereismyDr.%20provider%20registration.html'
 };
 for (const [route, file] of Object.entries(routePages)) app.get(route, page(file));
-app.get('/doctor/:doctorId', (req, res) => res.redirect(302, `/pages/doctor-public.html?doctorId=${encodeURIComponent(req.params.doctorId)}`));
-app.get('/facility/:facilityId', (req, res) => res.redirect(302, `/pages/facility-public.html?facilityId=${encodeURIComponent(req.params.facilityId)}`));
-app.get('/book/:doctorFacilityId', (req, res) => res.redirect(302, `/pages/WhereismyDr.%20book%20appointment.html?id=${encodeURIComponent(req.params.doctorFacilityId)}`));
-app.get('/booking-success/:appointmentId', (req, res) => res.redirect(302, `/pages/WhereismyDr.%20booking%20confirmed.html?id=${encodeURIComponent(req.params.appointmentId)}`));
-app.use(express.static(root, { dotfiles: 'ignore', index: 'index.html' }));
+
+app.use('/pages', express.static(path.join(root, 'pages'), { dotfiles: 'ignore' }));
 app.use((req, res) => res.status(404).json({ message: 'Not found.' }));
+
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   if (error.name === 'ValidationError') return res.status(400).json({ message: error.message });
@@ -68,7 +146,19 @@ app.use((error, req, res, next) => {
   res.status(500).json({ message: 'An unexpected server error occurred.' });
 });
 
-const port = Number(process.env.PORT) || 3000;
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/whereismydoc')
-  .then(() => app.listen(port, () => console.log(`WhereIsMyDoc listening at http://localhost:${port}`)))
-  .catch(error => { console.error('MongoDB connection failed:', error.message); process.exit(1); });
+app.startLocalServer = async function startLocalServer() {
+  const port = Number(process.env.PORT) || 3000;
+  try {
+    await connectDb();
+    app.listen(port, () => console.log(`WhereismyDr. listening at http://localhost:${port}`));
+  } catch (error) {
+    console.error('MongoDB connection failed:', error.message);
+    process.exit(1);
+  }
+};
+
+module.exports = app;
+
+if (require.main === module) {
+  app.startLocalServer();
+}

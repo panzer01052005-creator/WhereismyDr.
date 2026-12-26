@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doctor Profile &amp; Live Queue — WhereismyDr.</title>
+  <meta name="description" content="Verified credentials, community vibe tags, real-time waiting room status, and instant slot/live queue booking.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div id="doc-profile-root">
+      <div class="skeleton skeleton-card" style="height:220px;margin-bottom:20px"></div>
+      <div class="grid-2"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('doc-profile-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const idOrSlug = decodeURIComponent(parts[1] || 'dr-aanya-mehta');
+
+      try {
+        const data = await WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}`);
+        const d = data.doctor;
+        const slots = data.slots;
+        let reviews = data.reviews || [];
+        let isSaved = data.isSaved;
+        document.title = `${d.name} — ${d.specialty} | WhereismyDr.`;
+
+        let selectedMode = 'in_clinic';
+        let selectedSlot = slots.today.find((s) => s.available)?.time || 'Live Queue';
+        let selectedDate = slots.today[0]?.date || new Date().toISOString().slice(0, 10);
+        let reviewTagFilter = 'all';
+
+        function renderReviews() {
+          const filtered = reviewTagFilter === 'all' ? reviews : reviews.filter((r) => (r.vibeTags || []).includes(reviewTagFilter));
+          if (!filtered.length) return WMD.emptyState('💬', 'No reviews with this vibe tag yet', 'Switch back to All Reviews to see verified patient feedback.');
+          return filtered.map((r) => `
+            <div class="wmd-card" style="padding:16px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+                <strong>${WMD.esc(r.author)} <span class="badge badge-cyan">✓ Confirmed Visit</span></strong>
+                <span style="font-weight:700">⭐ ${r.rating}.0 • Wait: ~${r.waitReportedMins}m (${r.waitAccuracy})</span>
+              </div>
+              <p style="margin:0 0 10px;color:var(--ink-secondary)">${WMD.esc(r.comment)}</p>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">${(r.vibeTags || []).map((t) => `<span class="vibe-chip">${WMD.esc(t)}</span>`).join('')}</div>
+            </div>`).join('');
+        }
+
+        root.innerHTML = `
+          <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+            <a href="/explore" class="btn btn-outline btn-sm">← Back to Radar</a>
+            <div style="display:flex;gap:8px">
+              <button type="button" id="doc-fav-btn" class="btn btn-outline btn-sm">${isSaved ? '❤️ Saved' : '🤍 Save Doc'}</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="WMD.toggleCompare('${WMD.esc(d.slug)}','${WMD.esc(d.name)}')">⚖️ Add to Compare</button>
+            </div>
+          </div>
+
+          <section class="wmd-card" style="margin-bottom:20px;background:linear-gradient(125deg, var(--navy) 0%, #153878 100%);color:#fff;border:none">
+            <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between">
+              <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+                <img src="${WMD.esc(d.photo)}" alt="${WMD.esc(d.name)}" style="width:96px;height:96px;border-radius:22px;object-fit:cover;border:3px solid rgba(255,255,255,0.28)">
+                <div>
+                  <span class="badge ${d.statusMode === 'open' ? 'badge-live' : 'badge-amber'}" style="margin-bottom:8px">
+                    ${d.statusMode === 'open' ? `🟢 Currently Seeing Patients • ~${d.currentWaitMins} min wait (Serving #${d.servingToken})` : (d.statusMode === 'break' ? '☕ Doctor on Short Break (15m)' : 'Currently Full')}
+                  </span>
+                  <h1 style="margin:0 0 4px;font-size:clamp(1.45rem,3vw,2rem);color:#fff">${WMD.esc(d.name)}</h1>
+                  <div style="color:#CFE2FB;font-weight:600">${WMD.esc(d.specialty)} • ${WMD.esc(d.degrees.join(', '))} • Reg: ${WMD.esc(d.licenseNumber)}</div>
+                  <div style="color:#9CC4F5;font-size:0.88rem;margin-top:4px">🗣️ ${WMD.esc(d.languages.join(', '))} • 🏥 ${WMD.esc(d.facility?.name || 'Clinic')}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="grid-4" style="margin-bottom:22px">
+            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">CONSULT FEE</div><div style="font-size:1.35rem;font-weight:800;color:var(--blue)">₹${d.consultationFee} <span style="font-size:0.8rem;color:var(--ink-muted)">/ Video ₹${d.telehealthFee}</span></div></div>
+            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">AVG WAIT TIME</div><div style="font-size:1.35rem;font-weight:800;color:var(--cyan)">~${d.avgWaitMins} mins</div></div>
+            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">PATIENT RATING</div><div style="font-size:1.35rem;font-weight:800">⭐ ${WMD.esc(d.ratingAverage)} <span style="font-size:0.82rem;color:var(--ink-muted)">(${d.ratingCount})</span></div></div>
+            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">DISTANCE</div><div style="font-size:1.35rem;font-weight:800">${d.distanceKm} km <span style="font-size:0.82rem;color:var(--ink-muted)">(${d.etaMins} min)</span></div></div>
+          </section>
+
+          <div class="explore-split" style="align-items:start">
+            <div style="display:flex;flex-direction:column;gap:20px">
+              <section class="wmd-card">
+                <h2 style="margin:0 0 10px;font-size:1.15rem">About &amp; Approach</h2>
+                <p style="margin:0 0 14px;color:var(--ink-secondary)">${WMD.esc(d.bio)}</p>
+                <h3 style="margin:0 0 10px;font-size:0.95rem;color:var(--ink-muted)">COMMUNITY VIBE TAGS</h3>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  ${(d.vibeTags || []).map((v) => `<span class="vibe-chip" style="padding:7px 12px;font-size:0.84rem">${WMD.esc(v.emoji)} <strong>${WMD.esc(v.label)}</strong> (${v.percent}%)</span>`).join('')}
+                </div>
+              </section>
+
+              <section class="wmd-card">
+                <h2 style="margin:0 0 10px;font-size:1.15rem">Clinic Location</h2>
+                <p style="margin:0 0 12px;color:var(--ink-muted)"><strong>${WMD.esc(d.facility?.name || 'Verified Clinic')}</strong> — ${WMD.esc(d.facility?.address || '')} (${WMD.esc(d.roomNo)})</p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  ${d.facility ? `<a href="/clinic/${WMD.esc(d.facility.id)}" class="btn btn-outline btn-sm">🏥 View Clinic Profile</a>` : ''}
+                  <a href="https://maps.google.com/?q=${encodeURIComponent((d.facility?.name || d.name) + ' ' + (d.facility?.city || 'Meerut'))}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ Get Directions</a>
+                </div>
+              </section>
+
+              <section class="wmd-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+                  <h2 style="margin:0;font-size:1.15rem">Verified Patient Vibe Reviews</h2>
+                  <div class="wmd-pills" id="rev-filter-pills">
+                    <button type="button" class="wmd-pill active" data-rtag="all">All (${reviews.length})</button>
+                    ${(d.vibeTags || []).slice(0, 3).map((v) => `<button type="button" class="wmd-pill" data-rtag="${WMD.esc(v.label)}">${WMD.esc(v.label)}</button>`).join('')}
+                  </div>
+                </div>
+                <div id="rev-list" style="display:flex;flex-direction:column;gap:12px">${renderReviews()}</div>
+              </section>
+            </div>
+
+            <!-- Sticky Booking Widget -->
+            <aside class="wmd-card" style="position:sticky;top:90px">
+              <h2 style="margin:0 0 12px;font-size:1.2rem">Instant Token &amp; Slot Booking</h2>
+              <div class="wmd-pills" style="margin-bottom:14px" id="mode-toggle">
+                <button type="button" class="wmd-pill active" data-mode="in_clinic">🏥 In-Clinic (₹${d.consultationFee})</button>
+                <button type="button" class="wmd-pill" data-mode="video">📹 Video (₹${d.telehealthFee})</button>
+              </div>
+
+              <button type="button" id="join-live-q-btn" class="btn btn-lime btn-lg" style="width:100%;margin-bottom:14px">
+                ⚡ Join Live Queue Immediately (Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1})
+              </button>
+
+              <div style="font-size:0.84rem;font-weight:700;color:var(--ink-muted);margin-bottom:8px">OR PICK A SCHEDULED SLOT TODAY</div>
+              <div class="wmd-pills" id="slot-grid" style="margin-bottom:16px">
+                ${slots.today.map((s) => `<button type="button" class="wmd-pill ${s.time === selectedSlot ? 'active' : ''}" ${!s.available ? 'disabled style="opacity:0.45"' : ''} data-slot="${WMD.esc(s.time)}" data-date="${WMD.esc(s.date)}">${WMD.esc(s.time)}</button>`).join('')}
+              </div>
+
+              <a id="proceed-book-btn" href="/book/${WMD.esc(d.slug)}?mode=${selectedMode}&slot=${encodeURIComponent(selectedSlot)}&date=${encodeURIComponent(selectedDate)}" class="btn btn-primary btn-lg" style="width:100%">
+                Continue to Book →
+              </a>
+              <p style="margin:10px 0 0;font-size:0.78rem;color:var(--ink-muted);text-align:center">₹0 Booking Fee when paying at clinic reception.</p>
+            </aside>
+          </div>`;
+
+        const syncBookHref = () => {
+          document.getElementById('proceed-book-btn').href = `/book/${encodeURIComponent(d.slug)}?mode=${selectedMode}&slot=${encodeURIComponent(selectedSlot)}&date=${encodeURIComponent(selectedDate)}`;
+        };
+
+        document.getElementById('mode-toggle').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-mode]');
+          if (!b) return;
+          selectedMode = b.dataset.mode;
+          document.querySelectorAll('#mode-toggle button').forEach((x) => x.classList.toggle('active', x.dataset.mode === selectedMode));
+          syncBookHref();
+        });
+
+        document.getElementById('slot-grid').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-slot]');
+          if (!b || b.disabled) return;
+          selectedSlot = b.dataset.slot;
+          selectedDate = b.dataset.date;
+          document.querySelectorAll('#slot-grid button').forEach((x) => x.classList.toggle('active', x === b));
+          syncBookHref();
+        });
+
+        document.getElementById('join-live-q-btn').onclick = () => {
+          window.location.href = `/book/${encodeURIComponent(d.slug)}?mode=live_queue&slot=${encodeURIComponent('Live Queue (Instant)')}&date=${encodeURIComponent(selectedDate)}`;
+        };
+
+        document.getElementById('doc-fav-btn').onclick = async () => {
+          const r = await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: d.id, action: 'toggle' } });
+          isSaved = r.saved;
+          document.getElementById('doc-fav-btn').textContent = isSaved ? '❤️ Saved' : '🤍 Save Doc';
+          WMD.toast(isSaved ? `Saved ${d.name} to My Regulars` : `Removed ${d.name} from Saved`);
+        };
+
+        document.getElementById('rev-filter-pills').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-rtag]');
+          if (!b) return;
+          reviewTagFilter = b.dataset.rtag;
+          document.querySelectorAll('#rev-filter-pills button').forEach((x) => x.classList.toggle('active', x === b));
+          document.getElementById('rev-list').innerHTML = renderReviews();
+        });
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('⚠️', 'Doctor profile not found', err.message, 'Explore All Doctors', '/explore');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>24/7 Pharmacy &amp; Medicine Locator — WhereismyDr.</title>
+  <meta name="description" content="Find pharmacies open right now or 24/7 near your clinic or dorm with fast home delivery and one-tap call.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-hero" style="padding:32px;margin-bottom:22px">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">💊 LATE-NIGHT MEDICINE RADAR</span>
+        <h1>24/7 Pharmacy &amp; Medicine Locator</h1>
+        <p class="lead">Automatically filtered to chemists open right now after your consult or late at night.</p>
+        <div class="wmd-pills" style="margin-top:16px">
+          <button type="button" class="wmd-pill active" id="ph-open">🟢 Open Now</button>
+          <button type="button" class="wmd-pill active" id="ph-247">🌙 24/7 Open</button>
+          <button type="button" class="wmd-pill" id="ph-del">🛵 Home Delivery</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="explore-split">
+      <div class="radar-stage" style="height:400px" id="ph-radar">
+        <div class="radar-grid-lines"></div>
+        <div class="radar-ring" style="width:150px;height:150px"></div>
+        <div class="radar-ring" style="width:280px;height:280px"></div>
+        <div class="radar-sweep"></div>
+        <div class="radar-user-pin"></div>
+        <div id="ph-pins"></div>
+      </div>
+      <div id="ph-list" style="display:flex;flex-direction:column;gap:14px"></div>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      let openNow = true;
+      let open24x7 = true;
+      let deliveryOnly = false;
+      const listEl = document.getElementById('ph-list');
+      const pinsEl = document.getElementById('ph-pins');
+
+      async function load() {
+        listEl.innerHTML = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+        const qs = new URLSearchParams();
+        if (openNow) qs.set('openNow', 'true');
+        if (open24x7) qs.set('open24x7', 'true');
+        if (deliveryOnly) qs.set('deliveryOnly', 'true');
+
+        const { pharmacies } = await WMD.api('/api/wmd/pharmacies?' + qs.toString());
+        if (!pharmacies.length) {
+          pinsEl.innerHTML = '';
+          listEl.innerHTML = WMD.emptyState('💊', 'No pharmacies match those toggles', 'Turn off 24/7 Only or Home Delivery to see all open nearby chemists.');
+          return;
+        }
+        pinsEl.innerHTML = pharmacies.map((p) => `
+          <div class="radar-pin pin-fast" style="left:${p.mapCoords?.x || 48}%;top:${p.mapCoords?.y || 45}%">💊 ${WMD.esc(p.name.split(' ')[0])} • ${p.distanceKm}km</div>`).join('');
+
+        listEl.innerHTML = pharmacies.map((p) => `
+          <article class="wmd-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+              <span class="badge ${p.open24x7 ? 'badge-live' : 'badge-cyan'}">${p.open24x7 ? '🌙 Open 24/7' : '🟢 Open Now'}</span>
+              ${p.homeDelivery ? `<span class="badge badge-blue">🛵 ${p.deliveryMins}m Delivery</span>` : ''}
+            </div>
+            <h2 style="margin:0 0 4px;font-size:1.15rem">${WMD.esc(p.name)}</h2>
+            <p style="margin:0 0 10px;color:var(--ink-muted);font-size:0.9rem">📍 ${WMD.esc(p.address)} • ${p.distanceKm} km (${p.etaMins}m away)</p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">${(p.stockTags || []).map((t) => `<span class="vibe-chip">${WMD.esc(t)}</span>`).join('')}</div>
+            <div style="display:flex;gap:8px">
+              <a href="tel:${WMD.esc(p.phone)}" class="btn btn-outline btn-sm" style="flex:1">📞 Call Chemist</a>
+              <a href="https://maps.google.com/?q=${encodeURIComponent(p.name + ' ' + p.address)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="flex:1">🗺️ Directions</a>
+            </div>
+          </article>`).join('');
+      }
+
+      document.getElementById('ph-open').onclick = (e) => { openNow = !openNow; e.currentTarget.classList.toggle('active', openNow); load(); };
+      document.getElementById('ph-247').onclick = (e) => { open24x7 = !open24x7; e.currentTarget.classList.toggle('active', open24x7); load(); };
+      document.getElementById('ph-del').onclick = (e) => { deliveryOnly = !deliveryOnly; e.currentTarget.classList.toggle('active', deliveryOnly); load(); };
+      load();
+    })();
+  </script>
+</body>
+</html>

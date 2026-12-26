@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome Setup &amp; Theme Vibe — WhereismyDr.</title>
+  <meta name="description" content="Set your care radius, preferred WhatsApp/SMS/Push alert channel, and choose Soft Ice Light or Deep Slate Dark theme.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:720px">
+    <section class="wmd-card" style="padding:30px">
+      <span class="badge badge-cyan" style="margin-bottom:10px">⚡ 3-STEP PERSONALIZATION</span>
+      <h1 style="margin:0 0 6px;font-size:1.85rem">Dial In Your WhereismyDr. Vibe</h1>
+      <p style="margin:0 0 24px;color:var(--ink-muted)">Pick your neighborhood radius, live queue alerts, and Light or Dark interface.</p>
+
+      <div style="display:flex;flex-direction:column;gap:22px">
+        <div class="wmd-glass-card">
+          <h2 style="margin:0 0 8px;font-size:1.12rem">Step 1 — Neighborhood Location</h2>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" onclick="WMD.setLocation({city:'Meerut',area:'Live GPS (3 km)',mode:'gps'});WMD.toast('Locked to Live GPS')">🎯 Allow GPS Auto-Detect</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Meerut',area:'Saket & Shastri Nagar',mode:'manual'});WMD.toast('Set to Saket Hub')">📍 Saket, Meerut</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Delhi NCR',area:'Hauz Khas',mode:'manual'});WMD.toast('Set to Delhi NCR')">📍 Delhi NCR</button>
+          </div>
+        </div>
+
+        <div class="wmd-glass-card">
+          <h2 style="margin:0 0 8px;font-size:1.12rem">Step 2 — Where Should We Ping "2 Turns Away"?</h2>
+          <div class="wmd-pills" id="onb-ch">
+            <button type="button" class="wmd-pill active" data-ch="whatsapp">💬 WhatsApp</button>
+            <button type="button" class="wmd-pill" data-ch="push">🔔 Browser Push</button>
+            <button type="button" class="wmd-pill" data-ch="sms">📱 SMS Backup</button>
+          </div>
+        </div>
+
+        <div class="wmd-glass-card">
+          <h2 style="margin:0 0 8px;font-size:1.12rem">Step 3 — Choose Your Theme Vibe</h2>
+          <div class="grid-2" style="gap:12px">
+            <button type="button" class="wmd-card" style="text-align:left;cursor:pointer;background:#F4F8FB;color:#0B1D3A" onclick="WMD.applyTheme('light');WMD.toast('Soft Ice Light Mode applied')">
+              <strong>☀️ Crisp Soft Ice Light</strong>
+              <div style="font-size:0.82rem;color:#4A5D7A">Daylight clean clarity (#F4F8FB)</div>
+            </button>
+            <button type="button" class="wmd-card" style="text-align:left;cursor:pointer;background:#0A0F1C;color:#F4F8FB;border-color:#233154" onclick="WMD.applyTheme('dark');WMD.toast('Deep Slate Dark Mode applied')">
+              <strong>🌙 Deep Slate Dark</strong>
+              <div style="font-size:0.82rem;color:#93A7CA">Easy on late-night eyes (#0A0F1C)</div>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="finish-onb-btn" class="btn btn-lime btn-lg" style="width:100%">Launch Live Radar Map →</button>
+      </div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (function () {
+      WMD.renderShell();
+      let alertChannel = 'whatsapp';
+      document.getElementById('onb-ch').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-ch]');
+        if (!b) return;
+        alertChannel = b.dataset.ch;
+        document.querySelectorAll('#onb-ch button').forEach((x) => x.classList.toggle('active', x === b));
+      });
+      document.getElementById('finish-onb-btn').onclick = async () => {
+        await WMD.api('/api/wmd/user/preferences', { method: 'POST', body: { alertChannel, theme: WMD.getTheme() } }).catch(() => {});
+        window.location.href = '/explore';
+      };
+    })();
+  </script>
+</body>
+</html>

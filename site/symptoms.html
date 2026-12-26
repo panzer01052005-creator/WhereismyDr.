@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Symptom Checker & Matcher — WhereismyDr.</title>
+  <meta name="description" content="Describe symptoms in plain English to get an instant specialist recommendation, red-flag emergency safety check, and live nearby matches.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-hero" style="padding:32px">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">🩺 PLAIN-ENGLISH TRIAGE</span>
+        <h1>Not sure which doctor you need? Describe how you feel.</h1>
+        <p class="lead">Type anything like "throbbing headache behind eyes", "acne flare-up", or "wisdom tooth pain" and answer 2 quick triage checks.</p>
+      </div>
+    </section>
+
+    <section class="wmd-section grid-2" style="align-items:start">
+      <form class="wmd-card" id="symptom-form">
+        <h2 style="margin:0 0 14px;font-size:1.2rem">1. Tell us your main symptom</h2>
+        <div class="wmd-field" style="margin-bottom:14px">
+          <label for="sym-query">Symptom in your own words</label>
+          <input id="sym-query" class="wmd-input" type="text" placeholder="e.g. throbbing sinus headache, sudden acne breakout, anxiety..." required>
+        </div>
+
+        <div class="wmd-pills" style="margin-bottom:16px" id="sym-presets">
+          <button type="button" class="wmd-pill" data-q="throbbing headache and sinus pressure">🤕 Throbbing headache</button>
+          <button type="button" class="wmd-pill" data-q="sudden acne flare-up on cheeks">✨ Acne flare-up</button>
+          <button type="button" class="wmd-pill" data-q="wisdom tooth pain and swollen gum">🦷 Wisdom tooth pain</button>
+          <button type="button" class="wmd-pill" data-q="burnout anxiety and trouble sleeping">🧠 Anxiety &amp; insomnia</button>
+          <button type="button" class="wmd-pill" data-q="high fever and sore throat since morning">🌡️ Fever &amp; sore throat</button>
+          <button type="button" class="wmd-pill" data-q="chest pain and difficulty breathing">🚨 Chest pain (Emergency test)</button>
+        </div>
+
+        <div class="grid-2" style="gap:12px;margin-bottom:16px">
+          <div class="wmd-field">
+            <label for="sym-duration">2. How long has it lasted?</label>
+            <select id="sym-duration" class="wmd-select">
+              <option value="today">Just started today</option>
+              <option value="1-3 days" selected>1–3 days</option>
+              <option value="1-2 weeks">1–2 weeks</option>
+              <option value="chronic">Over a month</option>
+            </select>
+          </div>
+          <div class="wmd-field">
+            <label for="sym-severity">3. Current intensity</label>
+            <select id="sym-severity" class="wmd-select">
+              <option value="mild">Mild — annoying but manageable</option>
+              <option value="moderate" selected>Moderate — affecting my day</option>
+              <option value="severe">Severe / Unbearable</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Match My Specialist →</button>
+      </form>
+
+      <div id="symptom-result-box">
+        <div class="wmd-card" style="background:var(--bg-muted);border-style:dashed">
+          <h2 style="margin:0 0 8px;font-size:1.15rem">Instant Specialist Match</h2>
+          <p style="margin:0;color:var(--ink-muted)">Enter your symptom on the left (or tap a quick preset) to get a specialist recommendation, red-flag safety warning if urgent, and one-tap live clinic matches.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wmd-section" id="matched-doctors-section" style="display:none">
+      <div class="wmd-sec-head">
+        <div>
+          <h2 id="matched-docs-title">Open Specialists Nearby</h2>
+          <p>Sorted by shortest live clinic waiting time.</p>
+        </div>
+        <a id="matched-explore-link" href="/explore" class="btn btn-outline btn-sm">See All Matches →</a>
+      </div>
+      <div class="grid-3" id="matched-doctors-grid"></div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (function () {
+      WMD.renderShell('symptoms');
+      const form = document.getElementById('symptom-form');
+      const qInput = document.getElementById('sym-query');
+      const durInput = document.getElementById('sym-duration');
+      const sevInput = document.getElementById('sym-severity');
+      const resBox = document.getElementById('symptom-result-box');
+      const docsSec = document.getElementById('matched-doctors-section');
+      const docsGrid = document.getElementById('matched-doctors-grid');
+
+      async function runMatch(queryText) {
+        resBox.innerHTML = `<div class="skeleton skeleton-card"></div>`;
+        docsSec.style.display = 'none';
+        try {
+          const data = await WMD.api('/api/wmd/symptoms/match', {
+            method: 'POST',
+            body: { query: queryText, duration: durInput.value, severity: sevInput.value }
+          });
+
+          if (data.emergencyAlert) {
+            resBox.innerHTML = `
+              <div class="wmd-card" style="border:2px solid #EF4444;background:rgba(239,68,68,0.08)">
+                <span class="badge" style="background:#DC2626;color:#fff;margin-bottom:10px">🚨 RED-FLAG SAFETY CHECK</span>
+                <h2 style="margin:0 0 8px;font-size:1.3rem;color:#DC2626">${WMD.esc(data.headline)}</h2>
+                <p style="margin:0 0 16px">${WMD.esc(data.guidance)}</p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <a href="/emergency" class="btn btn-danger">Open 24/7 Emergency ER List →</a>
+                  <a href="tel:112" class="btn btn-outline">📞 Call 112 Now</a>
+                </div>
+              </div>`;
+            return;
+          }
+
+          resBox.innerHTML = `
+            <div class="wmd-card" style="border-color:var(--cyan)">
+              <span class="badge badge-live" style="margin-bottom:10px">✓ MATCHED SPECIALIST</span>
+              <h2 style="margin:0 0 8px;font-size:1.35rem">${WMD.esc(data.headline)}</h2>
+              <p style="margin:0 0 12px;color:var(--ink-secondary)">${WMD.esc(data.reason)}</p>
+              <ul style="margin:0 0 16px;padding-left:18px;color:var(--ink-muted);font-size:0.9rem">
+                ${(data.careTips || []).map((t) => `<li>${WMD.esc(t)}</li>`).join('')}
+              </ul>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <a href="/specialties/${WMD.esc(data.recommendedSpecialtySlug)}" class="btn btn-primary btn-sm">Explore ${WMD.esc(data.recommendedTitle)}</a>
+                <a href="/telehealth" class="btn btn-outline btn-sm">Or Start Instant Video Consult</a>
+              </div>
+            </div>`;
+
+          if (data.doctors && data.doctors.length) {
+            docsSec.style.display = 'block';
+            document.getElementById('matched-docs-title').textContent = `Top ${data.recommendedTitle}s Open Now`;
+            document.getElementById('matched-explore-link').href = `/explore?specialty=${encodeURIComponent(data.recommendedSpecialtySlug)}`;
+            docsGrid.innerHTML = data.doctors.map((d) => WMD.renderDoctorCard(d)).join('');
+          }
+        } catch (err) {
+          resBox.innerHTML = WMD.emptyState('⚠️', 'Could not analyze symptom', err.message);
+        }
+      }
+
+      document.getElementById('sym-presets').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-q]');
+        if (!b) return;
+        qInput.value = b.dataset.q;
+        runMatch(b.dataset.q);
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runMatch(qInput.value.trim());
+      });
+    })();
+  </script>
+</body>
+</html>

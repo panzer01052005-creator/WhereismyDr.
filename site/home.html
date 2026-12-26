@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhereismyDr. — Skip the waiting room. Find your doc now.</title>
+  <meta name="description" content="Tap, track & find verified doctors near you with real-time clinic wait times, live radar discovery, transparent fees & digital tokens.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-hero">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">⚡ TAP • TRACK • FIND YOUR DOC</span>
+        <h1>Skip the waiting room. Find your doc now.</h1>
+        <p class="lead">Check live clinic queues before you step out, get an instant token, and leave home only when it's almost your turn.</p>
+
+        <form class="wmd-search-shell" id="home-search-form" role="search">
+          <span aria-hidden="true">🔍</span>
+          <input id="home-search-q" type="search" placeholder="Search symptoms ('acne flare-up', 'wisdom tooth'), doctor or clinic..." aria-label="Search symptoms, doctors, or clinics">
+          <button type="button" class="btn btn-outline btn-sm" onclick="WMD.openLocationModal()">📍 Near Me</button>
+          <button type="submit" class="btn btn-primary">Find Docs</button>
+        </form>
+
+        <div class="wmd-pills" style="margin-top:16px" id="home-quick-pills">
+          <button type="button" class="wmd-pill active" data-pill="open">🟢 Open Now</button>
+          <button type="button" class="wmd-pill" data-pill="nearest">📍 Nearest</button>
+          <button type="button" class="wmd-pill" data-pill="under500">💸 Under ₹500</button>
+          <button type="button" class="wmd-pill" data-pill="video">📹 Video</button>
+          <button type="button" class="wmd-pill" data-pill="female">👩‍⚕️ Female Doc</button>
+          <a href="/compare" class="wmd-pill">⚖️ Compare (<span id="home-cmp-count">0</span>)</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wmd-section">
+      <div class="wmd-sec-head">
+        <div>
+          <h2>Instant Symptom Shortcuts</h2>
+          <p>Tap what’s bothering you to jump straight to open specialists near you.</p>
+        </div>
+        <a href="/symptoms" class="btn btn-outline btn-sm">Smart Symptom Checker →</a>
+      </div>
+      <div class="grid-4" id="symptom-shortcuts">
+        <a href="/explore?specialty=dermatology" class="symptom-tile"><div class="symptom-icon">✨</div><strong>Skin &amp; Hair</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Acne, rashes, scalp &amp; glow</span></a>
+        <a href="/explore?specialty=mental-health" class="symptom-tile"><div class="symptom-icon">🧠</div><strong>Mental Health</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Anxiety, sleep &amp; burnout care</span></a>
+        <a href="/explore?specialty=dental" class="symptom-tile"><div class="symptom-icon">🦷</div><strong>Dental</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Wisdom tooth, pain &amp; cleanings</span></a>
+        <a href="/explore?specialty=general-medicine" class="symptom-tile"><div class="symptom-icon">🌡️</div><strong>Fever &amp; Cold</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Viral fever, cough &amp; flu triage</span></a>
+        <a href="/explore?specialty=ophthalmology" class="symptom-tile"><div class="symptom-icon">👁️</div><strong>Eye Care</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Screen fatigue &amp; blurry vision</span></a>
+        <a href="/explore?specialty=gynecology" class="symptom-tile"><div class="symptom-icon">💜</div><strong>Women's Health</strong><span style="font-size:0.84rem;color:var(--ink-muted)">PCOS, cycle care &amp; OB-GYN</span></a>
+        <a href="/explore?specialty=orthopedics" class="symptom-tile"><div class="symptom-icon">🦴</div><strong>Ortho / Sports</strong><span style="font-size:0.84rem;color:var(--ink-muted)">Knee, backache &amp; gym sprains</span></a>
+        <a href="/specialties" class="symptom-tile"><div class="symptom-icon">➕</div><strong>All Specialties</strong><span style="font-size:0.84rem;color:var(--ink-muted)">ENT, cardio, kids &amp; labs</span></a>
+      </div>
+    </section>
+
+    <section class="wmd-section">
+      <div class="wmd-sec-head">
+        <div>
+          <h2>Available Right Now</h2>
+          <p>Live clinic waiting times &amp; instant tokens near your neighborhood.</p>
+        </div>
+        <a href="/explore" class="btn btn-primary btn-sm">Open Radar Map →</a>
+      </div>
+      <div id="live-carousel-wrap"></div>
+    </section>
+
+    <section class="wmd-section">
+      <div class="wmd-sec-head">
+        <div>
+          <h2>How It Works: Tap • Track • Find</h2>
+          <p>Built so you wait comfortably from your room, dorm, or cafe instead of crowded waiting chairs.</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="wmd-card">
+          <div class="badge badge-cyan" style="margin-bottom:10px">STEP 01 • TAP</div>
+          <h3 style="margin:0 0 6px;font-size:1.12rem">Search Symptoms &amp; Real Wait Times</h3>
+          <p style="margin:0;color:var(--ink-muted)">Filter by live wait under 15 mins, transparent fees, female doctors, and verified Vibe Tags like "No Pushy Upsells".</p>
+        </div>
+        <div class="wmd-card">
+          <div class="badge badge-blue" style="margin-bottom:10px">STEP 02 • TRACK</div>
+          <h3 style="margin:0 0 6px;font-size:1.12rem">Grab Token &amp; Watch the Queue</h3>
+          <p style="margin:0;color:var(--ink-muted)">Get a digital token in one tap (`Pay at Clinic ₹0 Booking Fee`) and a smart "Leave Now" countdown matched to your ETA.</p>
+        </div>
+        <div class="wmd-card">
+          <div class="badge badge-live" style="margin-bottom:10px">STEP 03 • FIND YOUR DOC</div>
+          <h3 style="margin:0 0 6px;font-size:1.12rem">Walk In When It's Your Turn</h3>
+          <p style="margin:0;color:var(--ink-muted)">Scan your QR token pass at reception, walk right in, and save digital prescriptions securely inside your Health Vault.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wmd-section">
+      <div class="wmd-card" style="background:linear-gradient(120deg, var(--navy) 0%, #15356E 100%);color:#FFFFFF;border:none">
+        <div class="grid-4" style="align-items:center">
+          <div>
+            <div style="font-size:1.5rem;font-weight:800;color:var(--lime)">100%</div>
+            <div style="font-size:0.9rem;color:#DCE8F9">License-Verified Doctors (MCI / NMC)</div>
+          </div>
+          <div>
+            <div style="font-size:1.5rem;font-weight:800;color:var(--cyan)">Zero Hidden Fees</div>
+            <div style="font-size:0.9rem;color:#DCE8F9">Upfront consultation pricing &amp; Pay at Clinic</div>
+          </div>
+          <div>
+            <div style="font-size:1.5rem;font-weight:800;color:#FFFFFF">Live Queue Sync</div>
+            <div style="font-size:0.9rem;color:#DCE8F9">Real receptionist token feed &amp; break alerts</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <a href="/pharmacies" class="btn btn-lime btn-sm">💊 24/7 Pharmacies</a>
+            <a href="/for-doctors" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.28)">For Clinics</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell('home');
+      const wrap = document.getElementById('live-carousel-wrap');
+      const cmpEl = document.getElementById('home-cmp-count');
+      const syncCmp = () => { cmpEl.textContent = String(WMD.getCompareList().length); };
+      syncCmp();
+      window.addEventListener('wmd:compare-changed', syncCmp);
+
+      let activeMode = 'open';
+      async function loadDoctors() {
+        wrap.innerHTML = WMD.skeletonCards(3);
+        const qs = new URLSearchParams();
+        if (activeMode === 'open') qs.set('openNow', 'true');
+        if (activeMode === 'nearest') qs.set('sort', 'distance');
+        if (activeMode === 'under500') qs.set('maxFee', '500');
+        if (activeMode === 'video') qs.set('telehealth', 'true');
+        if (activeMode === 'female') qs.set('gender', 'female');
+        try {
+          const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
+          if (!doctors.length) {
+            wrap.innerHTML = WMD.emptyState('🩺', 'No doctors match this quick filter right now', 'Try switching to Open Now or browse all nearby specialties.', 'Browse Explore', '/explore');
+            return;
+          }
+          wrap.innerHTML = `<div class="wmd-carousel">${doctors.map((d) => WMD.renderDoctorCard(d, { telehealthMode: activeMode === 'video' })).join('')}</div>`;
+        } catch (err) {
+          wrap.innerHTML = WMD.emptyState('⚠️', 'Could not load live queue feed', err.message, 'Retry', '/');
+        }
+      }
+
+      document.getElementById('home-quick-pills').addEventListener('click', (e) => {
+        const pill = e.target.closest('button[data-pill]');
+        if (!pill) return;
+        document.querySelectorAll('#home-quick-pills button[data-pill]').forEach((b) => b.classList.remove('active'));
+        pill.classList.add('active');
+        activeMode = pill.dataset.pill;
+        loadDoctors();
+      });
+
+      document.getElementById('home-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = document.getElementById('home-search-q').value.trim();
+        window.location.href = q ? `/explore?q=${encodeURIComponent(q)}` : '/explore';
+      });
+
+      loadDoctors();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clinics, Hospitals &amp; Diagnostic Labs Directory — WhereismyDr.</title>
+  <meta name="description" content="Explore multi-specialty clinics, 24/7 hospitals, and NABL diagnostic labs with home sample collection, wheelchair accessibility, and parking info.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-hero" style="padding:32px;margin-bottom:24px">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">🏥 FACILITIES &amp; PATHOLOGY</span>
+        <h1>Clinics, Hospitals &amp; Diagnostic Labs</h1>
+        <p class="lead">Filter by care setting — see doctors on duty right now, cleanliness ratings, wheelchair access, parking, and lab home-collection availability.</p>
+        <div class="wmd-pills" id="fac-tabs" style="margin-top:16px">
+          <button type="button" class="wmd-pill active" data-cat="all">All Facilities</button>
+          <button type="button" class="wmd-pill" data-cat="clinic">Multi-Specialty Clinics</button>
+          <button type="button" class="wmd-pill" data-cat="hospital">Hospitals</button>
+          <button type="button" class="wmd-pill" data-cat="diagnostic">Diagnostic &amp; Lab Centers</button>
+          <button type="button" class="wmd-pill" id="fac-home-col">🧪 Home Sample Collection</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="fac-list"></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell('clinics');
+      const wrap = document.getElementById('fac-list');
+      let category = 'all';
+      let homeCol = false;
+
+      async function load() {
+        wrap.innerHTML = WMD.skeletonCards(3);
+        const qs = new URLSearchParams();
+        if (category !== 'all') qs.set('category', category);
+        if (homeCol) qs.set('homeCollection', 'true');
+        const { facilities } = await WMD.api('/api/wmd/facilities?' + qs.toString());
+        if (!facilities.length) {
+          wrap.innerHTML = WMD.emptyState('🏥', 'No facilities match these filters', 'Reset filters to browse all clinics, hospitals, and labs nearby.', 'Show All', '/clinics');
+          return;
+        }
+        wrap.innerHTML = `<div class="grid-2">${facilities.map((f) => `
+          <article class="wmd-card wmd-card-hover">
+            <img src="${WMD.esc(f.photos[0])}" alt="${WMD.esc(f.name)}" style="width:100%;height:190px;object-fit:cover;border-radius:14px;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <span class="badge ${f.emergency24x7 ? 'badge-live' : 'badge-cyan'}">${f.category === 'diagnostic' ? '🧪 Diagnostic Lab' : (f.emergency24x7 ? '🟢 24/7 Open' : '🏥 Open Today')}</span>
+              <span style="font-size:0.84rem;font-weight:700">✨ Cleanliness ${f.cleanlinessRating}/5</span>
+            </div>
+            <h2 style="margin:0 0 4px;font-size:1.25rem">${WMD.esc(f.name)}</h2>
+            <p style="margin:0 0 12px;color:var(--ink-muted);font-size:0.9rem">📍 ${WMD.esc(f.address)} (${f.distanceKm} km away)</p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
+              <span class="vibe-chip">🩺 ${f.doctorsOnDutyCount} On Duty</span>
+              ${f.parkingAvailable ? '<span class="vibe-chip">🅿️ Parking</span>' : ''}
+              ${f.wheelchairAccess ? '<span class="vibe-chip">♿ Wheelchair</span>' : ''}
+              ${f.labHomeCollection ? '<span class="vibe-chip" style="color:var(--blue)">🏠 Lab Home Collection</span>' : ''}
+            </div>
+            <div style="display:flex;gap:10px">
+              <a href="/clinic/${WMD.esc(f.slug)}" class="btn btn-primary" style="flex:1">View Facility &amp; Doctors</a>
+              <a href="tel:${WMD.esc(f.phone)}" class="btn btn-outline">📞 Call</a>
+            </div>
+          </article>`).join('')}</div>`;
+      }
+
+      document.getElementById('fac-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-cat]');
+        if (b) {
+          category = b.dataset.cat;
+          document.querySelectorAll('#fac-tabs [data-cat]').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          load();
+        }
+      });
+
+      document.getElementById('fac-home-col').onclick = (e) => {
+        homeCol = !homeCol;
+        e.currentTarget.classList.toggle('active', homeCol);
+        load();
+      };
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Confirmed &amp; Digital Pass — WhereismyDr.</title>
+  <meta name="description" content="Your live clinic token number and scannable QR verification pass are ready. Track the queue live or add to your calendar.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:740px">
+    <div id="conf-root"><div class="skeleton skeleton-card" style="height:360px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('conf-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const id = decodeURIComponent(parts[2] || parts[1] || 'active');
+
+      try {
+        const { booking: b } = await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}`);
+        const doc = b.doctor || {};
+        const fac = b.facility || {};
+        const qrSvg = WMD.renderQrSvg(b.qrPayload, 168);
+
+        root.innerHTML = `
+          <section class="wmd-card" style="text-align:center;padding:30px 24px;border:2px solid var(--lime)">
+            <span class="badge badge-live" style="font-size:0.86rem;padding:6px 14px;margin-bottom:12px">✅ BOOKING CONFIRMED</span>
+            <h1 style="margin:0 0 6px;font-size:clamp(1.6rem,3.5vw,2.3rem)">Token #${b.tokenNo} Reserved</h1>
+            <p style="margin:0 0 22px;color:var(--ink-muted)">Show this QR Pass at reception when it’s your turn — skip waiting room paperwork.</p>
+
+            <div style="display:flex;justify-content:center;margin-bottom:20px">${qrSvg}</div>
+
+            <div class="wmd-glass-card" style="text-align:left;max-width:520px;margin:0 auto 22px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div><div style="font-size:0.75rem;color:var(--ink-muted);font-weight:700">DOCTOR</div><strong>${WMD.esc(doc.name || 'Verified Doctor')}</strong></div>
+              <div><div style="font-size:0.75rem;color:var(--ink-muted);font-weight:700">CLINIC</div><strong>${WMD.esc(fac.name || 'Clinic')}</strong></div>
+              <div><div style="font-size:0.75rem;color:var(--ink-muted);font-weight:700">DATE &amp; SLOT</div><strong>${WMD.esc(b.appointmentDate)} • ${WMD.esc(b.timeSlot)}</strong></div>
+              <div><div style="font-size:0.75rem;color:var(--ink-muted);font-weight:700">PAYMENT</div><strong>₹${b.feeSnapshot} (${b.paymentMethod === 'clinic' ? 'Pay at Clinic' : 'Paid Online'})</strong></div>
+            </div>
+
+            ${b.videoRoomCode ? `<div class="badge badge-cyan" style="padding:8px 16px;margin-bottom:18px;font-size:0.9rem">📹 Video Room Code: <strong>${WMD.esc(b.videoRoomCode)}</strong></div>` : ''}
+
+            <a href="/track/${WMD.esc(b.id)}" class="btn btn-primary btn-lg" style="width:100%;max-width:440px;margin-bottom:14px">
+              ⚡ Track Live Queue Now (Serving #${b.servingToken}) →
+            </a>
+
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button type="button" id="cal-btn" class="btn btn-outline btn-sm">📅 Add to Google/Apple Calendar</button>
+              <a id="wa-btn" href="https://wa.me/?text=${encodeURIComponent(`WhereismyDr. Token #${b.tokenNo} with ${doc.name} at ${fac.name} (${b.appointmentDate} ${b.timeSlot}). Track: ${window.location.origin}/track/${b.id}`)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">💬 Share on WhatsApp</a>
+              <a href="https://maps.google.com/?q=${encodeURIComponent((fac.name || '') + ' ' + (fac.address || 'Meerut'))}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ Get Directions</a>
+            </div>
+          </section>`;
+
+        document.getElementById('cal-btn').onclick = () => {
+          WMD.downloadIcs(`Dr. Visit: ${doc.name} (Token #${b.tokenNo})`, fac.address || fac.name, b.appointmentDate, b.timeSlot, `Patient: ${b.patientSnapshot?.name}`);
+        };
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('🎫', 'Confirmation ticket not found', err.message, 'Go to My Appointments', '/dashboard/appointments');
+      }
+    })();
+  </script>
+</body>
+</html>

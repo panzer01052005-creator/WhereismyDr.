@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings, Family Profiles &amp; Notifications — WhereismyDr.</title>
+  <meta name="description" content="Manage personal details, family member booking profiles, saved locations, queue notification channels, and Dark/Light theme.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:920px">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">⚙️ Settings &amp; Family Profiles</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Customize locations, family members for 1-tap booking, and queue alert preferences.</p>
+      </div>
+      <a href="/dashboard" class="btn btn-outline btn-sm">← Back to Hub</a>
+    </div>
+
+    <div class="grid-2" style="align-items:start">
+      <form class="wmd-card" id="pref-form" style="display:flex;flex-direction:column;gap:14px">
+        <h2 style="margin:0;font-size:1.15rem">Personal &amp; Theme Defaults</h2>
+        <div class="wmd-field"><label for="s-name">Your Name</label><input id="s-name" class="wmd-input" value="Aarav Sharma"></div>
+        <div class="wmd-field"><label for="s-phone">WhatsApp Alert Number</label><input id="s-phone" class="wmd-input" value="+91 98110 12345"></div>
+        <div class="wmd-field"><label for="s-city">Default City Hub</label><select id="s-city" class="wmd-select"><option>Meerut</option><option>Delhi NCR</option><option>Bengaluru</option><option>Mumbai</option></select></div>
+        <div class="wmd-field"><label for="s-theme">Theme Appearance</label><select id="s-theme" class="wmd-select"><option value="light">Soft Ice Light Mode (#F4F8FB)</option><option value="dark">Deep Slate Dark Mode (#0A0F1C)</option></select></div>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </form>
+
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <section class="wmd-card">
+          <h2 style="margin:0 0 10px;font-size:1.15rem">Family Member Profiles</h2>
+          <div id="fam-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+          <form id="fam-form" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="fam-name" class="wmd-input" style="flex:2;min-width:140px" placeholder="Name (e.g. Mom)" required>
+            <input id="fam-rel" class="wmd-input" style="flex:1;min-width:100px" placeholder="Relation" required>
+            <button type="submit" class="btn btn-outline btn-sm">+ Add</button>
+          </form>
+        </section>
+
+        <section class="wmd-card">
+          <h2 style="margin:0 0 10px;font-size:1.15rem">Saved Care Locations</h2>
+          <div class="wmd-pills">
+            <button type="button" class="wmd-pill active" onclick="WMD.setLocation({city:'Meerut',area:'Home • Saket',mode:'saved'});WMD.toast('Set active location to Home')">🏠 Home • Saket</button>
+            <button type="button" class="wmd-pill" onclick="WMD.setLocation({city:'Meerut',area:'College/Work • Shastri Nagar',mode:'saved'});WMD.toast('Set active location to College/Work')">🎓 College / Work</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      document.getElementById('s-theme').value = WMD.getTheme();
+
+      async function load() {
+        const dash = await WMD.api('/api/wmd/dashboard');
+        const u = dash.user || {};
+        if (u.name) document.getElementById('s-name').value = u.name.replace(' (Preview)', '');
+        if (u.phone) document.getElementById('s-phone').value = u.phone;
+        if (u.city) document.getElementById('s-city').value = u.city;
+
+        const famEl = document.getElementById('fam-list');
+        const fams = u.familyMembers || [];
+        famEl.innerHTML = fams.length
+          ? fams.map((f) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:var(--bg-muted)"><span><strong>${WMD.esc(f.name)}</strong> (${WMD.esc(f.relation)})</span><button type="button" class="btn btn-outline btn-sm" onclick="window.rmFam('${WMD.esc(f.name)}')">Remove</button></div>`).join('')
+          : '<span style="color:var(--ink-muted);font-size:0.88rem">No family profiles added yet.</span>';
+      }
+
+      window.rmFam = async function (name) {
+        await WMD.api('/api/wmd/user/preferences', { method: 'POST', body: { removeFamilyName: name } });
+        WMD.toast('Removed family member');
+        load();
+      };
+
+      document.getElementById('pref-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const theme = document.getElementById('s-theme').value;
+        const city = document.getElementById('s-city').value;
+        WMD.applyTheme(theme);
+        WMD.setLocation({ city, area: 'Updated Default', mode: 'manual' });
+        await WMD.api('/api/wmd/user/preferences', {
+          method: 'POST',
+          body: { name: document.getElementById('s-name').value, phone: document.getElementById('s-phone').value, city, theme }
+        });
+        WMD.toast('Settings saved cleanly');
+      });
+
+      document.getElementById('fam-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await WMD.api('/api/wmd/user/preferences', {
+          method: 'POST',
+          body: { familyMember: { name: document.getElementById('fam-name').value, relation: document.getElementById('fam-rel').value } }
+        });
+        e.target.reset();
+        WMD.toast('Added family profile');
+        load();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

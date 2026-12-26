@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>24/7 Emergency &amp; Urgent Care — WhereismyDr.</title>
+  <meta name="description" content="One-tap 112 emergency dial, nearest confirmed 24/7 hospitals with live ER wait times & beds, plus walk-in urgent care clinics.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-card" style="background:linear-gradient(125deg,#7F1D1D 0%,#B91C1C 60%,#DC2626 100%);color:#FFFFFF;border:none;padding:28px;margin-bottom:22px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
+        <div style="max-width:640px">
+          <span class="badge" style="background:#FFFFFF;color:#991B1B;margin-bottom:10px">🚨 HIGH-CONTRAST URGENT MODE</span>
+          <h1 style="margin:0 0 8px;font-size:clamp(1.6rem,3.5vw,2.4rem);color:#FFFFFF">24/7 Emergency &amp; Urgent Care Near You</h1>
+          <p style="margin:0;color:#FEE2E2">Zero browsing clutter — ETA-sorted verified hospitals with open Emergency Rooms and late-night urgent walk-in clinics.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:220px">
+          <a href="tel:112" class="btn btn-lg" style="background:#FFFFFF;color:#991B1B;font-weight:800">🚑 Dial 112 Emergency</a>
+          <a href="tel:+911214049108" class="btn btn-outline" style="color:#FFFFFF;border-color:rgba(255,255,255,0.45)">📞 Direct Ambulance Line</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wmd-pills" id="er-tabs" style="margin-bottom:18px">
+      <button type="button" class="wmd-pill active" data-tab="hospital">🏥 24/7 Hospitals &amp; ER</button>
+      <button type="button" class="wmd-pill" data-tab="clinic">⚡ Urgent Care Clinics (Late Walk-In)</button>
+      <a href="/pharmacies" class="wmd-pill">💊 24/7 Pharmacies →</a>
+    </div>
+
+    <div id="er-list"></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const wrap = document.getElementById('er-list');
+      let tab = 'hospital';
+
+      async function load() {
+        wrap.innerHTML = WMD.skeletonCards(2);
+        const { facilities } = await WMD.api(`/api/wmd/facilities?category=${tab}&emergencyOnly=true`);
+        if (!facilities.length) {
+          wrap.innerHTML = WMD.emptyState('🚨', 'No urgent centers found in radius', 'Dial 112 immediately for ambulance dispatch.', 'Call 112', 'tel:112');
+          return;
+        }
+        wrap.innerHTML = `<div class="grid-2">${facilities.sort((a, b) => a.etaMins - b.etaMins).map((f) => `
+          <article class="wmd-card" style="border:2px solid rgba(239,68,68,0.35)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+              <span class="badge badge-live">🟢 Confirmed 24/7 Open</span>
+              <span style="font-weight:800;color:#DC2626">${f.etaMins} min ETA (${f.distanceKm} km)</span>
+            </div>
+            <h2 style="margin:0 0 6px;font-size:1.3rem">${WMD.esc(f.name)}</h2>
+            <p style="margin:0 0 12px;color:var(--ink-muted)">📍 ${WMD.esc(f.address)}</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+              <span class="vibe-chip">⏱️ ER Wait: ~${f.emergencyWaitMins}m</span>
+              ${f.erBedsAvailable ? `<span class="vibe-chip">🛏️ ${f.erBedsAvailable} ER Bays Available</span>` : ''}
+              <span class="vibe-chip">🩺 ${f.doctorsOnDutyCount} Docs on Duty</span>
+            </div>
+            <div style="display:flex;gap:10px">
+              <a href="tel:${WMD.esc(f.ambulancePhone || f.phone)}" class="btn btn-danger" style="flex:1">📞 One-Tap Call</a>
+              <a href="https://maps.google.com/?q=${encodeURIComponent(f.name + ' ' + f.address)}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1">🗺️ Directions</a>
+            </div>
+          </article>`).join('')}</div>`;
+      }
+
+      document.getElementById('er-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-tab]');
+        if (!b) return;
+        tab = b.dataset.tab;
+        document.querySelectorAll('#er-tabs button[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+        load();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

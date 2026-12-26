@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clinic Analytics, Schedule &amp; Vibe Insights — WhereismyDr.</title>
+  <meta name="description" content="Track patients seen, wait-time accuracy, Vibe Tag charts, and manage clinic holidays & break blocks.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">📊 Clinic Analytics &amp; Schedule Manager</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Patient wait-time accuracy, top Vibe Tag feedback, and upcoming break/holiday blocks.</p>
+      </div>
+      <a href="/clinic-dashboard" class="btn btn-primary btn-sm">← Live Queue Controller</a>
+    </div>
+
+    <div id="ca-root"><div class="skeleton skeleton-card" style="height:340px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('ca-root');
+
+      async function load() {
+        const data = await WMD.api('/api/wmd/clinic/queue?doctorSlug=dr-aanya-mehta');
+        const an = data.analytics;
+        const doc = data.doctor;
+        const hols = data.holidays || [];
+
+        root.innerHTML = `
+          <section class="grid-4" style="margin-bottom:22px">
+            <div class="wmd-card"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:800">PATIENTS THIS WEEK</div><div style="font-size:1.9rem;font-weight:800;color:var(--blue)">${an.patientsSeenWeek}</div></div>
+            <div class="wmd-card"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:800">WAIT ACCURACY SCORE</div><div style="font-size:1.9rem;font-weight:800;color:var(--cyan)">${an.waitAccuracyPercent}%</div></div>
+            <div class="wmd-card"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:800">NO-SHOW REDUCTION</div><div style="font-size:1.9rem;font-weight:800;color:#15803D">-${an.noShowDropPercent}%</div></div>
+            <div class="wmd-card"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:800">AVG CONSULT TIME</div><div style="font-size:1.9rem;font-weight:800">${an.avgConsultMins}m</div></div>
+          </section>
+
+          <div class="grid-2" style="align-items:start">
+            <section class="wmd-card">
+              <h2 style="margin:0 0 14px;font-size:1.18rem">Vibe Tag Insights — ${WMD.esc(doc.name)}</h2>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                ${(an.vibeBreakdown || []).map((v) => `
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.9rem;font-weight:700;margin-bottom:4px">
+                      <span>${WMD.esc(v.emoji)} ${WMD.esc(v.label)}</span>
+                      <span>${v.percent}% (${v.count} tags)</span>
+                    </div>
+                    <div style="height:10px;border-radius:99px;background:var(--bg-muted);overflow:hidden">
+                      <div style="height:100%;width:${v.percent}%;background:linear-gradient(90deg,var(--blue),var(--cyan))"></div>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </section>
+
+            <section class="wmd-card">
+              <h2 style="margin:0 0 12px;font-size:1.18rem">Schedule &amp; Holiday Manager</h2>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
+                ${hols.length ? hols.map((h) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg-muted)">
+                    <div><strong>${WMD.esc(h.title)}</strong><div style="font-size:0.8rem;color:var(--ink-muted)">${WMD.esc(h.startDate)} • ${WMD.esc(h.mode)}</div></div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.delHol('${WMD.esc(h._id)}')">Remove</button>
+                  </div>`).join('') : '<span style="color:var(--ink-muted)">No holidays or blocks added.</span>'}
+              </div>
+              <form id="hol-form" style="display:flex;flex-direction:column;gap:10px">
+                <input id="h-title" class="wmd-input" placeholder="Holiday or CME Break Title" required>
+                <div class="grid-2"><input id="h-date" type="date" class="wmd-input" required><select id="h-mode" class="wmd-select"><option value="closed">Clinic Closed</option><option value="reduced_hours">Reduced Evening Hours</option></select></div>
+                <button type="submit" class="btn btn-primary btn-sm">+ Add Schedule Block</button>
+              </form>
+            </section>
+          </div>`;
+
+        document.getElementById('hol-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await WMD.api('/api/wmd/clinic/holidays', {
+            method: 'POST',
+            body: {
+              facilityId: doc.facility?.id,
+              doctorId: doc.id,
+              title: document.getElementById('h-title').value,
+              startDate: document.getElementById('h-date').value,
+              mode: document.getElementById('h-mode').value
+            }
+          });
+          WMD.toast('Added schedule block cleanly');
+          load();
+        });
+
+        window.delHol = async function (id) {
+          await WMD.api(`/api/wmd/clinic/holidays/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          WMD.toast('Removed holiday block');
+          load();
+        };
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

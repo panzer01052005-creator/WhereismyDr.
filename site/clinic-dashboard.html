@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receptionist Live Queue Controller — WhereismyDr.</title>
+  <meta name="description" content="Zero-clutter 1-tap clinic desk controller: Call Next Patient, 2-tap Walk-In quick add, Short Break / Full status toggles, and QR check-in.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🎛️ Live Queue Controller (Reception Desk)</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Every tap here instantly updates patient live trackers, Radar wait badges, and doctor profiles.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="cd-doc-select" class="wmd-select" style="width:auto;min-width:240px" aria-label="Select Clinic Doctor"></select>
+        <a href="/clinic-dashboard/analytics" class="btn btn-outline btn-sm">📊 Analytics &amp; Schedule</a>
+      </div>
+    </div>
+
+    <div id="cd-root"><div class="skeleton skeleton-card" style="height:360px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const sel = document.getElementById('cd-doc-select');
+      const root = document.getElementById('cd-root');
+      let currentSlug = 'dr-aanya-mehta';
+
+      async function load(slug) {
+        currentSlug = slug || currentSlug;
+        const data = await WMD.api(`/api/wmd/clinic/queue?doctorSlug=${encodeURIComponent(currentSlug)}`);
+        if (!sel.options.length) {
+          sel.innerHTML = data.doctors.map((d) => `<option value="${WMD.esc(d.slug)}">${WMD.esc(d.name)} — ${WMD.esc(d.specialty)}</option>`).join('');
+          sel.value = data.doctor.slug;
+        }
+        const doc = data.doctor;
+        const q = data.queue || [];
+        const activePatients = q.filter((p) => !['completed', 'cancelled'].includes(p.status));
+
+        root.innerHTML = `
+          <div class="explore-split" style="align-items:start">
+            <!-- Left Controls -->
+            <div style="display:flex;flex-direction:column;gap:18px">
+              <section class="wmd-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+                  <div>
+                    <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:800">CURRENTLY SERVING</div>
+                    <div style="font-size:2.6rem;font-weight:800;color:var(--blue);line-height:1">#${doc.servingToken}</div>
+                    <div style="font-size:0.9rem;color:var(--ink-muted);margin-top:4px">${doc.queueCount} waiting • Est wait ~${doc.currentWaitMins} mins</div>
+                  </div>
+                  ${WMD.statusBadge(doc)}
+                </div>
+                <button type="button" id="giant-next-btn" class="btn-giant-next">Call Next Patient →</button>
+
+                <div style="margin-top:16px">
+                  <div style="font-size:0.8rem;font-weight:800;color:var(--ink-muted);margin-bottom:8px">INSTANT CLINIC STATUS TOGGLE</div>
+                  <div class="wmd-pills">
+                    <button type="button" class="wmd-pill ${doc.statusMode === 'open' ? 'active' : ''}" onclick="window.setClinicStatus('open')">🟢 Clinic Open</button>
+                    <button type="button" class="wmd-pill ${doc.statusMode === 'break' ? 'active' : ''}" onclick="window.setClinicStatus('break')">☕ Short Break (15m)</button>
+                    <button type="button" class="wmd-pill ${doc.statusMode === 'full' ? 'active' : ''}" onclick="window.setClinicStatus('full')">🚫 Queue Full Today</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 2-Tap Walk-In & QR Check-In -->
+              <section class="grid-2">
+                <form class="wmd-card" id="walkin-form" style="display:flex;flex-direction:column;gap:10px">
+                  <h2 style="margin:0;font-size:1.08rem">⚡ Walk-In Quick Add (2 Taps)</h2>
+                  <input id="wi-name" class="wmd-input" placeholder="Patient Name" required>
+                  <input id="wi-phone" class="wmd-input" placeholder="Mobile (+91...)">
+                  <button type="submit" class="btn btn-lime btn-sm">+ Issue Walk-In Token</button>
+                </form>
+
+                <form class="wmd-card" id="checkin-form" style="display:flex;flex-direction:column;gap:10px">
+                  <h2 style="margin:0;font-size:1.08rem">📷 QR / Token Check-In</h2>
+                  <input id="ci-token" type="number" class="wmd-input" placeholder="Enter Token # (e.g. 14)" required>
+                  <button type="submit" class="btn btn-primary btn-sm">✓ Mark Arrived</button>
+                </form>
+              </section>
+            </div>
+
+            <!-- Right Live Token Roster -->
+            <section class="wmd-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h2 style="margin:0;font-size:1.15rem">Today’s Live Queue (${activePatients.length} Active)</h2>
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.reloadQueue()">↻ Refresh</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                ${q.length ? q.map((item) => `
+                  <div class="wmd-glass-card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:4px solid ${item.status === 'in_consultation' ? 'var(--lime)' : (item.status === 'checked_in' ? 'var(--cyan)' : 'var(--border)')}">
+                    <div>
+                      <strong>#${item.tokenNo} — ${WMD.esc(item.patientName)}</strong>
+                      <div style="font-size:0.8rem;color:var(--ink-muted)">${WMD.esc(item.timeSlot)} • ${item.source === 'walk_in' ? '🚶 Walk-In' : '📱 Online'} • ${WMD.esc(item.reason)}</div>
+                    </div>
+                    <span class="badge ${item.status === 'in_consultation' ? 'badge-live' : (item.status === 'checked_in' ? 'badge-cyan' : 'badge-closed')}">${WMD.esc(item.status.replace('_', ' '))}</span>
+                  </div>`).join('')
+                : WMD.emptyState('🪑', 'Queue is empty for today', 'Use Walk-In Quick Add to issue the first token.')}
+              </div>
+            </section>
+          </div>`;
+
+        document.getElementById('giant-next-btn').onclick = async () => {
+          const r = await WMD.api('/api/wmd/clinic/queue/next', { method: 'POST', body: { doctorId: doc.id } });
+          WMD.toast(`Called Token #${r.servingToken} cleanly`);
+          load();
+        };
+
+        window.setClinicStatus = async (mode) => {
+          await WMD.api('/api/wmd/clinic/status', { method: 'POST', body: { doctorId: doc.id, statusMode: mode } });
+          WMD.toast(`Live status updated to: ${mode.toUpperCase()}`);
+          load();
+        };
+
+        document.getElementById('walkin-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const r = await WMD.api('/api/wmd/clinic/queue/walkin', {
+            method: 'POST',
+            body: {
+              doctorId: doc.id,
+              patientName: document.getElementById('wi-name').value,
+              patientPhone: document.getElementById('wi-phone').value
+            }
+          });
+          WMD.toast(`Issued Walk-In Token #${r.tokenNo}`);
+          load();
+        });
+
+        document.getElementById('checkin-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const r = await WMD.api('/api/wmd/clinic/queue/checkin', {
+            method: 'POST',
+            body: { doctorId: doc.id, tokenNo: document.getElementById('ci-token').value }
+          });
+          WMD.toast(`Marked Token #${r.tokenNo} (${r.patientName}) as Arrived!`);
+          load();
+        });
+      }
+
+      window.reloadQueue = () => load();
+      sel.onchange = () => load(sel.value);
+      load('dr-aanya-mehta');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Consult &amp; Telehealth Hub — WhereismyDr.</title>
+  <meta name="description" content="Connect with verified doctors via encrypted video call in under 10 minutes. Transparent fees under ₹300, free 5-day follow-up, and instant digital prescriptions.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <section class="wmd-hero" style="padding:34px;margin-bottom:24px">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">📹 ENCRYPTED HD CONSULT</span>
+        <h1>Talk to a verified doctor in under 10 mins.</h1>
+        <p class="lead">Skip traffic completely. Get instant prescriptions synced directly to your Digital Health Vault — most visits include free chat follow-ups.</p>
+        <div class="wmd-pills" id="tele-filters" style="margin-top:16px">
+          <button type="button" class="wmd-pill active" id="t-open">🟢 Available Right Now</button>
+          <button type="button" class="wmd-pill" id="t-u300">💸 Under ₹300</button>
+          <button type="button" class="wmd-pill" id="t-followup">🔁 Free Follow-Up Included</button>
+          <select id="t-lang" class="wmd-pill" style="padding:7px 12px" aria-label="Consult Language">
+            <option value="any">🗣️ All Languages</option>
+            <option value="English">English</option>
+            <option value="Hindi">Hindi</option>
+            <option value="Tamil">Tamil</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-3" style="margin-bottom:24px">
+      <div class="wmd-card"><span class="badge badge-live">⚡ Fast Triage</span><h3 style="margin:8px 0 4px;font-size:1.05rem">Average Connect: 6 Mins</h3><p style="margin:0;color:var(--ink-muted);font-size:0.88rem">Built-in encrypted room — no third-party app installs needed.</p></div>
+      <div class="wmd-card"><span class="badge badge-cyan">📄 Instant Rx Guarantee</span><h3 style="margin:8px 0 4px;font-size:1.05rem">Signed Digital Prescription</h3><p style="margin:0;color:var(--ink-muted);font-size:0.88rem">Valid at any pharmacy and saved to your Vault right after call.</p></div>
+      <div class="wmd-card"><span class="badge badge-blue">🔒 Discreet &amp; Private</span><h3 style="margin:8px 0 4px;font-size:1.05rem">Judgment-Free Spaces</h3><p style="margin:0;color:var(--ink-muted);font-size:0.88rem">Ideal for skin, mental health, cycles, allergies &amp; quick Rx renewals.</p></div>
+    </section>
+
+    <section>
+      <div class="wmd-sec-head">
+        <div><h2>Online Doctors Ready Now</h2><p>Tap Book Video Call to reserve your encrypted slot.</p></div>
+      </div>
+      <div id="tele-grid"></div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell('telehealth');
+      const grid = document.getElementById('tele-grid');
+      let openNow = true;
+      let under300 = false;
+      let followUp = false;
+      const langSel = document.getElementById('t-lang');
+
+      async function load() {
+        grid.innerHTML = WMD.skeletonCards(3);
+        const qs = new URLSearchParams({ telehealth: 'true' });
+        if (openNow) qs.set('openNow', 'true');
+        if (under300) qs.set('under300', 'true');
+        if (followUp) qs.set('followUpIncluded', 'true');
+        if (langSel.value !== 'any') qs.set('language', langSel.value);
+
+        const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
+        if (!doctors.length) {
+          grid.innerHTML = WMD.emptyState('📹', 'No telehealth doctors match right now', 'Try unchecking Under ₹300 or viewing all in-clinic specialists.', 'Explore Clinics', '/explore');
+          return;
+        }
+        grid.innerHTML = `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d, { telehealthMode: true })).join('')}</div>`;
+      }
+
+      document.getElementById('t-open').onclick = (e) => { openNow = !openNow; e.currentTarget.classList.toggle('active', openNow); load(); };
+      document.getElementById('t-u300').onclick = (e) => { under300 = !under300; e.currentTarget.classList.toggle('active', under300); load(); };
+      document.getElementById('t-followup').onclick = (e) => { followUp = !followUp; e.currentTarget.classList.toggle('active', followUp); load(); };
+      langSel.onchange = load;
+      load();
+    })();
+  </script>
+</body>
+</html>

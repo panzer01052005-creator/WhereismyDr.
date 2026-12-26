@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "WhereIsMyDoc healthcare discovery and OPD booking platform",
-  "main": "server/index.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --watch server/index.js",
-    "seed": "node server/seed.js",
-    "check": "node --check server/index.js && node --check server/models.js && node --check server/auth.js && node --check server/routes.js && node --check server/seed.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node server/seed.js && node server/wmd-seed.js",
+    "check": "node --check server.js && node --check server/db.js && node --check server/index.js && node --check server/models.js && node --check server/wmd-models.js && node --check server/auth.js && node --check server/routes.js && node --check server/wmd-routes.js && node --check server/seed.js && node --check server/wmd-seed.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clinic &amp; Hospital Profile — WhereismyDr.</title>
+  <meta name="description" content="Explore clinic photos, live doctors on duty today, verified waiting room times, facilities, insurance partners & accessibility tags.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div id="clinic-root">
+      <div class="skeleton skeleton-card" style="height:240px;margin-bottom:20px"></div>
+      <div class="grid-3"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell('clinics');
+      const root = document.getElementById('clinic-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const idOrSlug = decodeURIComponent(parts[1] || 'city-care-hospital');
+
+      try {
+        const { facility, doctors } = await WMD.api(`/api/wmd/facilities/${encodeURIComponent(idOrSlug)}`);
+        document.title = `${facility.name} — Live Doctors & Wait Times | WhereismyDr.`;
+
+        root.innerHTML = `
+          <div style="margin-bottom:14px"><a href="/clinics" class="btn btn-outline btn-sm">← All Clinics &amp; Labs</a></div>
+          <section class="wmd-card" style="margin-bottom:20px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:16px">
+              <div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <span class="badge ${facility.emergency24x7 ? 'badge-live' : 'badge-cyan'}">${facility.emergency24x7 ? '🚨 24/7 Open & ER' : '🏥 Open Today'}</span>
+                  <span class="badge badge-blue">✨ Cleanliness ${facility.cleanlinessRating}/5</span>
+                </div>
+                <h1 style="margin:0 0 6px;font-size:clamp(1.5rem,3vw,2.2rem)">${WMD.esc(facility.name)}</h1>
+                <p style="margin:0;color:var(--ink-muted)">📍 ${WMD.esc(facility.address)} (${facility.distanceKm} km away • ${facility.etaMins} min ETA)</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="tel:${WMD.esc(facility.phone)}" class="btn btn-outline">📞 ${WMD.esc(facility.phone)}</a>
+                <a href="https://maps.google.com/?q=${encodeURIComponent(facility.name + ' ' + facility.city)}" target="_blank" rel="noopener" class="btn btn-primary">🗺️ Navigate</a>
+              </div>
+            </div>
+            <div class="grid-3" style="gap:12px">
+              ${(facility.photos || []).slice(0, 3).map((src, i) => `<img src="${WMD.esc(src)}" alt="${WMD.esc(facility.name)} view ${i + 1}" style="width:100%;height:190px;object-fit:cover;border-radius:14px">`).join('')}
+            </div>
+            <p style="margin:14px 0 0;color:var(--ink-secondary)">${WMD.esc(facility.description)}</p>
+          </section>
+
+          <section class="wmd-section" style="margin-top:24px">
+            <div class="wmd-sec-head">
+              <div>
+                <h2>Doctors On Duty Today (${doctors.length})</h2>
+                <p>Live queue statuses across all departments inside this facility.</p>
+              </div>
+            </div>
+            ${doctors.length ? `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d)).join('')}</div>` : WMD.emptyState('🩺', 'No doctors scheduled right now', 'Check nearby clinics or instant Video doctors.', 'Explore Doctors', '/explore')}
+          </section>
+
+          <section class="wmd-section grid-2">
+            <div class="wmd-card">
+              <h2 style="margin:0 0 12px;font-size:1.15rem">Services, Diagnostics &amp; Amenities</h2>
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                ${(facility.amenities || []).map((a) => `<span class="vibe-chip" style="padding:7px 12px">✓ ${WMD.esc(a)}</span>`).join('')}
+                ${(facility.testsOffered || []).map((t) => `<span class="vibe-chip" style="padding:7px 12px">🧪 ${WMD.esc(t)}</span>`).join('')}
+              </div>
+            </div>
+            <div class="wmd-card">
+              <h2 style="margin:0 0 12px;font-size:1.15rem">Payments, Insurance &amp; Accessibility</h2>
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                ${(facility.insurance || []).map((ins) => `<span class="badge badge-blue">🛡️ ${WMD.esc(ins)}</span>`).join('')}
+                ${facility.parkingAvailable ? '<span class="badge badge-live">🅿️ On-Site Parking</span>' : ''}
+                ${facility.wheelchairAccess ? '<span class="badge badge-cyan">♿ Wheelchair Access</span>' : ''}
+              </div>
+            </div>
+          </section>`;
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('🏥', 'Clinic not found', err.message, 'Browse Clinics', '/clinics');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical Specialties & Plain-English Care Guide — WhereismyDr.</title>
+  <meta name="description" content="Browse Everyday Care, Mind & Lifestyle, Dental & Vision, and Specialist doctors with average local fees and live waiting room times.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div id="spec-root">
+      <div class="skeleton skeleton-card" style="height:140px;margin-bottom:24px"></div>
+      <div class="grid-3">
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+        <div class="skeleton skeleton-card"></div>
+      </div>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('spec-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const slug = parts[0] === 'specialties' && parts[1] ? decodeURIComponent(parts[1]) : null;
+
+      try {
+        if (slug) {
+          const { specialty, doctors } = await WMD.api(`/api/wmd/specialties/${encodeURIComponent(slug)}`);
+          document.title = `${specialty.name} Near You — WhereismyDr.`;
+          root.innerHTML = `
+            <div style="margin-bottom:14px"><a href="/specialties" class="btn btn-outline btn-sm">← All Specialties</a></div>
+            <section class="wmd-hero" style="padding:30px">
+              <div class="wmd-hero-content">
+                <span class="wmd-eyebrow">${WMD.esc(specialty.icon)} ${WMD.esc(specialty.category)}</span>
+                <h1>${WMD.esc(specialty.name)}</h1>
+                <p class="lead">${WMD.esc(specialty.summary)}</p>
+                <div class="wmd-pills">
+                  <span class="wmd-pill active">💸 Avg Local Fee ₹${specialty.avgFee}</span>
+                  <span class="wmd-pill">⏱️ Fastest Live Wait ~${specialty.fastestWait}m</span>
+                  <span class="wmd-pill">🩺 ${doctors.length} Verified Docs</span>
+                </div>
+              </div>
+            </section>
+            <section class="wmd-section">
+              <div class="wmd-sec-head">
+                <div><h2>Top-Rated &amp; Open ${WMD.esc(specialty.name)}s</h2><p>Compare live waits or grab an instant clinic/video token.</p></div>
+              </div>
+              ${doctors.length
+                ? `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d)).join('')}</div>`
+                : WMD.emptyState('🩺', 'No open doctors in this specialty right now', 'Try exploring another specialty or check instant Telehealth doctors.', 'Open Telehealth', '/telehealth')}
+            </section>`;
+        } else {
+          const { specialties } = await WMD.api('/api/wmd/specialties');
+          const groups = ['Everyday Care', 'Mind & Lifestyle', 'Dental & Vision', 'Specialists'];
+          root.innerHTML = `
+            <section class="wmd-hero" style="padding:32px;margin-bottom:28px">
+              <div class="wmd-hero-content">
+                <span class="wmd-eyebrow">📚 ZERO MEDICAL JARGON</span>
+                <h1>All Specialties Directory</h1>
+                <p class="lead">Plain-English guides explaining who treats what, average local fees, and how fast you can be seen today.</p>
+              </div>
+            </section>
+            ${groups.map((cat) => {
+              const items = specialties.filter((s) => s.category === cat);
+              if (!items.length) return '';
+              return `
+                <section class="wmd-section" style="margin-top:26px">
+                  <div class="wmd-sec-head"><div><h2>${WMD.esc(cat)}</h2></div></div>
+                  <div class="grid-3">
+                    ${items.map((s) => `
+                      <a href="/specialties/${WMD.esc(s.slug)}" class="wmd-card wmd-card-hover">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                          <span class="symptom-icon">${WMD.esc(s.icon)}</span>
+                          <span class="badge badge-live">${s.openCount || s.doctorCount} Open</span>
+                        </div>
+                        <h3 style="margin:0 0 6px;font-size:1.12rem">${WMD.esc(s.name)}</h3>
+                        <p style="margin:0 0 12px;color:var(--ink-muted);font-size:0.9rem">${WMD.esc(s.summary)}</p>
+                        <div style="font-size:0.82rem;font-weight:700;color:var(--blue)">Avg Fee ₹${s.avgFee} • View Doctors →</div>
+                      </a>`).join('')}
+                  </div>
+                </section>`;
+            }).join('')}`;
+        }
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('⚠️', 'Could not load specialty guide', err.message, 'Go Home', '/');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -13,8 +13,11 @@ const {
 const { authenticate, allow, signIn, facilityAccess } = require('./auth');
 
 const router = express.Router();
-const uploads = path.resolve(process.env.UPLOAD_DIR || 'uploads');
-fs.mkdirSync(uploads, { recursive: true });
+const os = require('os');
+const uploads = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : (process.env.VERCEL ? path.join(os.tmpdir(), 'wmd-uploads') : path.resolve('uploads'));
+try { fs.mkdirSync(uploads, { recursive: true }); } catch {}
 const upload = multer({
   dest: uploads,
   limits: { fileSize: 5 * 1024 * 1024, files: 5 },

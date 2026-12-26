@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved Doctors &amp; Custom Care Lists — WhereismyDr.</title>
+  <meta name="description" content="Organize favorite doctors into lists like My Regulars, Family, and Skin & Dental with real-time wait status.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">❤️ Saved Doctors &amp; Lists</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Live clinic availability and instant wait status for your go-to doctors.</p>
+      </div>
+      <a href="/explore" class="btn btn-outline btn-sm">+ Discover More</a>
+    </div>
+
+    <div class="wmd-pills" id="saved-lists" style="margin-bottom:18px">
+      <button type="button" class="wmd-pill active" data-list="all">All Saved</button>
+      <button type="button" class="wmd-pill" data-list="My Regulars">My Regulars</button>
+      <button type="button" class="wmd-pill" data-list="Family">Family</button>
+      <button type="button" class="wmd-pill" data-list="Skin & Dental">Skin &amp; Dental</button>
+    </div>
+
+    <div id="saved-grid"><div class="skeleton skeleton-card"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const wrap = document.getElementById('saved-grid');
+      let listFilter = 'all';
+      let docs = [];
+
+      async function load() {
+        const dash = await WMD.api('/api/wmd/dashboard');
+        docs = dash.savedDoctors || [];
+        render();
+      }
+
+      function render() {
+        const filtered = listFilter === 'all' ? docs : docs.filter((d) => d.listName === listFilter);
+        if (!filtered.length) {
+          wrap.innerHTML = WMD.emptyState('❤️', 'No doctors in this list yet', 'Explore verified specialists and tap Save Doc to organize them here.', 'Browse Doctors', '/explore');
+          return;
+        }
+        wrap.innerHTML = `<div class="grid-3">${filtered.map((d) => `
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${WMD.renderDoctorCard(d)}
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0 6px;font-size:0.8rem">
+              <span class="badge badge-cyan">📁 ${WMD.esc(d.listName || 'My Regulars')}</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.removeSaved('${WMD.esc(d.id)}')">Remove</button>
+            </div>
+          </div>`).join('')}</div>`;
+      }
+
+      window.removeSaved = async function (id) {
+        await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: id, action: 'remove' } });
+        WMD.toast('Removed from saved doctors');
+        load();
+      };
+
+      document.getElementById('saved-lists').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-list]');
+        if (!b) return;
+        listFilter = b.dataset.list;
+        document.querySelectorAll('#saved-lists button').forEach((x) => x.classList.toggle('active', x === b));
+        render();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

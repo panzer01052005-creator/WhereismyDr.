@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Health Vault — Prescriptions, Lab Reports &amp; Bills | WhereismyDr.</title>
+  <meta name="description" content="Encrypted chronological vault for prescriptions, pathology reports, and clinic bills with one-tap secure share links.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🔐 Digital Health Vault</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Never lose a prescription or lab report again. Share temporary 24-hr read-only links with your doctor.</p>
+      </div>
+      <button type="button" class="btn btn-primary" id="open-upload-btn">+ Upload / Add Record</button>
+    </div>
+
+    <div class="wmd-pills" id="rec-tabs" style="margin-bottom:18px">
+      <button type="button" class="wmd-pill active" data-cat="all">All Files</button>
+      <button type="button" class="wmd-pill" data-cat="prescription">📄 Prescriptions</button>
+      <button type="button" class="wmd-pill" data-cat="lab_report">🧪 Lab Reports</button>
+      <button type="button" class="wmd-pill" data-cat="bill">🧾 Clinic Bills</button>
+    </div>
+
+    <div id="rec-list"><div class="skeleton skeleton-card"></div></div>
+
+    <!-- Upload Form Modal (hidden initially) -->
+    <div id="rec-modal" class="wmd-modal-backdrop" style="display:none">
+      <form class="wmd-modal" id="rec-form">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <h2 style="margin:0;font-size:1.2rem">Add Document to Vault</h2>
+          <button type="button" class="wmd-icon-btn" onclick="document.getElementById('rec-modal').style.display='none'">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="wmd-field"><label for="r-title">Document Title</label><input id="r-title" class="wmd-input" required placeholder="e.g. Thyroid Profile + CBC"></div>
+          <div class="wmd-field"><label for="r-cat">Category</label><select id="r-cat" class="wmd-select"><option value="prescription">Prescription</option><option value="lab_report">Lab Report</option><option value="bill">Clinic Bill</option></select></div>
+          <div class="grid-2"><div class="wmd-field"><label for="r-doc">Doctor / Lab Name</label><input id="r-doc" class="wmd-input" placeholder="Dr. Aanya Mehta"></div><div class="wmd-field"><label for="r-date">Date</label><input id="r-date" type="date" class="wmd-input"></div></div>
+          <div class="wmd-field"><label for="r-notes">Notes / Summary</label><textarea id="r-notes" class="wmd-textarea" rows="2" placeholder="Key takeaway or dosage note..."></textarea></div>
+          <div class="wmd-field"><label for="r-file">Attach Photo or PDF (Optional)</label><input id="r-file" type="file" class="wmd-input" accept="image/*,.pdf"></div>
+          <button type="submit" class="btn btn-primary">Save to Encrypted Vault</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const wrap = document.getElementById('rec-list');
+      let cat = 'all';
+      document.getElementById('r-date').value = new Date().toISOString().slice(0, 10);
+
+      async function load() {
+        const qs = cat === 'all' ? '' : `?category=${encodeURIComponent(cat)}`;
+        const { records } = await WMD.api('/api/wmd/records' + qs);
+        if (!records.length) {
+          wrap.innerHTML = WMD.emptyState('🔐', 'Your Health Vault is clean & empty', 'Tap + Upload / Add Record to store prescriptions, lab reports, or medical bills.', 'Add First Record', '#');
+          return;
+        }
+        wrap.innerHTML = `<div class="grid-2">${records.map((r) => `
+          <article class="wmd-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span class="badge badge-cyan">${WMD.esc(r.category.replace('_', ' ').toUpperCase())} • ${WMD.esc(r.fileType || 'PDF')}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted)">${WMD.esc(r.recordDate)}</span>
+            </div>
+            <h2 style="margin:0 0 4px;font-size:1.12rem">${WMD.esc(r.title)}</h2>
+            <div style="font-size:0.86rem;color:var(--blue);font-weight:700;margin-bottom:8px">${WMD.esc(r.doctorName)} • ${WMD.esc(r.facilityName)}</div>
+            <p style="margin:0 0 14px;color:var(--ink-muted);font-size:0.88rem">${WMD.esc(r.notes || 'Stored securely in your encrypted vault.')}</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.shareRec('${WMD.esc(r._id)}')">🔗 One-Tap Share (24h Link)</button>
+              ${r.fileUrl ? `<a href="${WMD.esc(r.fileUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">View File</a>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.delRec('${WMD.esc(r._id)}')">Delete</button>
+            </div>
+          </article>`).join('')}</div>`;
+      }
+
+      window.shareRec = async function (id) {
+        const res = await WMD.api(`/api/wmd/records/${encodeURIComponent(id)}/share`, { method: 'POST' });
+        const fullUrl = window.location.origin + res.shareUrl;
+        if (navigator.clipboard) navigator.clipboard.writeText(fullUrl).catch(() => {});
+        WMD.toast(`24h secure share link copied: ${res.shareUrl}`);
+      };
+
+      window.delRec = async function (id) {
+        await WMD.api(`/api/wmd/records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        WMD.toast('Record deleted from Vault');
+        load();
+      };
+
+      document.getElementById('open-upload-btn').onclick = () => {
+        document.getElementById('rec-modal').style.display = 'flex';
+      };
+
+      document.getElementById('rec-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData();
+        fd.append('title', document.getElementById('r-title').value);
+        fd.append('category', document.getElementById('r-cat').value);
+        fd.append('doctorName', document.getElementById('r-doc').value);
+        fd.append('recordDate', document.getElementById('r-date').value);
+        fd.append('notes', document.getElementById('r-notes').value);
+        const f = document.getElementById('r-file').files[0];
+        if (f) fd.append('file', f);
+        await WMD.api('/api/wmd/records', { method: 'POST', body: fd });
+        document.getElementById('rec-modal').style.display = 'none';
+        e.target.reset();
+        WMD.toast('Added to Health Vault');
+        load();
+      });
+
+      document.getElementById('rec-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-cat]');
+        if (!b) return;
+        cat = b.dataset.cat;
+        document.querySelectorAll('#rec-tabs button').forEach((x) => x.classList.toggle('active', x === b));
+        load();
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

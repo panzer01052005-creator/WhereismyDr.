@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quick Sign In — WhereismyDr.</title>
+  <meta name="description" content="Sign in with one-tap Phone OTP, Google, Apple, or email. Explore doctors first anytime — zero forced walls.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:540px">
+    <section class="wmd-card" style="padding:28px">
+      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST REASSURANCE</span>
+      <h1 style="margin:0 0 6px;font-size:1.7rem">Quick Sign In to Sync Your Hub</h1>
+      <p style="margin:0 0 20px;color:var(--ink-muted)">Save your digital prescriptions, family profiles &amp; WhatsApp queue reminders — or <a href="/explore" style="color:var(--blue);font-weight:700">keep browsing as a guest</a>.</p>
+
+      <div class="wmd-pills" id="auth-tabs" style="margin-bottom:18px">
+        <button type="button" class="wmd-pill active" data-t="otp">📱 Phone OTP</button>
+        <button type="button" class="wmd-pill" data-t="email">📧 Email &amp; Password</button>
+      </div>
+
+      <!-- Phone OTP Panel -->
+      <form id="otp-panel" style="display:flex;flex-direction:column;gap:12px">
+        <div class="wmd-field"><label for="otp-phone">Mobile Number</label><input id="otp-phone" type="tel" class="wmd-input" value="+91 98110 12345" required></div>
+        <div id="otp-step-2" style="display:none">
+          <div class="badge badge-cyan" style="margin-bottom:8px" id="otp-demo-hint">Demo OTP: 4821</div>
+          <div class="wmd-field"><label for="otp-code">Enter 4-Digit OTP</label><input id="otp-code" class="wmd-input" value="4821" maxlength="6"></div>
+        </div>
+        <button type="submit" id="otp-btn" class="btn btn-primary btn-lg">Send 1-Tap OTP →</button>
+      </form>
+
+      <!-- Email Panel -->
+      <form id="email-panel" style="display:none;flex-direction:column;gap:12px">
+        <div class="wmd-field"><label for="l-email">Email</label><input id="l-email" type="email" class="wmd-input" value="patient@whereismydoc.test" required></div>
+        <div class="wmd-field"><label for="l-pass">Password</label><input id="l-pass" type="password" class="wmd-input" value="Patient123!" required></div>
+        <button type="submit" class="btn btn-primary btn-lg">Sign In →</button>
+      </form>
+
+      <div style="margin:18px 0;text-align:center;font-size:0.82rem;color:var(--ink-muted)">OR ONE-TAP SOCIAL / DEMO LOGIN</div>
+      <div class="grid-2" style="gap:10px;margin-bottom:14px">
+        <button type="button" class="btn btn-outline" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Continue with Google</button>
+        <button type="button" class="btn btn-outline" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Continue with Apple</button>
+      </div>
+
+      <div class="wmd-pills" style="justify-content:center">
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Demo Patient</button>
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('doctor@whereismydoc.test','Provider123!','/clinic-dashboard')">Demo Clinic / Dr.</button>
+      </div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (function () {
+      WMD.renderShell();
+      let otpRequested = false;
+
+      window.demoLogin = async function (email, password, dest) {
+        try {
+          await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
+          WMD.toast('Signed in cleanly!');
+          window.location.href = dest || '/dashboard';
+        } catch (err) {
+          WMD.toast(err.message);
+        }
+      };
+
+      document.getElementById('auth-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-t]');
+        if (!b) return;
+        const isOtp = b.dataset.t === 'otp';
+        document.querySelectorAll('#auth-tabs button').forEach((x) => x.classList.toggle('active', x === b));
+        document.getElementById('otp-panel').style.display = isOtp ? 'flex' : 'none';
+        document.getElementById('email-panel').style.display = isOtp ? 'none' : 'flex';
+      });
+
+      document.getElementById('otp-panel').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!otpRequested) {
+          const res = await WMD.api('/api/wmd/auth/otp-request', { method: 'POST', body: { phone: document.getElementById('otp-phone').value } });
+          document.getElementById('otp-step-2').style.display = 'block';
+          document.getElementById('otp-demo-hint').textContent = res.message;
+          document.getElementById('otp-btn').textContent = 'Verify OTP & Sign In →';
+          otpRequested = true;
+        } else {
+          await window.demoLogin('patient@whereismydoc.test', 'Patient123!', '/dashboard');
+        }
+      });
+
+      document.getElementById('email-panel').addEventListener('submit', (e) => {
+        e.preventDefault();
+        window.demoLogin(document.getElementById('l-email').value, document.getElementById('l-pass').value, '/dashboard');
+      });
+    })();
+  </script>
+</body>
+</html>

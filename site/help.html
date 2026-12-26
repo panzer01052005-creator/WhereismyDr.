@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Help Center, FAQs &amp; Live Support — WhereismyDr.</title>
+  <meta name="description" content="Search FAQs on booking tokens, running-late queue pushbacks, telehealth prescriptions, and direct support options.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:960px">
+    <section class="wmd-hero" style="padding:32px;margin-bottom:24px">
+      <div class="wmd-hero-content">
+        <span class="wmd-eyebrow">💬 HELP &amp; FAST RESOLVER</span>
+        <h1>How can we help right now?</h1>
+        <div class="wmd-search-shell" style="margin-top:14px">
+          <span>🔍</span>
+          <input id="faq-q" type="search" placeholder="Search FAQs ('running late', 'refund', 'video prescription', 'cancel')..." aria-label="Search FAQs">
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-3" style="margin-bottom:24px">
+      <a href="/track/active" class="wmd-card wmd-card-hover"><strong>⏱️ Clinic Is Running Late?</strong><p style="margin:6px 0 0;color:var(--ink-muted);font-size:0.88rem">Push back your token 1 slot cleanly in the Live Queue Tracker.</p></a>
+      <a href="/dashboard/appointments" class="wmd-card wmd-card-hover"><strong>📅 Reschedule or Cancel</strong><p style="margin:6px 0 0;color:var(--ink-muted);font-size:0.88rem">Zero penalty when paying at clinic — instant 1-tap reschedule.</p></a>
+      <a href="https://wa.me/?text=Hi%20WhereismyDr.%20Support%2C%20I%20need%20help%20with%20my%20booking" target="_blank" rel="noopener" class="wmd-card wmd-card-hover"><strong>💚 Instant WhatsApp Care</strong><p style="margin:6px 0 0;color:var(--ink-muted);font-size:0.88rem">Typical response time under 3 minutes, 7 AM – Midnight.</p></a>
+    </section>
+
+    <section class="wmd-card">
+      <h2 style="margin:0 0 14px;font-size:1.2rem">Frequently Asked Questions</h2>
+      <div id="faq-list" style="display:flex;flex-direction:column;gap:10px"></div>
+    </section>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (function () {
+      WMD.renderShell();
+      const faqs = [
+        { q: 'How accurate are the live clinic waiting times?', a: 'Receptionists update every turn in real time using our Live Queue Controller, combined with average consult speed per doctor.' },
+        { q: 'What happens if I am stuck in traffic and running late?', a: 'Open your Live Queue Tracker (/track/[bookingId]) and tap "Running Late? Push Back 1 Slot" to slide cleanly behind the next patient.' },
+        { q: 'Is there any platform booking fee when I Pay at Clinic?', a: 'Zero booking fees (₹0) when you select Pay at Clinic. You pay the doctor’s listed consultation fee directly at reception via UPI or cash.' },
+        { q: 'Are Telehealth video prescriptions valid at local pharmacies?', a: 'Yes! Every verified doctor issues a digitally signed Rx synced right to your Digital Health Vault for pickup or 24/7 delivery.' },
+        { q: 'How are Vibe Tags like "No Pushy Upsells" or "Judgment-Free" verified?', a: 'Only confirmed patients who checked in and completed an appointment can leave a Vibe Review — fake or anonymous spam is blocked.' }
+      ];
+      const listEl = document.getElementById('faq-list');
+      const render = (q = '') => {
+        const filtered = faqs.filter((f) => (f.q + ' ' + f.a).toLowerCase().includes(q.toLowerCase()));
+        listEl.innerHTML = filtered.length ? filtered.map((f) => `
+          <details class="wmd-glass-card" open style="padding:14px">
+            <summary style="font-weight:800;cursor:pointer">${WMD.esc(f.q)}</summary>
+            <p style="margin:8px 0 0;color:var(--ink-secondary);font-size:0.92rem">${WMD.esc(f.a)}</p>
+          </details>`).join('') : WMD.emptyState('💬', 'No FAQ matched your query', 'Try simpler keywords or message WhatsApp Support above.');
+      };
+      document.getElementById('faq-q').addEventListener('input', (e) => render(e.target.value));
+      render();
+    })();
+  </script>
+</body>
+</html>

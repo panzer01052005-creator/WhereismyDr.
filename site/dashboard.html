@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Health Hub Dashboard — WhereismyDr.</title>
+  <meta name="description" content="Your live appointment spotlight, quick healthcare shortcuts, favorite doctors' live clinic updates, and Health Vault access.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content">
+    <div id="dash-root"><div class="skeleton skeleton-card" style="height:280px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('dash-root');
+      try {
+        const dash = await WMD.api('/api/wmd/dashboard');
+        const sp = dash.spotlight;
+        const user = dash.user || {};
+
+        root.innerHTML = `
+          <div class="wmd-sec-head" style="margin-bottom:18px">
+            <div>
+              <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">💠 Hey, ${WMD.esc((user.name || 'Friend').split(' ')[0])} — My Health Hub</h1>
+              <p style="margin:4px 0 0;color:var(--ink-muted)">Track live tokens, open saved doctors, or pull up prescriptions in one tap.</p>
+            </div>
+            <a href="/dashboard/settings" class="btn btn-outline btn-sm">⚙️ Settings &amp; Family</a>
+          </div>
+
+          ${sp ? `
+            <section class="wmd-card" style="background:linear-gradient(125deg, var(--navy) 0%, #153A7C 100%);color:#fff;border:none;margin-bottom:22px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
+                <div>
+                  <span class="badge badge-live" style="margin-bottom:8px">⏱️ ACTIVE APPOINTMENT SPOTLIGHT • TOKEN #${sp.tokenNo}</span>
+                  <h2 style="margin:0 0 4px;font-size:1.35rem;color:#fff">${WMD.esc(sp.doctorName)} — ${WMD.esc(sp.facilityName)}</h2>
+                  <p style="margin:0;color:#CFE2FB">Currently serving #${sp.servingToken} • ~${sp.currentWaitMins}m wait • ${WMD.esc(sp.appointmentDate)} (${WMD.esc(sp.timeSlot)})</p>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <a href="/track/${WMD.esc(sp.id)}" class="btn btn-lime">Open Live Tracker →</a>
+                  <a href="/booking/confirmed/${WMD.esc(sp.id)}" class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.35)">QR Pass</a>
+                </div>
+              </div>
+            </section>` : `
+            <section class="wmd-card" style="margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+              <div><strong>No active queue ticket right now</strong><p style="margin:2px 0 0;color:var(--ink-muted)">Ready when you need a doctor fast.</p></div>
+              <a href="/explore" class="btn btn-primary btn-sm">Find Doctors Open Now →</a>
+            </section>`}
+
+          <!-- Quick Actions Grid -->
+          <section class="grid-4" style="margin-bottom:26px">
+            <a href="/dashboard/appointments" class="symptom-tile"><div class="symptom-icon">📅</div><strong>Book Again &amp; History</strong><span style="font-size:0.84rem;color:var(--ink-muted)">${dash.appointments.length} visits logged</span></a>
+            <a href="/dashboard/records" class="symptom-tile"><div class="symptom-icon">🔐</div><strong>View Prescriptions &amp; Vault</strong><span style="font-size:0.84rem;color:var(--ink-muted)">${dash.records.length} encrypted docs</span></a>
+            <a href="/dashboard/saved" class="symptom-tile"><div class="symptom-icon">❤️</div><strong>Saved Docs &amp; Lists</strong><span style="font-size:0.84rem;color:var(--ink-muted)">${dash.savedDoctors.length} favorited</span></a>
+            <a href="/emergency" class="symptom-tile" style="border-color:rgba(239,68,68,0.35)"><div class="symptom-icon">🚨</div><strong>24/7 Emergency Mode</strong><span style="font-size:0.84rem;color:#DC2626">Nearest ER &amp; 112 dial</span></a>
+          </section>
+
+          <section>
+            <div class="wmd-sec-head">
+              <div><h2>Nearby Live Updates for Your Saved Doctors</h2><p>Real-time wait times before you head out.</p></div>
+              <a href="/dashboard/saved" class="btn btn-outline btn-sm">Manage Lists →</a>
+            </div>
+            ${dash.savedDoctors.length
+              ? `<div class="grid-3">${dash.savedDoctors.slice(0, 3).map((d) => WMD.renderDoctorCard(d)).join('')}</div>`
+              : WMD.emptyState('❤️', 'Save doctors you trust', 'Tap the heart on any doctor profile to watch their live wait times here.', 'Explore Doctors', '/explore')}
+          </section>`;
+      } catch (err) {
+        root.innerHTML = WMD.emptyState('💠', 'Could not load Health Hub', err.message, 'Sign In', '/login');
+      }
+    })();
+  </script>
+</body>
+</html>

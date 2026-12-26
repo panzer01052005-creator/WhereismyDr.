@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clinic Onboarding &amp; Verification Portal — WhereismyDr.</title>
+  <meta name="description" content="Register your clinic, hospital, or diagnostic center with license upload, pin drop, consultation fees, and real-time verification status tracking.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:960px">
+    <div class="wmd-sec-head" style="margin-bottom:16px">
+      <div>
+        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🪪 Clinic Onboarding &amp; Verification Portal</h1>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Complete our 4-part verification form to appear on the live patient Radar Map.</p>
+      </div>
+      <a href="/for-doctors" class="btn btn-outline btn-sm">← Partner Overview</a>
+    </div>
+
+    <div class="explore-split" style="align-items:start">
+      <form class="wmd-card" id="partner-form" style="display:flex;flex-direction:column;gap:14px">
+        <h2 style="margin:0;font-size:1.2rem">Clinic &amp; Doctor License Application</h2>
+        <div class="grid-2">
+          <div class="wmd-field"><label for="p-cname">Clinic / Hospital Name</label><input id="p-cname" class="wmd-input" required placeholder="e.g. Horizon Health Studio"></div>
+          <div class="wmd-field"><label for="p-type">Facility Type</label><select id="p-type" class="wmd-select"><option value="clinic">Multi-Specialty Clinic</option><option value="hospital">24/7 Hospital</option><option value="diagnostic">Diagnostic &amp; Lab</option></select></div>
+        </div>
+        <div class="grid-2">
+          <div class="wmd-field"><label for="p-owner">Lead Doctor / Admin Name</label><input id="p-owner" class="wmd-input" required placeholder="Dr. Rhea Verma"></div>
+          <div class="wmd-field"><label for="p-reg">MCI / NMC License Number</label><input id="p-reg" class="wmd-input" required placeholder="UPMC-2026-4410"></div>
+        </div>
+        <div class="grid-2">
+          <div class="wmd-field"><label for="p-phone">Reception Phone</label><input id="p-phone" class="wmd-input" required placeholder="+91 98110 22334"></div>
+          <div class="wmd-field"><label for="p-email">Clinic Email</label><input id="p-email" type="email" class="wmd-input" required placeholder="desk@horizonclinic.in"></div>
+        </div>
+        <div class="grid-2">
+          <div class="wmd-field"><label for="p-fee">Standard Consult Fee (₹)</label><input id="p-fee" type="number" class="wmd-input" value="500"></div>
+          <div class="wmd-field"><label for="p-hours">Working Hours</label><input id="p-hours" class="wmd-input" value="09:00 AM – 09:00 PM"></div>
+        </div>
+        <div class="wmd-field"><label for="p-addr">Full Address &amp; Map Area</label><input id="p-addr" class="wmd-input" required placeholder="Plot 8, Saket, Meerut"></div>
+        <div class="wmd-field"><label for="p-doc">Upload Registration / Clinic Document (PDF or Photo)</label><input id="p-doc" type="file" class="wmd-input" accept="image/*,.pdf"></div>
+        <button type="submit" class="btn btn-primary btn-lg">Submit for Verification →</button>
+      </form>
+
+      <!-- Live Verification Status Tracker -->
+      <aside class="wmd-card">
+        <h2 style="margin:0 0 10px;font-size:1.15rem">Verification Status Tracker</h2>
+        <p style="margin:0 0 12px;color:var(--ink-muted);font-size:0.88rem">Enter a tracking ID (try <code>WMD-PARTNER-2041</code>) to inspect verification progress.</p>
+        <div style="display:flex;gap:8px;margin-bottom:16px">
+          <input id="track-code-in" class="wmd-input" value="WMD-PARTNER-2041" aria-label="Partner Tracking Code">
+          <button type="button" class="btn btn-outline btn-sm" id="check-status-btn">Check</button>
+        </div>
+        <div id="partner-status-box"><div class="skeleton skeleton-card" style="height:140px"></div></div>
+      </aside>
+    </div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const box = document.getElementById('partner-status-box');
+
+      async function checkStatus(code) {
+        try {
+          const { application: a } = await WMD.api(`/api/wmd/partners/status/${encodeURIComponent(code)}`);
+          const stages = ['submitted', 'under_verification', 'live'];
+          const idx = Math.max(0, stages.indexOf(a.status));
+          box.innerHTML = `
+            <div class="wmd-glass-card">
+              <div style="font-weight:800;font-size:1.05rem">${WMD.esc(a.clinicName)}</div>
+              <div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:12px">Code: <strong>${WMD.esc(a.trackingCode)}</strong> • Reg: ${WMD.esc(a.registrationNumber)}</div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="timeline-step done" style="text-align:left;padding:9px 12px">1. Submitted (${WMD.esc(a.ownerName)})</div>
+                <div class="timeline-step ${idx >= 1 ? (idx === 1 ? 'current' : 'done') : ''}" style="text-align:left;padding:9px 12px">2. License &amp; Address Verification</div>
+                <div class="timeline-step ${idx === 2 ? 'done' : ''}" style="text-align:left;padding:9px 12px">3. Live on Radar Map</div>
+              </div>
+            </div>`;
+        } catch (err) {
+          box.innerHTML = WMD.emptyState('🔎', 'Tracking code not found', err.message);
+        }
+      }
+
+      document.getElementById('check-status-btn').onclick = () => checkStatus(document.getElementById('track-code-in').value.trim());
+
+      document.getElementById('partner-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await WMD.api('/api/wmd/partners/apply', {
+          method: 'POST',
+          body: {
+            clinicName: document.getElementById('p-cname').value,
+            clinicType: document.getElementById('p-type').value,
+            ownerName: document.getElementById('p-owner').value,
+            registrationNumber: document.getElementById('p-reg').value,
+            phone: document.getElementById('p-phone').value,
+            email: document.getElementById('p-email').value,
+            consultationFee: Number(document.getElementById('p-fee').value),
+            hoursLabel: document.getElementById('p-hours').value,
+            address: document.getElementById('p-addr').value
+          }
+        });
+        document.getElementById('track-code-in').value = res.application.trackingCode;
+        WMD.toast(`Application submitted! Tracking ID: ${res.application.trackingCode}`);
+        checkStatus(res.application.trackingCode);
+        e.target.reset();
+      });
+
+      checkStatus('WMD-PARTNER-2041');
+    })();
+  </script>
+</body>
+</html>

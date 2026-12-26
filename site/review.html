@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leave a Vibe Review — WhereismyDr.</title>
+  <meta name="description" content="Rate wait-time accuracy and tap honest Gen-Z Vibe Chips like Explains Clearly, Judgment-Free, On-Time, and No Pushy Upsells.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:680px">
+    <div id="rev-root"><div class="skeleton skeleton-card" style="height:340px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('rev-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const bookingId = decodeURIComponent(parts[1] || 'active');
+
+      let booking = null;
+      try {
+        const res = await WMD.api(`/api/wmd/bookings/${encodeURIComponent(bookingId)}`);
+        booking = res.booking;
+      } catch {
+        const { doctors } = await WMD.api('/api/wmd/doctors');
+        booking = { id: null, doctor: doctors[0], facility: doctors[0]?.facility };
+      }
+
+      const doc = booking.doctor || {};
+      const selectedVibes = new Set(['Explains Clearly', 'On-Time']);
+      let waitAcc = 'exact';
+      let starRating = 5;
+
+      const vibes = [
+        { label: 'Explains Clearly', emoji: '✨' },
+        { label: 'Judgment-Free', emoji: '🧠' },
+        { label: 'On-Time', emoji: '⏱️' },
+        { label: 'Clean Clinic', emoji: '🧼' },
+        { label: 'Fair Fees', emoji: '💸' },
+        { label: 'No Pushy Upsells', emoji: '🫶' }
+      ];
+
+      root.innerHTML = `
+        <div style="margin-bottom:14px"><a href="/dashboard/appointments" class="btn btn-outline btn-sm">← My Appointments</a></div>
+        <form class="wmd-card" id="vibe-review-form" style="display:flex;flex-direction:column;gap:20px">
+          <div>
+            <span class="badge badge-cyan" style="margin-bottom:8px">✓ CONFIRMED-PATIENT ONLY FEEDBACK</span>
+            <h1 style="margin:0 0 6px;font-size:1.55rem">How was your visit with ${WMD.esc(doc.name || 'your doctor')}?</h1>
+            <p style="margin:0;color:var(--ink-muted)">Takes 20 seconds — helps others skip bad vibes &amp; hidden fees.</p>
+          </div>
+
+          <div>
+            <label style="display:block;font-weight:800;margin-bottom:8px">1. Wait-Time Accuracy Check</label>
+            <div class="wmd-pills" id="wait-acc-pills">
+              <button type="button" class="wmd-pill" data-acc="shorter">⚡ Faster than shown</button>
+              <button type="button" class="wmd-pill active" data-acc="exact">🎯 Yes, spot on</button>
+              <button type="button" class="wmd-pill" data-acc="longer">🐢 Took longer</button>
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block;font-weight:800;margin-bottom:8px">2. Tap What Matched Your Vibe</label>
+            <div class="wmd-pills" id="vibe-chips-grid">
+              ${vibes.map((v) => `<button type="button" class="wmd-pill ${selectedVibes.has(v.label) ? 'active' : ''}" data-v="${WMD.esc(v.label)}">${v.emoji} ${WMD.esc(v.label)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="wmd-field">
+              <label for="rev-rating">Overall Rating</label>
+              <select id="rev-rating" class="wmd-select">
+                <option value="5" selected>⭐⭐⭐⭐⭐ 5 — Loved the experience</option>
+                <option value="4">⭐⭐⭐⭐ 4 — Solid &amp; helpful</option>
+                <option value="3">⭐⭐⭐ 3 — Average</option>
+                <option value="2">⭐⭐ 2 — Below expectations</option>
+              </select>
+            </div>
+            <div class="wmd-field">
+              <label for="rev-wait-mins">Approx Actual Wait (mins)</label>
+              <input id="rev-wait-mins" type="number" class="wmd-input" value="${doc.currentWaitMins || 10}" min="0" max="180">
+            </div>
+          </div>
+
+          <div class="wmd-field">
+            <label for="rev-comment">3. 280-Char Micro-Review</label>
+            <textarea id="rev-comment" class="wmd-textarea" maxlength="280" rows="3" placeholder="Quick honest takeaway for future patients (e.g. Zero judgment, explained prescription clearly)..."></textarea>
+          </div>
+
+          <label style="display:flex;align-items:center;gap:10px;font-weight:600">
+            <input type="checkbox" id="rev-anon"> Post Anonymously (shown as "Anonymous Verified Patient")
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-lg">Publish Vibe Review →</button>
+        </form>`;
+
+      document.getElementById('wait-acc-pills').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-acc]');
+        if (!b) return;
+        waitAcc = b.dataset.acc;
+        document.querySelectorAll('#wait-acc-pills button').forEach((x) => x.classList.toggle('active', x === b));
+      });
+
+      document.getElementById('vibe-chips-grid').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b) return;
+        const val = b.dataset.v;
+        if (selectedVibes.has(val)) selectedVibes.delete(val); else selectedVibes.add(val);
+        b.classList.toggle('active', selectedVibes.has(val));
+      });
+
+      document.getElementById('vibe-review-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await WMD.api('/api/wmd/reviews', {
+          method: 'POST',
+          body: {
+            bookingId: booking.id,
+            doctorId: doc.id,
+            rating: Number(document.getElementById('rev-rating').value),
+            waitAccuracy: waitAcc,
+            waitReportedMins: Number(document.getElementById('rev-wait-mins').value),
+            vibeTags: Array.from(selectedVibes),
+            comment: document.getElementById('rev-comment').value,
+            anonymous: document.getElementById('rev-anon').checked
+          }
+        });
+        WMD.toast('Vibe Review published! Thank you ✨');
+        window.location.href = `/doctor/${encodeURIComponent(res.doctorSlug || doc.slug)}`;
+      });
+    })();
+  </script>
+</body>
+</html>

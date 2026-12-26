@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Queue Tracker — WhereismyDr.</title>
+  <meta name="description" content="Watch your real-time doctor token progress, smart Leave-By countdown, WhatsApp alerts, and Running Late 1-slot pushback.">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link rel="stylesheet" href="/assets/css/wmd.css">
+</head>
+<body>
+  <div id="wmd-header"></div>
+  <main class="wmd-main" id="main-content" style="max-width:780px">
+    <div id="track-root"><div class="skeleton skeleton-card" style="height:400px"></div></div>
+  </main>
+  <div id="wmd-footer"></div>
+  <div id="wmd-mobile-bar"></div>
+  <script src="/assets/js/wmd-app.js"></script>
+  <script>
+    (async function () {
+      WMD.renderShell();
+      const root = document.getElementById('track-root');
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      const id = decodeURIComponent(parts[1] || 'active');
+
+      async function load() {
+        try {
+          const { tracking: t } = await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}/track`);
+          const doc = t.doctor || {};
+          const fac = t.facility || {};
+          const steps = ['Booked', 'In Queue', 'Head to Clinic', 'Your Turn'];
+          const cancelled = t.status === 'cancelled';
+
+          root.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+              <a href="/dashboard/appointments" class="btn btn-outline btn-sm">← All Appointments</a>
+              <span class="badge ${cancelled ? 'badge-closed' : 'badge-live'}">${cancelled ? 'Cancelled' : '🟢 Live Auto-Sync Active'}</span>
+            </div>
+
+            <section class="wmd-card" style="text-align:center;margin-bottom:20px">
+              <div class="token-ring">
+                <div class="token-ring-inner">
+                  <div style="font-size:0.75rem;font-weight:800;color:var(--ink-muted)">YOUR TOKEN</div>
+                  <div style="font-size:2.4rem;font-weight:800;color:var(--blue);line-height:1">#${t.tokenNo}</div>
+                  <div style="font-size:0.82rem;font-weight:700;color:var(--ink-secondary)">Serving #${t.servingToken}</div>
+                </div>
+              </div>
+
+              <h1 style="margin:18px 0 6px;font-size:clamp(1.35rem,3vw,1.9rem)">
+                ${cancelled ? 'Booking Cancelled' : (t.status === 'in_consultation' ? 'It’s Your Turn Now! Head to Desk' : `Serving #${t.servingToken} — You're ${t.aheadCount === 1 ? 'Next (1st' : `${t.aheadCount}th`} in line`)}
+              </h1>
+              <p style="margin:0;color:var(--ink-muted)">${WMD.esc(doc.name || 'Verified Doctor')} • ${WMD.esc(fac.name || 'Clinic')} (${WMD.esc(doc.roomNo || 'Reception')})</p>
+
+              <div class="wmd-glass-card" style="margin:20px auto 0;max-width:520px;border-color:var(--cyan)">
+                <div style="font-size:0.82rem;font-weight:800;color:var(--cyan)">🚗 SMART LEAVE-BY COUNTDOWN</div>
+                <div style="font-size:1.3rem;font-weight:800;margin-top:4px">
+                  ${t.leaveInMins <= 2 ? 'Head to the clinic now!' : `Leave home in ~${t.leaveInMins} mins`}
+                </div>
+                <div style="font-size:0.84rem;color:var(--ink-muted)">Estimated wait: ~${t.estWaitMins}m • Travel ETA: ${t.travelMins}m</div>
+              </div>
+
+              <div class="timeline-steps">
+                ${steps.map((s, idx) => `<div class="timeline-step ${idx < t.stepIndex ? 'done' : (idx === t.stepIndex ? 'current' : '')}">${idx + 1}. ${s}</div>`).join('')}
+              </div>
+            </section>
+
+            <section class="grid-2">
+              <div class="wmd-card">
+                <h2 style="margin:0 0 12px;font-size:1.1rem">Queue Alert Toggles</h2>
+                <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 0">
+                  <span>💬 WhatsApp "2 Turns Away" Ping</span>
+                  <input type="checkbox" id="al-wa" ${t.notifyWhatsApp ? 'checked' : ''}>
+                </label>
+                <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 0">
+                  <span>🔔 Browser / Push Notifications</span>
+                  <input type="checkbox" id="al-push" ${t.notifyPush ? 'checked' : ''}>
+                </label>
+                <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 0">
+                  <span>📱 SMS Backup Alert</span>
+                  <input type="checkbox" id="al-sms" ${t.notifySMS ? 'checked' : ''}>
+                </label>
+              </div>
+
+              <div class="wmd-card" style="display:flex;flex-direction:column;gap:10px">
+                <h2 style="margin:0 0 4px;font-size:1.1rem">Quick Actions</h2>
+                <div style="display:flex;gap:8px">
+                  <a href="https://maps.google.com/?q=${encodeURIComponent((fac.name || '') + ' ' + (fac.address || 'Meerut'))}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="flex:1">🗺️ Navigate</a>
+                  <a href="tel:${WMD.esc(fac.phone || '+919811010001')}" class="btn btn-outline btn-sm" style="flex:1">📞 Call Reception</a>
+                </div>
+                ${!cancelled ? `
+                  <button type="button" id="push-back-btn" class="btn btn-outline btn-sm">⏱️ Running Late? Push Back 1 Slot</button>
+                  <button type="button" id="cancel-bk-btn" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:rgba(239,68,68,0.4)">Cancel Booking</button>
+                ` : `<a href="/explore" class="btn btn-primary btn-sm">Find Another Slot</a>`}
+                ${t.status === 'completed' ? `<a href="/review/${WMD.esc(t.id)}" class="btn btn-lime btn-sm">✨ Leave Vibe Review</a>` : ''}
+              </div>
+            </section>`;
+
+          ['al-wa', 'al-push', 'al-sms'].forEach((cid) => {
+            document.getElementById(cid)?.addEventListener('change', async () => {
+              await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, {
+                method: 'POST',
+                body: {
+                  action: 'toggle_alerts',
+                  notifyWhatsApp: document.getElementById('al-wa').checked,
+                  notifyPush: document.getElementById('al-push').checked,
+                  notifySMS: document.getElementById('al-sms').checked
+                }
+              });
+              WMD.toast('Queue alert preferences updated');
+            });
+          });
+
+          document.getElementById('push-back-btn')?.addEventListener('click', async () => {
+            await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'push_back_one_slot' } });
+            WMD.toast('Moved token back 1 slot smoothly');
+            load();
+          });
+
+          document.getElementById('cancel-bk-btn')?.addEventListener('click', async () => {
+            await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'cancel' } });
+            WMD.toast('Booking cancelled');
+            load();
+          });
+        } catch (err) {
+          root.innerHTML = WMD.emptyState('⏱️', 'No active queue token right now', 'Grab an instant token with an open doctor near you to watch live queue progress here.', 'Find Open Doctors', '/explore');
+        }
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>
