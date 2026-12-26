@@ -612,6 +612,7 @@ function setPreviewCookie(res, req, email) {
     httpOnly: false,
     sameSite: 'lax',
     secure: isSecure,
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000
   });
 }
@@ -701,10 +702,14 @@ router.post('/auth/otp/verify', (req, res) => {
   res.json({ user: u, previewMode: true });
 });
 
-router.post('/auth/logout', (req, res) => {
+router.all('/auth/logout', (req, res) => {
   const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
-  res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isSecure });
-  res.clearCookie('wimd_session', { sameSite: 'lax', secure: isSecure });
+  res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isSecure, path: '/' });
+  res.clearCookie('wimd_session', { httpOnly: true, sameSite: 'lax', secure: isSecure, path: '/' });
+  res.clearCookie('wmd_auth', { sameSite: 'lax', secure: isSecure, path: '/' });
+  if (req.method === 'GET' && req.query.next && String(req.query.next).startsWith('/')) {
+    return res.redirect(String(req.query.next));
+  }
   res.json({ ok: true, previewMode: true });
 });
 
@@ -1199,6 +1204,94 @@ router.post('/reviews', (req, res) => {
   const rev = { id: 'rev-' + Date.now(), doctorSlug: doc.slug, author: s.user.name, rating, comment, vibeTags, status: 'visible' };
   s.reviews.unshift(rev);
   res.status(201).json({ review: rev });
+});
+
+router.get('/facilities/:facilityId/dashboard', (req, res) => {
+  const s = getStore();
+  const fac = s.facilities.find((f) => f.id === req.params.facilityId || f.slug === req.params.facilityId) || s.facilities[0];
+  res.json({
+    facility: fac,
+    totalDoctors: s.doctors.filter((d) => d.facility.id === fac.id).length,
+    todayAppointments: s.bookings.length,
+    activeQueueCount: s.bookings.filter((b) => ['confirmed', 'checked_in', 'in_consultation'].includes(b.status)).length,
+    alerts: [`Live token desk ready at ${fac.name}`]
+  });
+});
+
+router.get('/facilities/:facilityId/queue', (_req, res) => {
+  const s = getStore();
+  const appts = [...s.bookings].sort((a, b) => (a.tokenNo || 0) - (b.tokenNo || 0)).map((b) => buildBookingView(s, b));
+  res.json({ appointments: appts });
+});
+
+router.get('/doctors/me/dashboard', (_req, res) => {
+  const s = getStore();
+  res.json({
+    todayPatients: s.bookings.length,
+    pendingAppointments: s.bookings.filter((b) => b.status === 'confirmed').length,
+    nextToken: s.doctors[0].servingToken,
+    averageRating: Number(s.doctors[0].ratingAverage),
+    upcoming: s.bookings.filter((b) => b.status === 'confirmed').map((b) => buildBookingView(s, b))
+  });
+});
+
+router.get('/doctors/me/queue', (_req, res) => {
+  const s = getStore();
+  res.json({ appointments: [...s.bookings].sort((a, b) => (a.tokenNo || 0) - (b.tokenNo || 0)).map((b) => buildBookingView(s, b)) });
+});
+
+router.get('/doctors/me/stats', (_req, res) => {
+  const s = getStore();
+  res.json({
+    totalConsultations: 128,
+    completed: 124,
+    cancelled: 4,
+    completionRate: 97,
+    averageRating: Number(s.doctors[0].ratingAverage),
+    ratingCount: s.doctors[0].ratingCount,
+    reviews: s.reviews
+  });
+});
+
+router.patch('/appointments/token-control', (req, res) => {
+  const s = getStore();
+  const action = req.body?.action || 'next';
+  if (action === 'next') s.doctors[0].servingToken += 1;
+  if (action === 'pause') s.doctors[0].statusMode = 'break';
+  if (action === 'resume') s.doctors[0].statusMode = 'open';
+  res.json({ status: action === 'pause' ? 'paused' : action === 'resume' ? 'open' : 'next' });
+});
+
+router.post('/appointments/walk-in', (req, res) => {
+  const s = getStore();
+  const doc = s.doctors[0];
+  const tokenNo = Math.max(doc.servingToken + s.bookings.length + 1, 15);
+  const b = {
+    id: 'bk-wi-' + Date.now(),
+    tokenNo,
+    status: 'checked_in',
+    visitMode: 'in_clinic',
+    appointmentDate: req.body?.date || todayISO(0),
+    timeSlot: req.body?.slot || 'Walk-in',
+    feeSnapshot: doc.consultationFee,
+    patientSnapshot: { name: req.body?.name || req.body?.patientName || 'Walk-in Patient', phone: req.body?.phone || '+91 98100 00000', relation: 'Self' },
+    reason: req.body?.reason || req.body?.symptoms || 'Walk-In Consultation',
+    doctorSlug: doc.slug,
+    source: 'walk_in'
+  };
+  s.bookings.push(b);
+  res.status(201).json({ appointment: buildBookingView(s, b) });
+});
+
+router.get('/admin/dashboard', (_req, res) => {
+  const s = getStore();
+  res.json({
+    totalPatients: 1420,
+    verifiedDoctors: s.doctors.length,
+    verifiedFacilities: s.facilities.length,
+    todayAppointments: s.bookings.length,
+    pendingVerifications: s.partners.length
+  });
 });
 
 router.get('/admin/overview', (_req, res) => {

@@ -147,7 +147,16 @@ router.post('/auth/otp/verify', authLimit, async (req, res, next) => {
 });
 
 router.post('/auth/forgot-password', authLimit, async (req, res) => res.json({ message: 'If an account exists, password reset instructions will be sent.' }));
-router.post('/auth/logout', (req, res) => res.clearCookie('wimd_session').json({ message: 'Signed out.' }));
+router.all('/auth/logout', (req, res) => {
+  const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
+  res.clearCookie('wimd_session', { httpOnly: true, sameSite: 'lax', secure: isHttps, path: '/' });
+  res.clearCookie('wmd_auth', { sameSite: 'lax', secure: isHttps, path: '/' });
+  res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isHttps, path: '/' });
+  if (req.method === 'GET' && req.query.next && String(req.query.next).startsWith('/')) {
+    return res.redirect(String(req.query.next));
+  }
+  res.json({ ok: true, message: 'Signed out.' });
+});
 router.get('/auth/me', authenticate, async (req, res, next) => {
   try {
     const doctor = await Doctor.findOne({ userId: req.user.id });

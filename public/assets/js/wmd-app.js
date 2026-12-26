@@ -90,7 +90,7 @@
         : opts.body
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) throw new Error(data.error || data.message || `Request failed (${res.status})`);
     return data;
   };
 
@@ -380,6 +380,8 @@
                 <li><a href="/for-doctors">Partner With Us</a></li>
                 <li><a href="/partner/register">Clinic Verification Portal</a></li>
                 <li><a href="/clinic-dashboard">Receptionist Queue Controller</a></li>
+                <li><a href="/provider/dashboard">Provider RBAC Workspace</a></li>
+                <li><a href="/admin/dashboard">Super Admin Panel</a></li>
                 <li><a href="/help">Help &amp; Support</a></li>
                 <li><a href="/about">About &amp; Guidelines</a></li>
                 <li><a href="/legal">Privacy, Terms &amp; Disclaimer</a></li>
@@ -389,17 +391,30 @@
         </footer>`;
     }
 
-    // Load live bootstrap status (active queue dot + user avatar)
+    // Load live bootstrap status (active queue dot + user avatar + header Log Out control)
     try {
       const boot = await WMD.api('/api/wmd/bootstrap');
       window.WMD_BOOTSTRAP = boot;
       const cta = document.getElementById('wmd-user-cta');
       if (cta && boot.user) {
         const initials = (boot.user.name || 'U').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-        cta.href = boot.user.role === 'doctor' || boot.user.role === 'facility_admin' || boot.user.role === 'receptionist'
-          ? '/clinic-dashboard'
-          : '/dashboard';
+        if (boot.user.role === 'admin') cta.href = '/admin/dashboard';
+        else if (boot.user.role === 'solo_doctor') cta.href = '/provider/dashboard';
+        else if (['doctor', 'facility_admin', 'receptionist'].includes(boot.user.role)) cta.href = '/clinic-dashboard';
+        else cta.href = '/dashboard';
         cta.innerHTML = `<span class="wmd-avatar-dot">${WMD.esc(initials)}</span><span>${WMD.esc(boot.user.name.split(' ')[0])}</span>`;
+
+        const actions = cta.parentElement;
+        if (actions && !document.getElementById('wmd-header-logout')) {
+          const outBtn = document.createElement('button');
+          outBtn.type = 'button';
+          outBtn.id = 'wmd-header-logout';
+          outBtn.className = 'wmd-pill';
+          outBtn.style.cssText = 'padding:6px 10px;font-size:0.78rem;color:#DC2626;border-color:rgba(220,38,38,0.35)';
+          outBtn.textContent = 'Log Out';
+          outBtn.onclick = () => WMD.logout({ redirectTo: '/login' });
+          actions.appendChild(outBtn);
+        }
       }
       const qTab = document.getElementById('wmd-mob-queue-tab');
       if (qTab && boot.activeQueue) {
@@ -413,6 +428,31 @@
       }
     } catch {
       // Ignore silent bootstrap errors if offline
+    }
+  };
+
+  WMD.logout = async function (opts = {}) {
+    let fetchOk = false;
+    try {
+      await WMD.api('/api/auth/logout', { method: 'POST' });
+      fetchOk = true;
+    } catch {}
+    document.cookie = 'wmd_preview_user=; Path=/; Max-Age=0; SameSite=Lax';
+    if (!fetchOk) {
+      const dest = opts.redirectTo || '/login?loggedOut=1';
+      window.location.href = `/api/auth/logout?next=${encodeURIComponent(dest)}`;
+      return;
+    }
+    const cta = document.getElementById('wmd-user-cta');
+    if (cta) {
+      cta.href = '/login';
+      cta.textContent = 'Sign In';
+    }
+    const outBtn = document.getElementById('wmd-header-logout');
+    if (outBtn) outBtn.remove();
+    WMD.toast('Signed out cleanly!');
+    if (!opts.stay && opts.redirectTo) {
+      window.location.href = opts.redirectTo;
     }
   };
 

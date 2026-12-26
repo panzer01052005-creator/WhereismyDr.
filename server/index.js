@@ -36,6 +36,11 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
 // Serve static assets cleanly locally and in serverless fallback
+app.get('/favicon.ico', (_req, res) => res.sendFile(path.join(root, 'assets', 'whereismydr-mark.png')));
+app.use('/api/auth', (req, res, next) => {
+  res.on('finish', () => console.log(`[auth] ${req.method} ${req.originalUrl} -> ${res.statusCode}`));
+  next();
+});
 app.use(express.static(path.join(root, 'public'), { dotfiles: 'ignore' }));
 app.use('/assets', express.static(path.join(root, 'assets'), { dotfiles: 'ignore' }));
 app.use('/uploads', express.static(uploadStaticDir));

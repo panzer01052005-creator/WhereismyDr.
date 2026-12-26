@@ -3,18 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quick Sign In — WhereismyDr.</title>
-  <meta name="description" content="Sign in with one-tap Phone OTP, Google, Apple, or email. Explore doctors first anytime — zero forced walls.">
+  <title>Sign In, Log Out &amp; Panel Access — WhereismyDr.</title>
+  <meta name="description" content="Sign in with one-tap Phone OTP or email, log out cleanly to switch roles, or jump directly to Patient, Clinic, Provider, and Super Admin panels.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
 <body>
   <div id="wmd-header"></div>
-  <main class="wmd-main" id="main-content" style="max-width:540px">
-    <section class="wmd-card" style="padding:28px">
-      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST REASSURANCE</span>
-      <h1 style="margin:0 0 6px;font-size:1.7rem">Quick Sign In to Sync Your Hub</h1>
-      <p style="margin:0 0 20px;color:var(--ink-muted)">Save your digital prescriptions, family profiles &amp; WhatsApp queue reminders — or <a href="/explore" style="color:var(--blue);font-weight:700">keep browsing as a guest</a>.</p>
+  <main class="wmd-main" id="main-content" style="max-width:720px">
+    <section class="wmd-card" style="padding:28px;margin-bottom:22px">
+      <div id="session-bar" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--bg-soft, #F1F6FC);border:1px solid var(--border);margin-bottom:18px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="badge badge-cyan" id="session-role-badge">GUEST MODE</span>
+          <span id="session-status-text" style="font-size:0.9rem;font-weight:700">Checking session…</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <a href="/dashboard" id="open-active-panel" class="btn btn-primary btn-sm" style="display:none">Open My Panel →</a>
+          <button type="button" id="logout-btn" class="btn btn-outline btn-sm" onclick="window.handleLogout()" style="border-color:rgba(220,38,38,0.45);color:#DC2626;font-weight:700">🚪 Log Out</button>
+        </div>
+      </div>
+
+      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST &amp; MULTI-PANEL SIGN IN</span>
+      <h1 style="margin:0 0 6px;font-size:1.7rem">Sign In or Switch Panel Role</h1>
+      <p style="margin:0 0 20px;color:var(--ink-muted)">Save prescriptions &amp; live tokens, manage clinic queues, or <a href="/explore" style="color:var(--blue);font-weight:700">keep browsing as a guest</a>.</p>
 
       <div class="wmd-pills" id="auth-tabs" style="margin-bottom:18px">
         <button type="button" class="wmd-pill active" data-t="otp">📱 Phone OTP</button>
@@ -38,15 +49,74 @@
         <button type="submit" class="btn btn-primary btn-lg">Sign In →</button>
       </form>
 
-      <div style="margin:18px 0;text-align:center;font-size:0.82rem;color:var(--ink-muted)">OR ONE-TAP SOCIAL / DEMO LOGIN</div>
-      <div class="grid-2" style="gap:10px;margin-bottom:14px">
-        <button type="button" class="btn btn-outline" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Continue with Google</button>
-        <button type="button" class="btn btn-outline" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Continue with Apple</button>
+      <div style="margin:18px 0 10px;text-align:center;font-size:0.82rem;color:var(--ink-muted)">ONE-TAP DEMO ACCOUNTS BY PANEL ROLE</div>
+      <div class="wmd-pills" style="justify-content:center;gap:8px;margin-bottom:14px">
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">💠 Patient Hub</button>
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('doctor@whereismydoc.test','Provider123!','/clinic-dashboard')">🩺 Doctor / Clinic Desk</button>
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('receptionist@whereismydoc.test','Provider123!','/clinic-dashboard')">🗂️ Receptionist</button>
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('solo@whereismydoc.test','Provider123!','/provider/dashboard')">🏥 Provider RBAC</button>
+        <button type="button" class="wmd-pill" onclick="window.demoLogin('admin@whereismydoc.test','Admin123!','/admin/dashboard')">🛡️ Super Admin</button>
       </div>
 
-      <div class="wmd-pills" style="justify-content:center">
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">Demo Patient</button>
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('doctor@whereismydoc.test','Provider123!','/clinic-dashboard')">Demo Clinic / Dr.</button>
+      <div style="display:flex;justify-content:center">
+        <button type="button" id="logout-btn-bottom" class="btn btn-outline btn-sm" onclick="window.handleLogout()" style="border-color:rgba(220,38,38,0.35);color:#DC2626">🚪 Log Out Current Account</button>
+      </div>
+    </section>
+
+    <!-- All Panels Quick Directory -->
+    <section class="wmd-card" style="padding:24px">
+      <div style="margin-bottom:14px">
+        <span class="badge badge-cyan" style="margin-bottom:6px">ALL PANELS DIRECTORY</span>
+        <h2 style="margin:0;font-size:1.25rem">How to Access Every WhereismyDr. Panel</h2>
+        <p style="margin:4px 0 0;font-size:0.88rem;color:var(--ink-muted)">Tap any one-click login button above or jump straight to the workspace URLs below:</p>
+      </div>
+
+      <div class="grid-2" style="gap:12px">
+        <div class="wmd-card" style="padding:14px;box-shadow:none">
+          <strong style="display:block;margin-bottom:6px">1. Consumer &amp; Patient Panel</strong>
+          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>patient@whereismydoc.test</code> / <code>Patient123!</code></p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
+            <a href="/explore" class="wmd-pill">Explore Map</a>
+            <a href="/dashboard" class="wmd-pill">Health Hub</a>
+            <a href="/track/active" class="wmd-pill">Live Queue</a>
+            <a href="/dashboard/records" class="wmd-pill">Health Vault</a>
+          </div>
+        </div>
+
+        <div class="wmd-card" style="padding:14px;box-shadow:none">
+          <strong style="display:block;margin-bottom:6px">2. Clinic Queue &amp; Doctor Desk</strong>
+          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>doctor@whereismydoc.test</code> or <code>receptionist@whereismydoc.test</code> / <code>Provider123!</code></p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
+            <a href="/clinic-dashboard" class="wmd-pill">Live Queue Controller</a>
+            <a href="/clinic-dashboard/analytics" class="wmd-pill">Clinic Analytics</a>
+            <a href="/partner/register" class="wmd-pill">Partner Onboarding</a>
+          </div>
+        </div>
+
+        <div class="wmd-card" style="padding:14px;box-shadow:none">
+          <strong style="display:block;margin-bottom:6px">3. Full Facility / Doctor RBAC Portal</strong>
+          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>solo@whereismydoc.test</code> or <code>doctor@whereismydoc.test</code> / <code>Provider123!</code></p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
+            <a href="/provider/dashboard" class="wmd-pill">Provider Overview</a>
+            <a href="/provider/reception" class="wmd-pill">Reception Desk</a>
+            <a href="/provider/doctor/queue" class="wmd-pill">Doctor Queue</a>
+            <a href="/provider/facility" class="wmd-pill">Facility Profile</a>
+            <a href="/provider/departments" class="wmd-pill">Departments</a>
+            <a href="/provider/staff" class="wmd-pill">Staff &amp; Roster</a>
+          </div>
+        </div>
+
+        <div class="wmd-card" style="padding:14px;box-shadow:none">
+          <strong style="display:block;margin-bottom:6px">4. Platform Super Admin Panel</strong>
+          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>admin@whereismydoc.test</code> / <code>Admin123!</code></p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
+            <a href="/admin/dashboard" class="wmd-pill">Admin Overview</a>
+            <a href="/admin/verifications" class="wmd-pill">Verifications</a>
+            <a href="/admin/catalog" class="wmd-pill">Master Catalog</a>
+            <a href="/admin/listings" class="wmd-pill">Listings &amp; Users</a>
+            <a href="/admin/reviews" class="wmd-pill">Review Moderation</a>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -58,11 +128,52 @@
       WMD.renderShell();
       let otpRequested = false;
 
+      function panelUrlForRole(role) {
+        if (role === 'admin') return '/admin/dashboard';
+        if (role === 'receptionist' || role === 'doctor' || role === 'facility_admin') return '/clinic-dashboard';
+        if (role === 'solo_doctor') return '/provider/dashboard';
+        return '/dashboard';
+      }
+
+      async function refreshSessionBar() {
+        const badge = document.getElementById('session-role-badge');
+        const text = document.getElementById('session-status-text');
+        const openBtn = document.getElementById('open-active-panel');
+        try {
+          const boot = await WMD.api('/api/wmd/bootstrap');
+          if (boot.user) {
+            badge.textContent = String(boot.user.role || 'patient').toUpperCase();
+            badge.className = 'badge badge-live';
+            text.textContent = `Signed in as ${boot.user.name} (${boot.user.email})`;
+            openBtn.href = panelUrlForRole(boot.user.role);
+            openBtn.style.display = 'inline-flex';
+          } else {
+            badge.textContent = 'GUEST MODE';
+            badge.className = 'badge badge-cyan';
+            text.textContent = 'Not signed in — pick a panel account below or browse freely.';
+            openBtn.style.display = 'none';
+          }
+        } catch {
+          badge.textContent = 'GUEST MODE';
+          text.textContent = 'Ready to sign in.';
+          openBtn.style.display = 'none';
+        }
+      }
+
+      window.handleLogout = async function () {
+        await WMD.logout({ redirectTo: '/login?loggedOut=1', stay: true });
+        await refreshSessionBar();
+      };
+
+      if (new URLSearchParams(window.location.search).get('loggedOut') === '1') {
+        WMD.toast('Signed out cleanly!');
+      }
+
       window.demoLogin = async function (email, password, dest) {
         try {
-          await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
+          const res = await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
           WMD.toast('Signed in cleanly!');
-          window.location.href = dest || '/dashboard';
+          window.location.href = dest || panelUrlForRole(res.user?.role || res.role);
         } catch (err) {
           WMD.toast(err.message);
         }
@@ -92,8 +203,12 @@
 
       document.getElementById('email-panel').addEventListener('submit', (e) => {
         e.preventDefault();
-        window.demoLogin(document.getElementById('l-email').value, document.getElementById('l-pass').value, '/dashboard');
+        const email = document.getElementById('l-email').value;
+        const pass = document.getElementById('l-pass').value;
+        window.demoLogin(email, pass);
       });
+
+      refreshSessionBar();
     })();
   </script>
 </body>
