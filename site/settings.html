@@ -16,7 +16,10 @@
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">⚙️ Settings &amp; Family Profiles</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Customize locations, family members for 1-tap booking, and queue alert preferences.</p>
       </div>
-      <a href="/dashboard" class="btn btn-outline btn-sm">← Back to Hub</a>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <a href="/dashboard" class="btn btn-outline btn-sm">← Back to Hub</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
     </div>
 
     <div class="grid-2" style="align-items:start">

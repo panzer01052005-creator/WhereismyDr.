@@ -16,7 +16,10 @@
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">📅 My Appointments &amp; History</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Track active queue tokens, reschedule upcoming slots, or rate past clinic visits.</p>
       </div>
-      <a href="/explore" class="btn btn-primary btn-sm">+ Book New Visit</a>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <a href="/explore" class="btn btn-primary btn-sm">+ Book New Visit</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
     </div>
 
     <div class="wmd-pills" id="appt-tabs" style="margin-bottom:18px">

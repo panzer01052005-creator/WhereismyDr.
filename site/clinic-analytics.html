@@ -16,7 +16,10 @@
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">📊 Clinic Analytics &amp; Schedule Manager</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Patient wait-time accuracy, top Vibe Tag feedback, and upcoming break/holiday blocks.</p>
       </div>
-      <a href="/clinic-dashboard" class="btn btn-primary btn-sm">← Live Queue Controller</a>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <a href="/clinic-dashboard" class="btn btn-primary btn-sm">← Live Queue Controller</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
     </div>
 
     <div id="ca-root"><div class="skeleton skeleton-card" style="height:340px"></div></div>

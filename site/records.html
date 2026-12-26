@@ -16,7 +16,10 @@
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🔐 Digital Health Vault</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Never lose a prescription or lab report again. Share temporary 24-hr read-only links with your doctor.</p>
       </div>
-      <button type="button" class="btn btn-primary" id="open-upload-btn">+ Upload / Add Record</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="open-upload-btn">+ Upload / Add Record</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
     </div>
 
     <div class="wmd-pills" id="rec-tabs" style="margin-bottom:18px">

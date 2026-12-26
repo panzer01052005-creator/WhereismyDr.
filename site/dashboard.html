@@ -31,7 +31,10 @@
               <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">💠 Hey, ${WMD.esc((user.name || 'Friend').split(' ')[0])} — My Health Hub</h1>
               <p style="margin:4px 0 0;color:var(--ink-muted)">Track live tokens, open saved doctors, or pull up prescriptions in one tap.</p>
             </div>
-            <a href="/dashboard/settings" class="btn btn-outline btn-sm">⚙️ Settings &amp; Family</a>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <a href="/dashboard/settings" class="btn btn-outline btn-sm">⚙️ Settings &amp; Family</a>
+              <button type="button" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+            </div>
           </div>
 
           ${sp ? `

@@ -56,7 +56,7 @@ main{display:block;max-width:980px;margin:0;padding:16px;background:none;border:
 <div class="col">
 <div class="bar"><button type="button" id="menu" aria-label="Open menu">☰</button><button type="button" id="fold" aria-label="Collapse sidebar">⇔</button>
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
-<div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details></div></div>
+<div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
 <div id="demo" class="warnbox">Demo with sample data. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="admin">Facility admin</option><option value="doctor">Doctor</option><option value="receptionist">Receptionist</option></select></div>
 <h1 id="title">Overview</h1><p id="hint"></p>
@@ -121,7 +121,7 @@ async function load(clear){
   if(n!==seq)return;fill(d,f,role);$('#dash').hidden=false;if(clear)say('');
  }catch{if(n===seq)say('We can’t load this facility’s figures. Try again.')}
 }
-async function logout(){if(API){try{await fetch(API+'/api/auth/logout',{method:'POST',credentials:'include'})}catch{}}REPO?location.href='login.html':say(API?'Signed out.':'Demo: you aren’t signed in.')}
+async function logout(){if(API){try{await fetch(API+'/api/auth/logout',{method:'POST',credentials:'include'})}catch{}}(API||REPO)?(location.href='/login?loggedOut=1'):say('Demo: you aren’t signed in.')}
 $('#logout').onclick=logout;
 $('#fac').onchange=()=>{say('');load(true)};$('#role').onchange=()=>{say('');load(true)};
 $('#menu').onclick=()=>$('#shell').classList.toggle('open');

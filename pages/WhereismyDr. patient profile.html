@@ -42,6 +42,7 @@
       <a class="brand" href="index.html"><img src="../assets/whereismydr-mark.png" alt=""> <span>WhereIsMyDoc</span></a>
       <div class="nav-links"><a href="explore.html">Find Doctors</a><a href="WhereismyDr. clinics and labs.html">Hospitals &amp; Clinics</a><a href="WhereismyDr. specialties.html">Specialties</a></div>
       <button class="theme" id="theme" aria-label="Switch theme">◐</button><button class="avatar" aria-label="Patient menu">SP</button>
+      <button type="button" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="border:1px solid #fecaca;border-radius:999px;background:#fff;color:#b42318;padding:7px 12px;font-size:13px;font-weight:700">🚪 Log out</button>
     </div>
   </nav>
 

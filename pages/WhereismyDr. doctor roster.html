@@ -632,6 +632,7 @@
             <summary id="acct">Account</summary>
             <div><button type="button" id="logout">Log out</button></div>
           </details>
+          <button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button>
         </div>
       </div>
       <main>
@@ -701,7 +702,7 @@
       head('More'); nav.append(item('🔎', 'View public profile', () => say(f.verified ? 'The public profile page isn’t built yet.' : 'Your listing is hidden until it’s verified.')), item('❓', 'Help', () => say('The help page isn’t built yet.')), item('🚪', 'Log out', logout));
       $('#type').textContent = f.type === 'hospital' ? 'Hospital' : 'Clinic'; $('#ver').textContent = f.verified ? '✓ Verified' : 'Pending'; $('#ver').className = 'badge' + (f.verified ? '' : ' p');
     }
-    async function logout() { if (API) { try { await fetch(API + '/api/auth/logout', { method: 'POST', credentials: 'include' }) } catch { } } REPO ? location.href = 'login.html' : say(API ? 'Signed out.' : 'Demo: you aren’t signed in.') }
+    async function logout() { if (API) { try { await fetch(API + '/api/auth/logout', { method: 'POST', credentials: 'include' }) } catch { } } (API || REPO) ? (location.href = '/login?loggedOut=1') : say('Demo: you aren’t signed in.') }
     $('#logout').onclick = logout;
     $('#menu').onclick = () => $('#shell').classList.toggle('open');
     $('#fold').onclick = () => $('#shell').classList.toggle('mini');
