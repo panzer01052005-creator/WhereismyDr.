@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In, Log Out &amp; Panel Access — WhereismyDr.</title>
-  <meta name="description" content="Sign in with one-tap Phone OTP or email, log out cleanly to switch roles, or jump directly to Patient, Clinic, Provider, and Super Admin panels.">
+  <title>Sign In &amp; Panel Access — WhereismyDr.</title>
+  <meta name="description" content="Sign in with one-tap Phone OTP or email, or jump directly to Patient, Clinic, Provider, and Super Admin panels.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
@@ -19,7 +19,6 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <a href="/dashboard" id="open-active-panel" class="btn btn-primary btn-sm" style="display:none">Open My Panel →</a>
-          <button type="button" id="logout-btn" class="btn btn-outline btn-sm" onclick="window.handleLogout()" style="border-color:rgba(220,38,38,0.45);color:#DC2626;font-weight:700">🚪 Log Out</button>
         </div>
       </div>
 
@@ -56,10 +55,6 @@
         <button type="button" class="wmd-pill" onclick="window.demoLogin('receptionist@whereismydoc.test','Provider123!','/clinic-dashboard')">🗂️ Receptionist</button>
         <button type="button" class="wmd-pill" onclick="window.demoLogin('solo@whereismydoc.test','Provider123!','/provider/dashboard')">🏥 Provider RBAC</button>
         <button type="button" class="wmd-pill" onclick="window.demoLogin('admin@whereismydoc.test','Admin123!','/admin/dashboard')">🛡️ Super Admin</button>
-      </div>
-
-      <div style="display:flex;justify-content:center">
-        <button type="button" id="logout-btn-bottom" class="btn btn-outline btn-sm" onclick="window.handleLogout()" style="border-color:rgba(220,38,38,0.35);color:#DC2626">🚪 Log Out Current Account</button>
       </div>
 
     </section>
@@ -160,11 +155,6 @@
           openBtn.style.display = 'none';
         }
       }
-
-      window.handleLogout = async function () {
-        await WMD.logout({ redirectTo: '/login?loggedOut=1', stay: true });
-        await refreshSessionBar();
-      };
 
       if (new URLSearchParams(window.location.search).get('loggedOut') === '1') {
         WMD.toast('Signed out cleanly!');
