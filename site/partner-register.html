@@ -16,7 +16,10 @@
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🪪 Clinic Onboarding &amp; Verification Portal</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Complete our 4-part verification form to appear on the live patient Radar Map.</p>
       </div>
-      <a href="/for-doctors" class="btn btn-outline btn-sm">← Partner Overview</a>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <a href="/for-doctors" class="btn btn-outline btn-sm">← Partner Overview</a>
+        <button type="button" id="partner-logout-btn" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
     </div>
 
     <div class="explore-split" style="align-items:start">

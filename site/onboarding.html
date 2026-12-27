@@ -12,7 +12,10 @@
   <div id="wmd-header"></div>
   <main class="wmd-main" id="main-content" style="max-width:720px">
     <section class="wmd-card" style="padding:30px">
-      <span class="badge badge-cyan" style="margin-bottom:10px">⚡ 3-STEP PERSONALIZATION</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <span class="badge badge-cyan">⚡ 3-STEP PERSONALIZATION</span>
+        <button type="button" id="onboarding-logout-btn" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
+      </div>
       <h1 style="margin:0 0 6px;font-size:1.85rem">Dial In Your WhereismyDr. Vibe</h1>
       <p style="margin:0 0 24px;color:var(--ink-muted)">Pick your neighborhood radius, live queue alerts, and Light or Dark interface.</p>
 

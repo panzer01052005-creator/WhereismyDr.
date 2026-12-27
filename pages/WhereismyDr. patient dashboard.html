@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Patient Dashboard | WhereIsMyDoc</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f4f8fb;--card:#fff;--ink:#0b1d3a;--muted:#64748b;--line:#dbe4ef;
+      --blue:#1d5bff;--teal:#00b5c2;--green:#16a34a;--amber:#d97706;
+      --navy:#0b1d3a;color-scheme:light
+    }
+    *{box-sizing:border-box}[hidden]{display:none!important}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+    button,input,select{font:inherit}button,a{cursor:pointer}
+    :focus-visible{outline:3px solid #4f46e5;outline-offset:2px}
+    .nav{height:72px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+    .nav-inner{max-width:1180px;height:100%;margin:auto;padding:0 20px;display:flex;align-items:center;gap:22px}
+    .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-weight:800;font-size:18px;margin-right:auto}
+    .brand img{height:38px;width:38px;object-fit:contain}
+    .nav-links{display:flex;align-items:center;gap:20px}
+    .nav-links a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:700}
+    .nav-links a:hover{color:var(--blue)}
+    .avatar{width:38px;height:38px;border:0;border-radius:50%;background:#dbeafe;color:#1d4ed8;font-weight:800}
+    .theme{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:var(--card)}
+    .wrap{max-width:1180px;margin:auto;padding:28px 20px 44px}
+    .welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+    .welcome h1{font-size:28px;letter-spacing:-.03em;margin:0}
+    .welcome p{margin:4px 0 0;color:var(--muted)}
+    .find{border:0;border-radius:12px;background:var(--blue);color:#fff;padding:11px 16px;font-weight:800;text-decoration:none}
+    .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px}
+    .today{overflow:hidden;background:linear-gradient(135deg,#10284f,#0b1d3a)}
+    .today-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:22px 22px 14px;color:#fff}
+    .today-label{margin:0 0 5px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#9bdbe3}
+    .doctor-name{margin:0;font-size:21px}
+    .place{margin:5px 0 0;color:#d4dfef;font-size:14px}
+    .status{border-radius:999px;padding:6px 10px;background:#fff;color:var(--navy);font-size:12px;font-weight:800;white-space:nowrap}
+    .status.waiting{background:#dbeafe;color:#1d4ed8}.status.approaching{background:#fff7d6;color:#a15c00}.status.consultation{background:#dcfce7;color:#166534}.status.paused{background:#fee2e2;color:#991b1b}
+    .queue{display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;margin:0 22px;padding:18px 0;border-top:1px solid #ffffff24;border-bottom:1px solid #ffffff24;color:#fff}
+    .divider{height:52px;background:#ffffff24}
+    .queue-item{text-align:center}.queue-item small{display:block;color:#b9c6dc;font-weight:700}.queue-item strong{display:block;font-size:48px;line-height:1}
+    .queue-item:last-child strong{color:#78dce5}
+    .progress-wrap{padding:16px 22px 20px;color:#fff}
+    progress{width:100%;height:8px;border:0;border-radius:99px;overflow:hidden}progress::-webkit-progress-bar{background:#ffffff25}progress::-webkit-progress-value{background:#78dce5;border-radius:99px}progress::-moz-progress-bar{background:#78dce5}
+    .updated{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:#b9c6dc;font-size:12px}
+    .actions{display:flex;gap:8px}.actions button{border:0;border-radius:10px;background:#fff;color:var(--navy);padding:8px 10px;font-size:12px;font-weight:800}
+    .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:14px 16px;border:1px solid #f2c46d;background:#fffaf0;border-radius:14px}
+    .banner b{display:block}.banner small{color:var(--muted)}.banner button{border:0;background:transparent;color:var(--blue);font-weight:800}
+    .section{margin-top:24px}.section-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px}.section-head h2{font-size:18px;margin:0}.section-head button{border:0;background:transparent;color:var(--blue);font-weight:800}
+    .visit{display:flex;align-items:center;gap:14px;padding:14px;margin-bottom:8px}
+    .date-box{width:52px;height:52px;border-radius:12px;background:#eef3ff;color:var(--blue);display:grid;place-items:center;text-align:center;flex:0 0 auto}
+    .date-box strong{display:block;line-height:1;font-size:18px}.date-box span{display:block;font-size:11px;text-transform:uppercase;font-weight:800}
+    .visit-info{min-width:0;flex:1}.visit-info b{display:block}.visit-info p{margin:3px 0 0;color:var(--muted);font-size:13px}
+    .visit-actions{display:flex;gap:6px}.visit-actions button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 9px;font-size:12px;font-weight:800}.visit-actions .danger{color:#b42318}
+    .quick{padding:18px}.quick h2{margin:0 0 12px;font-size:18px}
+    .quick-list{display:grid;gap:8px}.quick-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);text-align:left}
+    .quick-item span{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#edf3ff;font-size:18px}.quick-item b{display:block;font-size:13px}.quick-item small{color:var(--muted)}
+    .empty{padding:18px;text-align:center;color:var(--muted)}
+    footer{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:30px}footer a{color:inherit}
+    dialog{width:min(420px,calc(100vw - 28px));border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:#071226aa}
+    dialog h2{margin:0 0 6px}dialog p{color:var(--muted)}
+    dialog select{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px}
+    .slots{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.slots button{border:1px solid var(--line);border-radius:999px;background:var(--card);padding:7px 10px}.slots button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+    .modal-actions{display:flex;justify-content:flex-end;gap:8px}.modal-actions button{border:1px solid var(--line);border-radius:10px;padding:9px 12px}.modal-actions .confirm{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:800}
+    #msg{min-height:20px;margin:8px 0;color:var(--muted);font-size:13px}
+    @media(max-width:760px){
+      .nav{height:64px}.nav-inner{padding:0 12px}.nav-links a{display:none}.wrap{padding:20px 12px 32px}
+      .welcome h1{font-size:24px}.welcome p{font-size:13px}.find{font-size:13px;padding:10px 12px}
+      .grid{grid-template-columns:1fr}.today-top{padding:18px}.queue{margin:0 18px}.progress-wrap{padding:16px 18px}
+      .queue-item strong{font-size:42px}.visit{align-items:flex-start}.visit-actions{width:100%;justify-content:flex-end}.visit{flex-wrap:wrap}.visit-info{min-width:calc(100% - 66px)}
+      footer{flex-direction:column;gap:6px}
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav" aria-label="Main navigation">
+    <div class="nav-inner">
+      <a class="brand" href="index.html"><img src="../assets/whereismydr-mark.png" alt=""> <span>WhereIsMyDoc</span></a>
+      <div class="nav-links">
+        <a href="explore.html">Find Doctors</a>
+        <a href="WhereismyDr. clinics and labs.html">Hospitals &amp; Clinics</a>
+        <a href="WhereismyDr. specialties.html">Specialties</a>
+      </div>
+      <button class="theme" id="theme" aria-label="Switch theme">◐</button>
+      <button class="avatar" id="profile" aria-label="Open patient profile">SP</button>
+      <button type="button" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="border:1px solid #fecaca;border-radius:999px;background:#fff;color:#b42318;padding:7px 12px;font-size:13px;font-weight:700">🚪 Log out</button>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <div class="welcome">
+      <div><h1 id="greeting">Good morning, Sample</h1><p>Here is what is happening with your care today.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="find" href="explore.html">Find a doctor</a>
+        <a class="find" href="WhereismyDr. book appointment.html">Book an appointment</a>
+      </div>
+    </div>
+    <p id="msg" role="status"></p>
+
+    <div class="grid">
+      <div>
+        <section class="card today" id="active" aria-label="Active today">
+          <div class="today-top">
+            <div>
+              <p class="today-label">Active today</p>
+              <h2 class="doctor-name" id="adoc">Dr. Sample Asha</h2>
+              <p class="place" id="aplace">Sample City Hospital, Room 204</p>
+            </div>
+            <span class="status waiting" id="status">Waiting</span>
+          </div>
+          <div class="queue">
+            <div class="queue-item"><small>Now serving</small><strong id="now">#12</strong></div>
+            <div class="divider"></div>
+            <div class="queue-item"><small>Your token</small><strong id="mine">#18</strong></div>
+          </div>
+          <div class="progress-wrap">
+            <progress id="progress" value="12" max="18" aria-label="Queue progress"></progress>
+            <div class="updated">
+              <span id="stamp">Updated just now</span>
+              <div class="actions">
+                <button type="button" id="directions">Directions</button>
+                <button type="button" id="qr">View QR pass</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div class="banner" id="paused" hidden><div><b>The OPD is paused</b><small>Your place is kept. Waiting times will update when it resumes.</small></div></div>
+        <div class="banner" id="review"><div><b id="reviewText">1 visit is waiting for your review</b><small>Share feedback from your completed visit.</small></div><button type="button" id="reviewButton">Write a review</button></div>
+
+        <section class="section">
+          <div class="section-head"><h2>Upcoming visits</h2><button type="button" id="viewAll">View all</button></div>
+          <div id="upcoming"></div>
+        </section>
+      </div>
+
+      <aside>
+        <section class="card quick">
+          <h2>Quick rebook</h2>
+          <div class="quick-list" id="rebook"></div>
+        </section>
+      </aside>
+    </div>
+    <footer><span>Right doctor. Right clinic. Right now.</span><span><a href="WhereismyDr. clinics and labs.html">Find care</a> · <a href="#">Help &amp; support</a></span></footer>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">Reschedule visit</h2>
+    <p id="dialogText"></p>
+    <div id="rescheduleFields">
+      <label for="date">New date</label>
+      <select id="date"></select>
+      <div class="slots" id="slots"></div>
+    </div>
+    <p id="dialogMsg" role="status"></p>
+    <div class="modal-actions"><button type="button" id="close">Close</button><button type="button" class="confirm" id="confirm">Confirm</button></div>
+  </dialog>
+
+  <script>
+    const API='..',$=s=>document.querySelector(s);
+    const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+    const iso=d=>d.toLocaleDateString("en-CA");
+    const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+    const nice=(d,t)=>new Date(`${d}T${t}`).toLocaleString("en-IN",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+    let data=null,selectedSlot="",selectedVisit=null,action="";
+
+    function sample(){
+      return {
+        name:"Sample Patient",
+        active:{doctorName:"Dr. Sample Asha",facilityName:"Sample City Hospital",roomNo:204,nowServing:12,yourToken:18,status:"waiting"},
+        pendingReviews:1,
+        upcoming:[
+          {id:"a1",doctorName:"Dr. Sample Kabir",facilityName:"Sample Sunrise Clinic",date:day(2),slot:"11:30"},
+          {id:"a2",doctorName:"Dr. Sample Meera",facilityName:"Sample Sunrise Clinic",date:day(5),slot:"17:00"}
+        ],
+        rebook:[
+          {doctorName:"Dr. Sample Zoya",facilityName:"Orthopedics · Next slot 3:30 PM",id:"Zoya"},
+          {doctorName:"Dr. Sample Dev",facilityName:"General Physician · Next slot 4:00 PM",id:"Dev"},
+          {doctorName:"Dr. Sample Nina",facilityName:"Dermatology · Next slot 5:30 PM",id:"Nina"}
+        ]
+      };
+    }
+
+    function render(){
+      $("#greeting").textContent=`Good morning, ${data.name.split(" ")[0]}`;
+      const a=data.active;
+      $("#active").hidden=!a;
+      if(a){
+        const ahead=a.yourToken-a.nowServing;
+        let label="Waiting",cls="waiting";
+        if(a.status==="paused"){label="OPD paused";cls="paused"}
+        else if(ahead<=0){label="In consultation";cls="consultation"}
+        else if(ahead<=3){label="Turn approaching";cls="approaching"}
+        $("#status").textContent=label;$("#status").className="status "+cls;
+        $("#adoc").textContent=a.doctorName;
+        $("#aplace").textContent=`${a.facilityName}, Room ${a.roomNo}`;
+        $("#now").textContent="#"+a.nowServing;$("#mine").textContent="#"+a.yourToken;
+        $("#progress").max=a.yourToken;$("#progress").value=Math.min(a.nowServing,a.yourToken);
+        $("#paused").hidden=a.status!=="paused";
+        $("#stamp").textContent="Updated "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+      }
+      $("#review").hidden=!data.pendingReviews;
+      $("#reviewText").textContent=`${data.pendingReviews} ${data.pendingReviews===1?"visit":"visits"} waiting for your review`;
+
+      const box=$("#upcoming");box.textContent="";
+      data.upcoming.forEach(v=>{
+        const d=new Date(v.date+"T12:00");
+        const card=el("article");card.className="card visit";
+        const date=el("div");date.className="date-box";
+        date.innerHTML=`<div><strong>${d.getDate()}</strong><span>${d.toLocaleDateString("en-IN",{month:"short"})}</span></div>`;
+        const info=el("div");info.className="visit-info";
+        info.append(el("b",v.doctorName),el("p",`${v.facilityName} · ${nice(v.date,v.slot)}`));
+        const acts=el("div");acts.className="visit-actions";
+        const move=el("button","Reschedule");move.onclick=()=>openDialog("reschedule",v);
+        const cancel=el("button","Cancel");cancel.className="danger";cancel.onclick=()=>openDialog("cancel",v);
+        acts.append(move,cancel);card.append(date,info,acts);box.append(card);
+      });
+      if(!data.upcoming.length){
+        const empty=el("div","No upcoming visits. Find a doctor to book your next consultation.");empty.className="card empty";box.append(empty);
+      }
+
+      const re=$("#rebook");re.textContent="";
+      data.rebook.forEach(r=>{
+        const b=el("button");b.className="quick-item";
+        b.innerHTML=`<span>+</span><div><b>${r.doctorName}</b><small>${r.facilityName}</small></div>`;
+        b.onclick=()=>location.href=`WhereismyDr.%20book%20appointment.html?id=${encodeURIComponent(r.id)}`;
+        re.append(b);
+      });
+    }
+
+    function openDialog(kind,v){
+      action=kind;selectedVisit=v;selectedSlot="";
+      $("#dialogTitle").textContent=kind==="cancel"?"Cancel this visit?":"Reschedule visit";
+      $("#dialogText").textContent=`${v.doctorName} · ${nice(v.date,v.slot)}`;
+      $("#rescheduleFields").hidden=kind==="cancel";
+      $("#confirm").textContent=kind==="cancel"?"Yes, cancel visit":"Confirm new time";
+      $("#dialogMsg").textContent="";
+      $("#dialog").showModal();
+      if(kind==="reschedule")loadSlots();
+    }
+    async function loadSlots(){
+      const box=$("#slots");selectedSlot="";box.textContent="";
+      let slots=["09:30","10:00","10:30","16:30","17:00"];
+      if(API){try{const r=await fetch(`${API}/api/appointments/slot-preview?doctorFacilityId=${encodeURIComponent(selectedVisit.doctorFacilityId)}&date=${encodeURIComponent($('#date').value)}`,{credentials:'include',cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error();slots=d.slots||[]}catch{$('#dialogMsg').textContent='Could not load available times.';return}}
+      slots.forEach(t=>{
+        const b=el("button",t);b.type="button";b.onclick=()=>{
+          selectedSlot=t;[...box.children].forEach(c=>c.setAttribute("aria-pressed",c===b));
+        };box.append(b);
+      });
+    }
+    for(let i=0;i<7;i++)$("#date").add(new Option(new Date(day(i)+"T12:00").toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}),day(i)));
+    $("#close").onclick=()=>$("#dialog").close();
+    $("#confirm").onclick=async()=>{
+      if(action==="reschedule"&&!selectedSlot){$("#dialogMsg").textContent="Please select a time.";return}
+      const endpoint=action==='cancel'?`/api/appointments/${encodeURIComponent(selectedVisit.id)}/cancel`:`/api/appointments/${encodeURIComponent(selectedVisit.id)}/reschedule`;
+      const body=action==='reschedule'?{date:$('#date').value,slot:selectedSlot}:{};
+      try{const r=await fetch(API+endpoint,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json().catch(()=>({}));if(!r.ok){$('#dialogMsg').textContent=result.message||'This appointment could not be changed.';return}}catch{$('#dialogMsg').textContent='Could not reach the server. Try again.';return}
+      $('#dialog').close();await loadDashboard();$('#msg').textContent=action==="reschedule"?"Visit rescheduled successfully.":"Visit cancelled.";
+    };
+    $("#reviewButton").onclick=()=>location.href="patient-reviews.html";
+    $("#viewAll").onclick=()=>location.href="WhereismyDr. my appointments.html";
+    $("#profile").onclick=()=>location.href="WhereismyDr. patient profile.html";
+    $("#qr").onclick=()=>{if(data.active?.id)location.href=`WhereismyDr.%20booking%20confirmed.html?id=${encodeURIComponent(data.active.id)}`};
+    $("#directions").onclick=()=>window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(data.active.facilityName),"_blank","noopener");
+    $("#theme").onclick=()=>{
+      const root=document.documentElement;
+      if(root.dataset.theme==="dark"){
+        root.removeAttribute("data-theme");$("#theme").textContent="◐";
+      }else{
+        root.dataset.theme="dark";
+        root.style.setProperty("--bg","#0a0f1c");root.style.setProperty("--card","#121a2d");root.style.setProperty("--ink","#eef4ff");
+        root.style.setProperty("--muted","#9fb0cc");root.style.setProperty("--line","#243151");$("#theme").textContent="☀";
+      }
+    };
+    async function loadDashboard(){
+      try{const r=await fetch(`${API}/api/appointments/patient/dashboard`,{credentials:'include',cache:'no-store'});if(r.status===401)return location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname));const d=await r.json();if(!r.ok)throw new Error();data=d;render()}
+      catch{$('#msg').textContent='We could not load your appointments. Please reload to try again.'}
+    }
+    loadDashboard();
+    setInterval(()=>{if(!document.hidden)loadDashboard()},15000);
+  </script>
+</body>
+</html>

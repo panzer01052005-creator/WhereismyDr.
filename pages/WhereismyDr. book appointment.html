@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WhereismyDr. Appointment Booking</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f8fb;--card:#fff;--ink:#0b1d3a;--mute:#64748b;--line:#dbe4ef;--blue:#1d5bff;--teal:#00a9b7;--success:#087f5b;--err:#b3152f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0f1c;--card:#121a2d;--ink:#eef4ff;--mute:#9fb0cc;--line:#243151;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a0f1c;--card:#121a2d;--ink:#eef4ff;--mute:#9fb0cc;--line:#243151;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
+.w{max-width:1040px;margin:auto;padding:0 16px 32px}
+header{display:flex;align-items:center;gap:12px;padding:12px 0}
+.logo{display:flex;align-items:center;margin-right:auto;cursor:pointer}
+.logo img{height:42px}
+.logo .lt{display:block}.logo .dk{display:none}
+:root[data-theme=dark] .logo .lt{display:none}:root[data-theme=dark] .logo .dk{display:block}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #00c2d1;outline-offset:2px}
+.theme{width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:var(--card)}
+.breadcrumbs{color:var(--mute);font-size:14px;margin:4px 0 14px}
+.breadcrumbs a{color:inherit;text-decoration:none}
+h1{margin:0 0 18px;font-size:28px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px}
+.box h2{margin:0 0 16px;font-size:20px}
+.number{display:inline-grid;place-items:center;width:28px;height:28px;margin-right:8px;border-radius:50%;background:#eaf0ff;color:var(--blue);font-size:14px}
+label{display:block;margin:12px 0 6px;font-weight:700;font-size:14px}
+input:not([type=radio]):not([type=checkbox]),select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+textarea{resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:11px}
+.seg button[aria-pressed=true]{border-color:var(--blue);background:#eaf0ff;color:var(--blue);font-weight:800}
+.family-add{border:0;background:transparent;color:var(--blue);padding:0;font-weight:700}
+.payment-option{display:flex!important;align-items:flex-start;gap:10px;margin:8px 0!important;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:600}
+.payment-option input{margin-top:4px}
+.payment-option small{display:block;color:var(--mute);font-weight:400}
+.payment-option.selected{border-color:var(--blue);background:#f4f7ff}
+.hold{min-height:24px;margin:12px 0;color:var(--success);font-weight:800}
+.hold.expired{color:var(--err)}
+.go{width:100%;border:0;border-radius:12px;padding:13px;background:var(--blue);color:#fff;font-weight:800}
+.go:disabled{opacity:.55;cursor:not-allowed}
+#msg{min-height:24px;margin:10px 0 0;font-weight:700}#msg.err{color:var(--err)}
+.summary{position:sticky;top:12px}
+.doctor-row{display:flex;gap:12px;align-items:center}
+.doctor-avatar{display:grid;place-items:center;width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#d8efff,#e9e4ff);font-size:25px}
+.doctor-name{margin:0;font-size:18px}
+.verified{color:var(--blue)}
+.place{color:var(--mute);font-size:14px;margin:4px 0 16px}
+.change-slot{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.change-slot b{font-size:14px}
+.date-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.date-strip button{min-width:84px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 6px;font-size:12px}
+.date-strip button[aria-pressed=true]{border-color:var(--blue);background:#eaf0ff;color:var(--blue);font-weight:800}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);border-radius:999px;background:var(--card);padding:8px 10px;font-size:13px}
+.chips button[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+.chips button:disabled{opacity:.38;cursor:not-allowed}
+.divider{height:1px;background:var(--line);margin:16px -20px}
+.sum{display:flex;justify-content:space-between;gap:8px;margin:8px 0}
+.demo{display:block;color:var(--mute);margin-top:12px}
+.signin{border:0;background:transparent;color:var(--blue);padding:0;font-weight:800}
+.alert{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.emergency{font-size:13px;color:var(--mute);margin:10px 0 0}
+.emergency a{color:var(--ink);font-weight:800}
+footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color:var(--mute);font-size:14px}
+footer a{color:inherit}
+@media(max-width:760px){main{grid-template-columns:1fr}.summary{position:static;order:-1}.row{grid-template-columns:1fr}.w{padding:0 12px 24px}footer{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+<span class="logo" role="link" tabindex="0" aria-label="WhereismyDr. home">
+<img class="lt" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 72'%3E%3Cg fill='%230B1D3A'%3E%3Cpath d='M14 12c16-14 40 0 40 22 0 16-16 27-28 27-14 0-28-10-28-27C-2 20 5 13 14 12zm5 8c-8 3-10 15-3 22 7 7 18 4 22-4 5-10-8-23-19-18z'/%3E%3C/g%3E%3Ctext x='72' y='44' font-family='Arial' font-size='34' font-weight='800' fill='%230B1D3A'%3EWhereismyDr.%3C/text%3E%3C/svg%3E" alt="WhereismyDr.">
+<img class="dk" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 72'%3E%3Ctext x='8' y='44' font-family='Arial' font-size='34' font-weight='800' fill='%23eef4ff'%3EWhereismyDr.%3C/text%3E%3C/svg%3E" alt="WhereismyDr.">
+</span>
+<button class="theme" id="theme" aria-label="Switch light or dark mode">🌓</button>
+</header>
+
+<nav class="breadcrumbs"><a href="index.html">Home</a> / <span id="crumbDoctor">Doctor</span> / <b>Book appointment</b></nav>
+<h1>Book appointment</h1>
+
+<main>
+<div>
+<form id="booking" novalidate>
+<section class="box">
+<h2><span class="number">1</span>Patient details</h2>
+<label for="who">Booking for</label>
+<select id="who"><option value="self">Myself</option><option value="family">Add a family member</option></select>
+
+<div id="familyFields" hidden>
+<div class="row">
+<div><label for="relation">Relation</label><input id="relation" placeholder="Mother, son, partner"></div>
+<div><label for="familyName">Patient name</label><input id="familyName" autocomplete="name"></div>
+</div>
+</div>
+
+<div class="row">
+<div><label for="name">Full name</label><input id="name" autocomplete="name"></div>
+<div><label for="age">Age</label><input id="age" type="number" min="0" max="120"></div>
+</div>
+<div class="row">
+<div><label for="gender">Gender</label><select id="gender"><option value="">Choose one</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+<div><label for="mob">Mobile number</label><input id="mob" type="tel" inputmode="numeric" autocomplete="tel-national"></div>
+</div>
+<label for="why">Reason or symptoms (optional)</label>
+<textarea id="why" rows="3" maxlength="200" placeholder="Briefly describe the concern"></textarea>
+<p class="emergency">Chest pain, trouble breathing or heavy bleeding? Do not book. <a href="tel:112">Call 112</a>.</p>
+</section>
+
+<section class="box">
+<h2><span class="number">2</span>Payment</h2>
+<label class="payment-option selected"><input type="radio" name="pay" value="clinic" checked><span>Pay at clinic<small>No advance payment required</small></span></label>
+<label class="payment-option"><input type="radio" name="pay" value="online" disabled><span>Pay online<small>Coming soon</small></span></label>
+<p class="hold" id="hold" role="timer">Pick a time slot to hold it.</p>
+<button class="go" id="confirm" type="submit">Confirm appointment</button>
+<p id="msg" role="status"></p>
+</section>
+</form>
+</div>
+
+<aside class="box summary">
+<div class="doctor-row">
+<div class="doctor-avatar" aria-hidden="true">D</div>
+<div><h2 class="doctor-name" id="doctorName">Dr. Sample Asha <span class="verified">✓</span></h2><p class="place" id="place">Dermatology • Sample City Hospital • Room 204</p></div>
+</div>
+<div class="change-slot"><b>Change slot</b><small id="selectedDate"></small></div>
+<div class="date-strip" id="dateStrip" aria-label="Choose date"></div>
+<div class="chips" id="slots" aria-label="Available times"></div>
+<div class="divider"></div>
+<p class="sum"><span>Consultation fee</span><b id="fee">₹400</b></p>
+<p class="sum"><span>Platform fee</span><b>₹0</b></p>
+<p class="sum"><b>Total at clinic</b><b id="total">₹400</b></p>
+<small class="demo" id="demo">Demo mode: no appointment is saved or sent.</small>
+</aside>
+</main>
+
+<footer><span>Right doctor. Right clinic. Right now.</span><span><a href="index.html">Home</a> · <a href="index.html">Help</a></span></footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search);
+const API='..';
+if(sessionStorage.getItem('wimdPatientAuthenticated')!=='true'){
+ const redirect=location.pathname+location.search;
+ location.replace('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(redirect));
+}else{
+const doctors={
+Asha:{name:'Dr. Asha Mehta',specialty:'Dermatology',fee:400,type:'Hospital',facility:'Sample City Hospital',department:'Dermatology',room:'204'},
+Kabir:{name:'Dr. Kabir Shah',specialty:'General Physician',fee:300,type:'Clinic',facility:'Sample Sunrise Clinic',department:'',room:'1'},
+Meera:{name:'Dr. Meera Rao',specialty:'Dentistry',fee:500,type:'Clinic',facility:'Smile Care Clinic',department:'',room:'2'},
+Rohan:{name:'Dr. Rohan Sen',specialty:'Orthopaedics',fee:700,type:'Hospital',facility:'Sample City Hospital',department:'Orthopaedics',room:'112'},
+Zoya:{name:'Dr. Zoya Khan',specialty:'Mental Health',fee:600,type:'Clinic',facility:'Sample Wellness Clinic',department:'',room:'3'},
+Dev:{name:'Dr. Dev Sharma',specialty:'Eye Care',fee:450,type:'Clinic',facility:'Sample Vision Clinic',department:'',room:'4'},
+Nina:{name:'Dr. Nina Kapoor',specialty:'Women’s Health',fee:550,type:'Clinic',facility:'Sample Women’s Clinic',department:'',room:'5'}
+};
+const key=Object.hasOwn(doctors,Q.get('doctor'))?Q.get('doctor'):'Asha';
+let doctor=doctors[key];
+let times=['10:00','10:30','11:00','11:30','17:00','17:30','18:00'];
+let linkId=Q.get('id')||'',slot='',holdUntil=0,taken=new Set(),seq=0;
+
+$('#doctorName').innerHTML=`${doctor.name} <span class="verified">✓</span>`;
+$('#crumbDoctor').textContent=doctor.name;
+$('#place').textContent=`${doctor.specialty} • ${doctor.facility}${doctor.department?` • ${doctor.department}`:''} • Room ${doctor.room}`;
+$('#fee').textContent=$('#total').textContent='₹'+doctor.fee;
+
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let dates=[];
+for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);dates.push(d)}
+let selectedDate=dates.some(d=>iso(d)===Q.get('date'))?Q.get('date'):iso(dates[0]);
+function drawDates(){
+$('#dateStrip').textContent='';
+$('#dateStrip').dataset.value=selectedDate;
+dates.forEach(d=>{
+const b=document.createElement('button');b.type='button';
+const label=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+b.textContent=(d===dates[0]?'Today':d===dates[1]?'Tomorrow':label);b.setAttribute('aria-pressed',iso(d)===$('#dateStrip').dataset.value);
+b.onclick=()=>{selectedDate=iso(d);$('#dateStrip').dataset.value=selectedDate;slot='';holdUntil=0;taken=new Set();drawDates();loadSlots();tick();say('')};$('#dateStrip').append(b)
+})
+$('#dateStrip').dataset.value=selectedDate;
+}
+function past(t){return new Date(`${selectedDate}T${t}:00`)<=new Date()}
+function drawSlots(){
+$('#slots').textContent='';
+times.forEach(t=>{
+const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=past(t)||taken.has(t);b.setAttribute('aria-pressed',t===slot);
+b.onclick=()=>pick(t);$('#slots').append(b)
+})
+$('#selectedDate').textContent=dates.find(d=>iso(d)===selectedDate)?.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})||''
+}
+async function pick(t){
+if(!linkId)return say('This provider has no bookable location yet.',true);
+const n=++seq;slot=t;holdUntil=0;drawSlots();say('Holding your slot…');
+try{
+const r=await fetch(API+'/api/appointments/lock',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({doctorFacilityId:linkId,date:selectedDate,slot:t})});
+if(n!==seq)return;
+if(r.status===401)return location.assign('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname+location.search));
+const d=await r.json().catch(()=>({}));
+if(r.status===409){taken.add(t);slot='';drawSlots();return say(`${t} was just taken. Choose another time.`,1)}
+if(r.status!==200&&r.status!==201)return say('We could not hold that slot. Try again.',1);
+holdUntil=d.expiresAt?Date.parse(d.expiresAt):Date.now()+270000;say('');tick()
+}catch{say('We could not reach the server. Try again.',1)}
+}
+async function loadSlots(){
+ if(!linkId){times=[];drawSlots();return}
+ const n=++seq;
+ try{const r=await fetch(`${API}/api/appointments/slot-preview?doctorFacilityId=${encodeURIComponent(linkId)}&date=${encodeURIComponent(selectedDate)}`,{credentials:'include',cache:'no-store'});const d=await r.json().catch(()=>({}));if(n!==seq)return;if(!r.ok)throw 0;times=d.slots||[];drawSlots()}
+ catch{times=[];drawSlots();say('We could not load appointment times. Try again.',true)}
+}
+async function resolveProvider(){
+ const specialty=key==='Asha'?'Dermatology':key==='Rohan'?'Cardiology':doctor.specialty;
+ try{
+  const r=await fetch(`${API}/api/search${linkId?'':`?specialty=${encodeURIComponent(specialty)}`}`,{cache:'no-store'}),d=await r.json();
+  const target=key==='Asha'?'Aanya':key==='Rohan'?'Rohan':doctor.name.replace(/^Dr\.\s*/,'').split(' ')[0];
+    const found=(d.doctors||[]).find(x=>linkId?x.doctorFacilityId===linkId:x.name?.toLowerCase().includes(target.toLowerCase()));
+    if(!found&&linkId)return loadSlots();
+  if(!found){times=[];drawSlots();say('No verified bookable location was found for this provider.',true);return}
+  linkId=found.doctorFacilityId;doctor={...doctor,name:found.name,specialty:found.specialty,fee:found.consultationFee,facility:found.facility?.name,department:found.department,room:found.roomNo};
+  $('#doctorName').textContent=doctor.name;$('#crumbDoctor').textContent=doctor.name;$('#place').textContent=`${doctor.specialty} • ${doctor.facility}${doctor.department?` • ${doctor.department}`:''} • Room ${doctor.room||'—'}`;$('#fee').textContent=$('#total').textContent='₹'+doctor.fee;
+  loadSlots();
+ }catch{times=[];drawSlots();say('We could not load this provider. Try again.',true)}
+}
+function say(message,error=false){$('#msg').textContent=message;$('#msg').className=error?'err':''}
+function tick(){
+const left=Math.max(0,Math.ceil((holdUntil-Date.now())/1000));
+const hold=$('#hold');hold.classList.toggle('expired',!!holdUntil&&!left);
+if(holdUntil&&!left){holdUntil=0;slot='';drawSlots();hold.textContent='Your hold ran out. Pick the slot again.';return}
+hold.textContent=left?`${slot} is held for ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'Pick a time slot to hold it.'
+}
+setInterval(tick,1000);
+drawDates();drawSlots();resolveProvider();
+
+$('#who').onchange=()=>{$('#familyFields').hidden=$('#who').value==='self';if($('#who').value==='self'){$('#relation').value='';$('#familyName').value=''}};
+document.querySelectorAll('.payment-option input').forEach(i=>i.onchange=()=>document.querySelectorAll('.payment-option').forEach(o=>o.classList.toggle('selected',o.querySelector('input').checked)));
+$('#booking').onsubmit=async e=>{
+e.preventDefault();
+const value=id=>$('#'+id).value.trim();
+const fail=(id,message)=>{say(message,true);$('#'+id).focus()};
+if($('#who').value==='family'){
+if(!value('relation'))return fail('relation','Enter the family member’s relation.');
+if(!value('familyName'))return fail('familyName','Enter the patient name.');
+}
+const patientName=$('#who').value==='family'?value('familyName'):value('name');
+if(patientName.length<2)return fail('name','Enter the patient name.');
+if(value('age')===''||+value('age')<0||+value('age')>120)return fail('age','Enter an age from 0 to 120.');
+if(!value('gender'))return fail('gender','Choose a gender.');
+const phone=value('mob').replace(/[\s-]/g,'').replace(/^\+91/,'');
+if(!/^[6-9]\d{9}$/.test(phone))return fail('mob','Enter a valid 10-digit mobile number.');
+if(!slot||!holdUntil)return say('Pick a time slot first.',true);
+$('#confirm').disabled=true;
+say('Confirming your appointment…');
+try{
+ const r=await fetch(API+'/api/appointments',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({doctorFacilityId:linkId,date:selectedDate,slot,patient:{name:patientName,age:Number(value('age')),gender:value('gender'),phone:'+91'+phone,relation:$('#who').value==='family'?value('relation'):'Self'},reason:value('why'),paymentMethod:document.querySelector('input[name="pay"]:checked').value})});
+ const data=await r.json().catch(()=>({}));
+ if(r.status===401)return location.assign('WhereismyDr.%20sign%20in.html?redirect='+encodeURIComponent(location.pathname+location.search));
+ if(!r.ok){$('#confirm').disabled=false;return say(data.message||'We could not confirm this appointment. Please choose another slot.',true)}
+ $('#hold').textContent='';location.assign(`WhereismyDr.%20booking%20confirmed.html?id=${encodeURIComponent(data.id||data.appointmentId)}`);
+}catch{$('#confirm').disabled=false;say('We could not reach the server. Try again.',true)}
+};
+
+const initialSlot=Q.get('slot');
+if(initialSlot&&!past(initialSlot))pick(initialSlot);
+$('.logo').onclick=()=>location.href='index.html';
+$('.logo').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')location.href='index.html'};
+$('#theme').onclick=()=>{
+const h=document.documentElement;
+const dark=h.dataset.theme?h.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+h.dataset.theme=dark?'light':'dark';
+};
+}
+</script>
+</body>
+</html>
