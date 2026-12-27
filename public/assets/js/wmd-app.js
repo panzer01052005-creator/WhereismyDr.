@@ -405,7 +405,7 @@
         cta.innerHTML = `<span class="wmd-avatar-dot">${WMD.esc(initials)}</span><span>${WMD.esc(boot.user.name.split(' ')[0])}</span>`;
 
         const actions = cta.parentElement;
-        if (actions && !document.getElementById('wmd-header-logout')) {
+        if (!window.location.pathname.startsWith('/login') && actions && !document.getElementById('wmd-header-logout')) {
           const outBtn = document.createElement('button');
           outBtn.type = 'button';
           outBtn.id = 'wmd-header-logout';
