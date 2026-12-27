@@ -50,7 +50,8 @@ table { width:100%; border-collapse:collapse } th,td { text-align:left; padding:
 .footer a { display:block; color:var(--mute); text-decoration:none; margin:5px 0 }
 .shell { display:grid; grid-template-columns:230px minmax(0,1fr); min-height:100vh }
 .sidebar { background:var(--ink); color:#fff; padding:18px; position:sticky; top:0; height:100vh }
-.sidebar .brand { display:block; margin-bottom:22px; color:#fff }
+.sidebar .brand { display:flex; align-items:center; gap:10px; margin-bottom:22px; color:#fff; font-size:17px; letter-spacing:-.02em }
+.sidebar .brand-mark { width:36px; height:36px; margin-right:0; border-radius:10px; background:#fff; padding:3px; object-fit:contain; flex:none }
 .sidebar a { display:block; color:#cbd7ec; text-decoration:none; border-radius:10px; padding:9px 10px; margin:3px 0 }
 .sidebar a.active { background:var(--blue); color:#fff }
 .admin-main { min-width:0 }
