@@ -1,2 +1,226 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verification Queue | WhereIsMyDoc</title><link rel="stylesheet" href="wmd-pages.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><i>W</i>WhereIsMyDoc</a><nav><a href="admin-dashboard.html">Dashboard</a><a class="active" href="admin-verifications.html">Verifications <span class="badge pending">4</span></a><a href="admin-catalog.html">Master Catalog</a><a href="admin-listings.html">Listings & Users</a><a href="admin-reviews.html">Review Moderation</a><a href="/api/auth/logout?next=/login?loggedOut=1" style="color:#DC2626;font-weight:700">🚪 Log out</a></nav></aside><main class="admin-main"><header class="admin-bar"><input placeholder="Search verification queue"><div style="display:flex;align-items:center;gap:10px"><span>Super Admin</span><button type="button" class="btn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="color:#DC2626;border-color:#fca5a5">🚪 Log out</button></div></header><div class="content"><h1>Verification queue</h1><div class="tabs"><button class="active">Pending doctors (2)</button><button>Pending facilities (2)</button><button>Re-uploaded</button><button>Rejected</button></div><div class="split"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>City</th><th>Status</th></tr></thead><tbody><tr><td>Dr. Neha Singh</td><td>Doctor</td><td>Meerut</td><td><span class="badge pending">New</span></td></tr><tr><td>WellSpring Clinic</td><td>Clinic</td><td>Delhi</td><td><span class="badge pending">Re-verification</span></td></tr><tr><td>Dr. Omar Khan</td><td>Doctor</td><td>Noida</td><td><span class="badge pending">New</span></td></tr></tbody></table></div><article class="card"><h2>Dr. Neha Singh</h2><p>License: MCI-29481 • Uttar Pradesh Medical Council</p><div class="notice">Possible duplicate: 92% address match with Shanti Clinic.</div><h3>Certificate</h3><div class="modalish">PDF preview • Zoom • Page 1 of 2</div><div class="tabs"><button class="active" onclick="this.textContent='Approved'">Approve & Publish</button><button>Request re-upload</button><button>Reject</button></div></article></div></div></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Verification Queue | WhereIsMyDoc</title>
+  <link rel="stylesheet" href="wmd-pages.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><i>W</i>WhereIsMyDoc</a>
+      <nav>
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a class="active" href="admin-verifications.html">Verifications</a>
+        <a href="admin-catalog.html">Master Catalog</a>
+        <a href="admin-listings.html">Listings &amp; Users</a>
+        <a href="admin-reviews.html">Review Moderation</a>
+        <a href="/api/auth/logout?next=/login?loggedOut=1" class="logout-link">🚪 Log out</a>
+      </nav>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-bar">
+        <input id="ver-search" placeholder="Search name, license, city or council">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>Super Admin</span>
+          <a href="/login" class="btn sm">Switch Panel</a>
+          <button type="button" class="btn sm danger">🚪 Log out</button>
+        </div>
+      </header>
+      <div class="content">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h1 style="margin:0">Verification queue</h1>
+          <button type="button" class="btn sm" id="refresh-ver">↻ Refresh</button>
+        </div>
+        <div class="tabs" id="ver-tabs">
+          <button type="button" class="active" data-tab="doctors">Pending doctors</button>
+          <button type="button" data-tab="facilities">Pending facilities</button>
+          <button type="button" data-tab="reupload">Re-uploaded</button>
+          <button type="button" data-tab="rejected">Rejected</button>
+        </div>
+        <div class="split">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Type</th><th>City</th><th>Status</th></tr>
+              </thead>
+              <tbody id="ver-tbody" class="selectable">
+                <tr><td colspan="4" class="empty-state">Loading queue…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <article class="card" id="ver-inspector">
+            <div class="empty-state">Select a doctor or facility from the queue to inspect documents and take action.</div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="admin-app.js"></script>
+  <script>
+    (function () {
+      const { esc, api, toast, openModal, statusBadge, renderPendingBadge, initShell } = window.WMDAdmin;
+      let tab = 'doctors';
+      let query = '';
+      let rows = [];
+      let selectedKey = null;
+
+      function currentList() {
+        return rows.filter((r) => !query || `${r.name} ${r.city} ${r.licenseNumber || ''} ${r.registrationNumber || ''} ${r.issuingCouncil || ''} ${r.email || ''}`.toLowerCase().includes(query));
+      }
+
+      function updateTabLabels(counts = {}) {
+        const set = (t, label) => {
+          const b = document.querySelector(`#ver-tabs button[data-tab="${t}"]`);
+          if (b) b.textContent = label;
+        };
+        set('doctors', `Pending doctors (${counts.pendingDoctors ?? 0})`);
+        set('facilities', `Pending facilities (${counts.pendingFacilities ?? 0})`);
+        set('reupload', `Re-uploaded (${counts.reupload ?? 0})`);
+        set('rejected', `Rejected (${counts.rejected ?? 0})`);
+        renderPendingBadge((counts.pendingDoctors || 0) + (counts.pendingFacilities || 0) + (counts.reupload || 0));
+      }
+
+      function renderInspector(item) {
+        const box = document.getElementById('ver-inspector');
+        if (!item) {
+          box.innerHTML = '<div class="empty-state">Select a doctor or facility from the queue to inspect documents and take action.</div>';
+          return;
+        }
+        const docs = item._kind === 'doctor'
+          ? (item.licenseDocument ? [item.licenseDocument] : [])
+          : (item.verificationDocuments || []);
+        const docHtml = docs.length
+          ? docs.map((d) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><span>📄 ${esc(d)}</span><button type="button" class="btn sm" data-doc="${esc(d)}">Preview</button></div>`).join('')
+          : '<span class="muted">No uploaded document attached.</span>';
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+            <h2 style="margin:0">${esc(item.name)}</h2>
+            ${statusBadge(item.status, item.verified)}
+          </div>
+          <dl class="detail-kv">
+            <dt>Type</dt><dd>${esc(item._kind === 'doctor' ? 'Doctor' : (item.type || 'Facility'))}</dd>
+            ${item.specialty ? `<dt>Specialty</dt><dd>${esc(item.specialty)}</dd>` : ''}
+            ${item.licenseNumber || item.registrationNumber ? `<dt>License / Reg</dt><dd>${esc(item.licenseNumber || item.registrationNumber)}</dd>` : ''}
+            ${item.issuingCouncil ? `<dt>Council</dt><dd>${esc(item.issuingCouncil)}</dd>` : ''}
+            ${item.address ? `<dt>Address</dt><dd>${esc(item.address)}</dd>` : ''}
+            <dt>City</dt><dd>${esc(item.city || '—')}</dd>
+            <dt>Email</dt><dd>${esc(item.email || '—')}</dd>
+            <dt>Phone</dt><dd>${esc(item.phone || '—')}</dd>
+            ${item.note ? `<dt>Review note</dt><dd>${esc(item.note)}</dd>` : ''}
+          </dl>
+          ${item.duplicateAlert ? `<div class="notice" style="margin:10px 0">${esc(item.duplicateAlert)}</div>` : ''}
+          <h3 style="margin:14px 0 6px;font-size:15px">Documents</h3>
+          <div class="modalish">${docHtml}</div>
+          <div class="tabs" style="margin-top:16px">
+            <button type="button" class="btn success" id="btn-approve">✓ Approve &amp; Publish</button>
+            <button type="button" class="btn warn" id="btn-reupload">↻ Request re-upload</button>
+            <button type="button" class="btn danger" id="btn-reject">✕ Reject</button>
+          </div>`;
+
+        box.querySelectorAll('[data-doc]').forEach((btn) => {
+          btn.onclick = () => {
+            const fname = btn.dataset.doc;
+            openModal({
+              title: 'Document Preview',
+              bodyHtml: `<p class="muted">File: <strong>${esc(fname)}</strong></p>
+                <div class="modalish">Verification document preview for <strong>${esc(item.name)}</strong>. In production MongoDB mode, files download securely from <code>/api/admin/documents/${esc(encodeURIComponent(fname))}</code>.</div>`,
+              actions: [{ label: 'Close', cls: 'primary', onClick: () => true }]
+            });
+          };
+        });
+
+        async function act(action, promptTitle, placeholder) {
+          const run = async (note = '') => {
+            await api(`/api/admin/verifications/${encodeURIComponent(item._kind)}/${encodeURIComponent(item.id)}/${encodeURIComponent(action)}`, {
+              method: 'PATCH',
+              body: { note }
+            });
+            toast(`${item.name}: ${action === 'approve' ? 'Approved & published' : action === 'reject' ? 'Rejected' : 'Requested re-upload'}`, 'ok');
+            selectedKey = null;
+            await load();
+          };
+          if (action === 'approve') return run('Approved via Super Admin queue');
+          openModal({
+            title: promptTitle,
+            bodyHtml: `<div class="field"><label for="ver-note">Note / reason (optional)</label><textarea id="ver-note" rows="3" placeholder="${esc(placeholder)}"></textarea></div>`,
+            actions: [
+              { label: 'Cancel', onClick: () => true },
+              {
+                label: action === 'reject' ? 'Confirm Reject' : 'Send Request',
+                cls: action === 'reject' ? 'danger' : 'primary',
+                onClick: async (dlg) => { await run(dlg.querySelector('#ver-note').value.trim()); }
+              }
+            ]
+          });
+        }
+
+        box.querySelector('#btn-approve').onclick = () => act('approve');
+        box.querySelector('#btn-reupload').onclick = () => act('reupload', 'Request Document Re-upload', 'e.g. Please upload a clearer scan of your registration certificate.');
+        box.querySelector('#btn-reject').onclick = () => act('reject', 'Reject Verification', 'e.g. License could not be verified.');
+      }
+
+      function renderTable() {
+        const list = currentList();
+        const tbody = document.getElementById('ver-tbody');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No records in this tab.</td></tr>';
+          renderInspector(null);
+          return;
+        }
+        if (!selectedKey || !list.some((r) => `${r._kind}:${r.id}` === selectedKey)) {
+          selectedKey = `${list[0]._kind}:${list[0].id}`;
+        }
+        tbody.innerHTML = list.map((item) => {
+          const key = `${item._kind}:${item.id}`;
+          return `<tr data-key="${esc(key)}" class="${key === selectedKey ? 'selected' : ''}">
+            <td><strong>${esc(item.name)}</strong><div class="muted" style="font-size:12px">${esc(item.specialty || item.ownerName || item.email || '')}</div></td>
+            <td>${esc(item._kind === 'doctor' ? 'Doctor' : (item.type || 'Facility'))}</td>
+            <td>${esc(item.city || '—')}</td>
+            <td>${statusBadge(item.status, item.verified)}</td>
+          </tr>`;
+        }).join('');
+        tbody.querySelectorAll('tr[data-key]').forEach((tr) => {
+          tr.onclick = () => {
+            selectedKey = tr.dataset.key;
+            renderTable();
+          };
+        });
+        renderInspector(list.find((r) => `${r._kind}:${r.id}` === selectedKey) || null);
+      }
+
+      async function load() {
+        try {
+          const status = tab === 'doctors' || tab === 'facilities' ? 'pending' : tab;
+          const data = await api(`/api/admin/verifications?status=${encodeURIComponent(status)}`);
+          updateTabLabels(data.counts);
+          const docs = (data.doctors || []).map((d) => ({ ...d, _kind: 'doctor' }));
+          const facs = (data.facilities || []).map((f) => ({ ...f, _kind: 'facility' }));
+          rows = tab === 'doctors' ? docs : tab === 'facilities' ? facs : [...docs, ...facs];
+          renderTable();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      document.querySelectorAll('#ver-tabs button').forEach((btn) => {
+        btn.onclick = () => {
+          tab = btn.dataset.tab;
+          document.querySelectorAll('#ver-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+          selectedKey = null;
+          load();
+        };
+      });
+
+      document.getElementById('refresh-ver').onclick = () => load();
+
+      initShell({
+        activeNav: 'admin-verifications',
+        onSearch: (q) => { query = q; renderTable(); }
+      }).then(() => load());
+    })();
+  </script>
+</body>
+</html>

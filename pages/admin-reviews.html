@@ -1,2 +1,175 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Review Moderation | WhereIsMyDoc</title><link rel="stylesheet" href="wmd-pages.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><i>W</i>WhereIsMyDoc</a><nav><a href="admin-dashboard.html">Dashboard</a><a href="admin-verifications.html">Verifications</a><a href="admin-catalog.html">Master Catalog</a><a href="admin-listings.html">Listings & Users</a><a class="active" href="admin-reviews.html">Review Moderation</a><a href="/api/auth/logout?next=/login?loggedOut=1" style="color:#DC2626;font-weight:700">🚪 Log out</a></nav></aside><main class="admin-main"><header class="admin-bar"><input placeholder="Search review or appointment ID"><div style="display:flex;align-items:center;gap:10px"><span>Super Admin</span><button type="button" class="btn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="color:#DC2626;border-color:#fca5a5">🚪 Log out</button></div></header><div class="content"><h1>Review moderation</h1><div class="tabs"><button class="active">Flagged / Reported (3)</button><button>All recent</button><button>Hidden / Removed</button></div><article class="card"><div class="profile-head"><div class="avatar">R1</div><div><span class="badge">Verified Visit</span><h2>Dr. Aanya Mehta • City Care Hospital</h2><p class="muted">Appointment #WMD-8421 • Completed 22 Dec 2026 • Reported by patient</p></div></div><p>“The consultation was good, but the waiting time was much longer than expected.”</p><div class="notice">Doctor reply: “Thank you for your feedback. We are reviewing queue timings.”</div><p><b>Reason:</b> Incorrect/unrelated information • Reported 25 minutes ago</p><div class="tabs"><button class="btn">Keep & Dismiss</button><button class="btn">Hide / Delete</button><button class="btn">Warn user</button></div></article></div></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Review Moderation | WhereIsMyDoc</title>
+  <link rel="stylesheet" href="wmd-pages.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><i>W</i>WhereIsMyDoc</a>
+      <nav>
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-verifications.html">Verifications</a>
+        <a href="admin-catalog.html">Master Catalog</a>
+        <a href="admin-listings.html">Listings &amp; Users</a>
+        <a class="active" href="admin-reviews.html">Review Moderation</a>
+        <a href="/api/auth/logout?next=/login?loggedOut=1" class="logout-link">🚪 Log out</a>
+      </nav>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-bar">
+        <input id="rev-search" placeholder="Search review text, doctor, patient or appointment ID">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>Super Admin</span>
+          <a href="/login" class="btn sm">Switch Panel</a>
+          <button type="button" class="btn sm danger">🚪 Log out</button>
+        </div>
+      </header>
+      <div class="content">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h1 style="margin:0">Review moderation</h1>
+          <button type="button" class="btn sm" id="refresh-rev">↻ Refresh</button>
+        </div>
+        <div class="tabs" id="rev-tabs">
+          <button type="button" class="active" data-status="flagged">Flagged / Reported</button>
+          <button type="button" data-status="all">All recent</button>
+          <button type="button" data-status="hidden">Hidden / Removed</button>
+        </div>
+        <div id="rev-list">
+          <div class="card empty-state">Loading reviews…</div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="admin-app.js"></script>
+  <script>
+    (function () {
+      const { esc, api, toast, openModal, statusBadge, fmtDate, initShell } = window.WMDAdmin;
+      const params = new URLSearchParams(window.location.search);
+      let tab = ['flagged', 'all', 'hidden'].includes(params.get('status')) ? params.get('status') : 'flagged';
+      let query = '';
+      let allReviews = [];
+
+      document.querySelectorAll('#rev-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.status === tab));
+
+      function updateCounts() {
+        const flagged = allReviews.filter((r) => r.status === 'flagged').length;
+        const hidden = allReviews.filter((r) => r.status === 'hidden').length;
+        const set = (s, t) => {
+          const b = document.querySelector(`#rev-tabs button[data-status="${s}"]`);
+          if (b) b.textContent = t;
+        };
+        set('flagged', `Flagged / Reported (${flagged})`);
+        set('all', `All recent (${allReviews.length})`);
+        set('hidden', `Hidden / Removed (${hidden})`);
+      }
+
+      async function moderate(r, action) {
+        if (action === 'delete') {
+          openModal({
+            title: 'Delete review permanently?',
+            bodyHtml: `<p class="muted">Remove the review by <strong>${esc(r.patientName)}</strong> for <strong>${esc(r.doctorName)}</strong>?</p>`,
+            actions: [
+              { label: 'Cancel', onClick: () => true },
+              {
+                label: 'Delete Review', cls: 'danger',
+                onClick: async () => {
+                  await api(`/api/admin/reviews/${encodeURIComponent(r.id)}/moderate`, { method: 'PATCH', body: { action: 'delete' } });
+                  toast('Review deleted', 'ok');
+                  await load();
+                }
+              }
+            ]
+          });
+          return;
+        }
+        try {
+          const res = await api(`/api/admin/reviews/${encodeURIComponent(r.id)}/moderate`, { method: 'PATCH', body: { action } });
+          toast(res.message || (action === 'hide' ? 'Review hidden' : action === 'warn' ? 'Warning logged for reviewer' : 'Review kept & published'), 'ok');
+          await load();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      function render() {
+        updateCounts();
+        const box = document.getElementById('rev-list');
+        const list = allReviews.filter((r) => {
+          if (tab !== 'all' && r.status !== tab) return false;
+          if (query && !`${r.doctorName} ${r.patientName} ${r.comment} ${r.appointmentId} ${r.reportReason}`.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        if (!list.length) {
+          box.innerHTML = '<div class="card empty-state">No reviews in this moderation queue.</div>';
+          return;
+        }
+
+        box.innerHTML = list.map((r) => {
+          const initials = (r.patientName || 'P').split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase();
+          const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5))) + '☆'.repeat(Math.max(0, 5 - (Number(r.rating) || 5)));
+          return `<article class="card review-card">
+            <div class="profile-head">
+              <div class="avatar" style="width:64px;height:64px;font-size:22px">${esc(initials)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  ${statusBadge(r.status)}
+                  <span class="stars">${stars}</span>
+                  ${r.warned ? '<span class="badge danger">User warned</span>' : ''}
+                </div>
+                <h2 style="margin:6px 0 2px;font-size:20px">${esc(r.doctorName)}</h2>
+                <p class="muted" style="margin:0;font-size:13px">By ${esc(r.patientName)} • Appointment #${esc(r.appointmentId || '—')} • ${esc(fmtDate(r.createdAt))}</p>
+              </div>
+            </div>
+            <p style="margin:12px 0">“${esc(r.comment || '')}”</p>
+            ${r.doctorReply ? `<div class="notice" style="margin:8px 0">Doctor reply: “${esc(r.doctorReply)}”</div>` : ''}
+            ${r.reportReason ? `<p style="margin:8px 0"><strong>Reason:</strong> ${esc(r.reportReason)}</p>` : ''}
+            <div class="tabs">
+              <button type="button" class="btn sm success" data-mod="keep" data-id="${esc(r.id)}">${r.status === 'hidden' ? 'Restore & Publish' : 'Keep & Dismiss'}</button>
+              ${r.status !== 'hidden' ? `<button type="button" class="btn sm warn" data-mod="hide" data-id="${esc(r.id)}">Hide</button>` : ''}
+              <button type="button" class="btn sm danger" data-mod="delete" data-id="${esc(r.id)}">Delete</button>
+              <button type="button" class="btn sm" data-mod="warn" data-id="${esc(r.id)}">${r.warned ? 'Warned ✓' : 'Warn user'}</button>
+            </div>
+          </article>`;
+        }).join('');
+
+        box.querySelectorAll('[data-mod]').forEach((btn) => {
+          btn.onclick = () => {
+            const r = allReviews.find((x) => String(x.id) === btn.dataset.id);
+            if (r) moderate(r, btn.dataset.mod);
+          };
+        });
+      }
+
+      async function load() {
+        try {
+          allReviews = await api('/api/admin/reviews?status=all');
+          if (!Array.isArray(allReviews)) allReviews = [];
+          render();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      document.querySelectorAll('#rev-tabs button').forEach((btn) => {
+        btn.onclick = () => {
+          tab = btn.dataset.status;
+          document.querySelectorAll('#rev-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        };
+      });
+
+      document.getElementById('refresh-rev').onclick = () => load();
+
+      initShell({
+        activeNav: 'admin-reviews',
+        onSearch: (q) => { query = q; render(); }
+      }).then(() => load());
+    })();
+  </script>
+</body>
+</html>

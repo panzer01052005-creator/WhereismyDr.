@@ -1,2 +1,233 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Master Catalog | WhereIsMyDoc</title><link rel="stylesheet" href="wmd-pages.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><i>W</i>WhereIsMyDoc</a><nav><a href="admin-dashboard.html">Dashboard</a><a href="admin-verifications.html">Verifications</a><a class="active" href="admin-catalog.html">Master Catalog</a><a href="admin-listings.html">Listings & Users</a><a href="admin-reviews.html">Review Moderation</a><a href="/api/auth/logout?next=/login?loggedOut=1" style="color:#DC2626;font-weight:700">🚪 Log out</a></nav></aside><main class="admin-main"><header class="admin-bar"><input placeholder="Search catalog"><div style="display:flex;align-items:center;gap:10px"><span>Super Admin</span><button type="button" class="btn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="color:#DC2626;border-color:#fca5a5">🚪 Log out</button></div></header><div class="content"><h1>Master catalog</h1><div class="tabs"><button class="active">Specialties</button><button>Symptoms</button><button>Cities & Localities</button></div><div class="searchbar"><input placeholder="Search specialties"><button class="btn primary">+ Add specialty</button></div><div class="table-wrap"><table><thead><tr><th>Icon</th><th>Name</th><th>Slug</th><th>Doctors</th><th>Status</th></tr></thead><tbody><tr><td>🩺</td><td>Cardiology</td><td>cardiology</td><td>184</td><td><span class="badge">Active</span></td></tr><tr><td>🦴</td><td>Orthopedics</td><td>orthopedics</td><td>213</td><td><span class="badge">Active</span></td></tr><tr><td>🧠</td><td>Neurology</td><td>neurology</td><td>96</td><td><span class="badge">Active</span></td></tr></tbody></table></div></div></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Master Catalog | WhereIsMyDoc</title>
+  <link rel="stylesheet" href="wmd-pages.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><i>W</i>WhereIsMyDoc</a>
+      <nav>
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-verifications.html">Verifications</a>
+        <a class="active" href="admin-catalog.html">Master Catalog</a>
+        <a href="admin-listings.html">Listings &amp; Users</a>
+        <a href="admin-reviews.html">Review Moderation</a>
+        <a href="/api/auth/logout?next=/login?loggedOut=1" class="logout-link">🚪 Log out</a>
+      </nav>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-bar">
+        <input id="cat-top-search" placeholder="Search catalog">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>Super Admin</span>
+          <a href="/login" class="btn sm">Switch Panel</a>
+          <button type="button" class="btn sm danger">🚪 Log out</button>
+        </div>
+      </header>
+      <div class="content">
+        <h1 style="margin:0 0 8px">Master catalog</h1>
+        <div class="tabs" id="cat-tabs">
+          <button type="button" class="active" data-kind="specialties">Specialties</button>
+          <button type="button" data-kind="symptoms">Symptoms</button>
+          <button type="button" data-kind="cities">Cities &amp; Localities</button>
+        </div>
+        <div class="searchbar">
+          <input id="cat-search" placeholder="Search specialties">
+          <button type="button" class="btn primary" id="add-cat-btn">+ Add specialty</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="cat-thead"></thead>
+            <tbody id="cat-tbody">
+              <tr><td colspan="6" class="empty-state">Loading catalog…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="admin-app.js"></script>
+  <script>
+    (function () {
+      const { esc, api, toast, openModal, initShell } = window.WMDAdmin;
+      let kind = 'specialties';
+      let query = '';
+      let rows = [];
+
+      const labels = {
+        specialties: { add: '+ Add specialty', search: 'Search specialties', singular: 'Specialty' },
+        symptoms: { add: '+ Add symptom', search: 'Search symptoms', singular: 'Symptom' },
+        cities: { add: '+ Add city', search: 'Search cities or localities', singular: 'City' }
+      };
+
+      function openEditor(existing = null) {
+        const isEdit = Boolean(existing);
+        let fieldsHtml = '';
+        if (kind === 'specialties') {
+          fieldsHtml = `
+            <div class="field"><label for="f-name">Name</label><input id="f-name" value="${esc(existing?.name || '')}" placeholder="e.g. Endocrinology" required></div>
+            <div class="field"><label for="f-slug">Slug (optional)</label><input id="f-slug" value="${esc(existing?.slug || '')}" placeholder="endocrinology"></div>
+            <div class="field"><label for="f-icon">Icon</label><input id="f-icon" value="${esc(existing?.icon || '🩺')}" placeholder="🩺"></div>
+            <div class="field"><label for="f-summary">Summary</label><textarea id="f-summary" rows="2" placeholder="Conditions covered...">${esc(existing?.summary || '')}</textarea></div>`;
+        } else if (kind === 'symptoms') {
+          const kw = Array.isArray(existing?.keywords) ? existing.keywords.join(', ') : (existing?.keywords || '');
+          fieldsHtml = `
+            <div class="field"><label for="f-name">Symptom name</label><input id="f-name" value="${esc(existing?.name || '')}" placeholder="e.g. Persistent Cough" required></div>
+            <div class="field"><label for="f-keywords">Keywords (comma-separated)</label><input id="f-keywords" value="${esc(kw)}" placeholder="cough, cold, throat"></div>
+            <div class="field"><label for="f-spec">Mapped specialty</label><input id="f-spec" value="${esc(existing?.specialtyName || 'General Physician')}" placeholder="General Physician"></div>`;
+        } else {
+          const locs = Array.isArray(existing?.localities) ? existing.localities.join(', ') : (existing?.localities || '');
+          fieldsHtml = `
+            <div class="field"><label for="f-name">City name</label><input id="f-name" value="${esc(existing?.name || '')}" placeholder="e.g. Jaipur" required></div>
+            <div class="field"><label for="f-state">State</label><input id="f-state" value="${esc(existing?.state || '')}" placeholder="Rajasthan"></div>
+            <div class="field"><label for="f-locs">Localities (comma-separated)</label><input id="f-locs" value="${esc(locs)}" placeholder="Malviya Nagar, Vaishali Nagar"></div>`;
+        }
+
+        openModal({
+          title: `${isEdit ? 'Edit' : 'Add'} ${labels[kind].singular}`,
+          bodyHtml: fieldsHtml,
+          actions: [
+            { label: 'Cancel', onClick: () => true },
+            {
+              label: isEdit ? 'Save Changes' : `Create ${labels[kind].singular}`,
+              cls: 'primary',
+              onClick: async (dlg) => {
+                const name = dlg.querySelector('#f-name').value.trim();
+                if (!name) { toast('Name is required.', 'err'); return false; }
+                let body = { name };
+                if (kind === 'specialties') {
+                  body.slug = dlg.querySelector('#f-slug').value.trim() || undefined;
+                  body.icon = dlg.querySelector('#f-icon').value.trim() || '🩺';
+                  body.summary = dlg.querySelector('#f-summary').value.trim();
+                } else if (kind === 'symptoms') {
+                  body.keywords = dlg.querySelector('#f-keywords').value.split(',').map((x) => x.trim()).filter(Boolean);
+                  body.specialtyName = dlg.querySelector('#f-spec').value.trim();
+                } else {
+                  body.state = dlg.querySelector('#f-state').value.trim();
+                  body.localities = dlg.querySelector('#f-locs').value.split(',').map((x) => x.trim()).filter(Boolean);
+                }
+                if (isEdit) {
+                  await api(`/api/admin/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(existing.id || existing._id)}`, { method: 'PATCH', body });
+                  toast(`Updated ${name}`, 'ok');
+                } else {
+                  await api(`/api/admin/catalog/${encodeURIComponent(kind)}`, { method: 'POST', body });
+                  toast(`Added ${name}`, 'ok');
+                }
+                await load();
+              }
+            }
+          ]
+        });
+      }
+
+      function render() {
+        const thead = document.getElementById('cat-thead');
+        const tbody = document.getElementById('cat-tbody');
+        const list = rows.filter((r) => !query || JSON.stringify(r).toLowerCase().includes(query));
+
+        if (kind === 'specialties') {
+          thead.innerHTML = '<tr><th>Icon</th><th>Name</th><th>Slug</th><th>Doctors</th><th>Status</th><th>Actions</th></tr>';
+        } else if (kind === 'symptoms') {
+          thead.innerHTML = '<tr><th>Symptom</th><th>Keywords</th><th>Specialty</th><th>Status</th><th>Actions</th></tr>';
+        } else {
+          thead.innerHTML = '<tr><th>City</th><th>State</th><th>Localities</th><th>Status</th><th>Actions</th></tr>';
+        }
+
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No matching catalog entries.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list.map((r) => {
+          const id = r.id || r._id || r.slug;
+          const active = r.active !== false;
+          const status = `<span class="badge ${active ? '' : 'muted'}">${active ? 'Active' : 'Inactive'}</span>`;
+          const actions = `<div class="row-actions">
+            <button type="button" class="btn sm" data-edit="${esc(id)}">Edit</button>
+            <button type="button" class="btn sm" data-toggle="${esc(id)}">${active ? 'Disable' : 'Enable'}</button>
+            <button type="button" class="btn sm danger" data-del="${esc(id)}">Delete</button>
+          </div>`;
+          if (kind === 'specialties') {
+            return `<tr><td>${esc(r.icon || '🩺')}</td><td><strong>${esc(r.name)}</strong><div class="muted" style="font-size:12px">${esc(r.summary || '')}</div></td><td><code>${esc(r.slug || '')}</code></td><td>${esc(r.doctorCount ?? 0)}</td><td>${status}</td><td>${actions}</td></tr>`;
+          }
+          if (kind === 'symptoms') {
+            return `<tr><td><strong>${esc(r.name)}</strong></td><td>${esc((r.keywords || []).join(', ') || '—')}</td><td>${esc(r.specialtyName || '—')}</td><td>${status}</td><td>${actions}</td></tr>`;
+          }
+          return `<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.state || '—')}</td><td>${esc((r.localities || []).join(', ') || '—')}</td><td>${status}</td><td>${actions}</td></tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('[data-edit]').forEach((btn) => {
+          btn.onclick = () => openEditor(rows.find((x) => String(x.id || x._id || x.slug) === btn.dataset.edit));
+        });
+        tbody.querySelectorAll('[data-toggle]').forEach((btn) => {
+          btn.onclick = async () => {
+            const item = rows.find((x) => String(x.id || x._id || x.slug) === btn.dataset.toggle);
+            if (!item) return;
+            const next = item.active === false;
+            await api(`/api/admin/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(item.id || item._id || item.slug)}`, { method: 'PATCH', body: { active: next } });
+            toast(`${item.name}: ${next ? 'Enabled' : 'Disabled'}`, 'ok');
+            await load();
+          };
+        });
+        tbody.querySelectorAll('[data-del]').forEach((btn) => {
+          btn.onclick = () => {
+            const item = rows.find((x) => String(x.id || x._id || x.slug) === btn.dataset.del);
+            if (!item) return;
+            openModal({
+              title: `Delete ${item.name}?`,
+              bodyHtml: `<p class="muted">This removes <strong>${esc(item.name)}</strong> from the ${esc(kind)} catalog.</p>`,
+              actions: [
+                { label: 'Cancel', onClick: () => true },
+                {
+                  label: 'Delete', cls: 'danger',
+                  onClick: async () => {
+                    await api(`/api/admin/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(item.id || item._id || item.slug)}`, { method: 'DELETE' });
+                    toast(`Deleted ${item.name}`, 'ok');
+                    await load();
+                  }
+                }
+              ]
+            });
+          };
+        });
+      }
+
+      async function load() {
+        document.getElementById('add-cat-btn').textContent = labels[kind].add;
+        document.getElementById('cat-search').placeholder = labels[kind].search;
+        try {
+          rows = await api(`/api/admin/catalog/${encodeURIComponent(kind)}`);
+          if (!Array.isArray(rows)) rows = [];
+          render();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      document.querySelectorAll('#cat-tabs button').forEach((btn) => {
+        btn.onclick = () => {
+          kind = btn.dataset.kind;
+          document.querySelectorAll('#cat-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+          load();
+        };
+      });
+
+      document.getElementById('add-cat-btn').onclick = () => openEditor(null);
+      document.getElementById('cat-search').addEventListener('input', (e) => {
+        query = e.target.value.trim().toLowerCase();
+        document.getElementById('cat-top-search').value = e.target.value;
+        render();
+      });
+
+      initShell({
+        activeNav: 'admin-catalog',
+        onSearch: (q) => { query = q; document.getElementById('cat-search').value = q; render(); }
+      }).then(() => load());
+    })();
+  </script>
+</body>
+</html>

@@ -1,2 +1,215 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Listings & Users | WhereIsMyDoc</title><link rel="stylesheet" href="wmd-pages.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><i>W</i>WhereIsMyDoc</a><nav><a href="admin-dashboard.html">Dashboard</a><a href="admin-verifications.html">Verifications</a><a href="admin-catalog.html">Master Catalog</a><a class="active" href="admin-listings.html">Listings & Users</a><a href="admin-reviews.html">Review Moderation</a><a href="/api/auth/logout?next=/login?loggedOut=1" style="color:#DC2626;font-weight:700">🚪 Log out</a></nav></aside><main class="admin-main"><header class="admin-bar"><input placeholder="Search by name, email or facility"><div style="display:flex;align-items:center;gap:10px"><span>Super Admin</span><button type="button" class="btn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="color:#DC2626;border-color:#fca5a5">🚪 Log out</button></div></header><div class="content"><h1>Listings & user management</h1><div class="tabs"><button class="active">Doctors</button><button>Hospitals & Clinics</button><button>Patients</button><button>Duplicate Reports</button></div><div class="tabs"><button class="active">All</button><button>Active</button><button>Suspended</button><button>Unverified</button><button>Featured</button></div><div class="table-wrap"><table><thead><tr><th>Doctor</th><th>Specialty</th><th>Facilities</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Dr. Aanya Mehta</td><td>Dermatology</td><td>2</td><td><span class="badge">Active</span></td><td><button class="btn">Inspect</button></td></tr><tr><td>Dr. Rohan Kapoor</td><td>Cardiology</td><td>1</td><td><span class="badge pending">Unverified</span></td><td><button class="btn">Inspect</button></td></tr></tbody></table></div></div></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Listings &amp; Users | WhereIsMyDoc</title>
+  <link rel="stylesheet" href="wmd-pages.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><i>W</i>WhereIsMyDoc</a>
+      <nav>
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-verifications.html">Verifications</a>
+        <a href="admin-catalog.html">Master Catalog</a>
+        <a class="active" href="admin-listings.html">Listings &amp; Users</a>
+        <a href="admin-reviews.html">Review Moderation</a>
+        <a href="/api/auth/logout?next=/login?loggedOut=1" class="logout-link">🚪 Log out</a>
+      </nav>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-bar">
+        <input id="list-search" placeholder="Search by name, email, city or facility">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>Super Admin</span>
+          <a href="/login" class="btn sm">Switch Panel</a>
+          <button type="button" class="btn sm danger">🚪 Log out</button>
+        </div>
+      </header>
+      <div class="content">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h1 style="margin:0">Listings &amp; user management</h1>
+          <button type="button" class="btn sm" id="refresh-list">↻ Refresh</button>
+        </div>
+        <div class="tabs" id="kind-tabs">
+          <button type="button" class="active" data-kind="doctors">Doctors</button>
+          <button type="button" data-kind="facilities">Hospitals &amp; Clinics</button>
+          <button type="button" data-kind="users">Patients</button>
+          <button type="button" data-kind="duplicates">Duplicate Reports</button>
+        </div>
+        <div class="tabs" id="status-tabs">
+          <button type="button" class="active" data-filter="all">All</button>
+          <button type="button" data-filter="active">Active</button>
+          <button type="button" data-filter="suspended">Suspended</button>
+          <button type="button" data-filter="unverified">Unverified</button>
+          <button type="button" data-filter="featured">Featured</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="list-thead"></thead>
+            <tbody id="list-tbody">
+              <tr><td colspan="5" class="empty-state">Loading listings…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="admin-app.js"></script>
+  <script>
+    (function () {
+      const { esc, api, toast, openModal, statusBadge, initShell } = window.WMDAdmin;
+      const params = new URLSearchParams(window.location.search);
+      let kind = ['doctors', 'facilities', 'users', 'duplicates'].includes(params.get('tab')) ? params.get('tab') : 'doctors';
+      let filter = 'all';
+      let query = (params.get('q') || '').toLowerCase();
+      let data = { doctors: [], facilities: [], users: [], duplicates: [] };
+
+      if (query) document.getElementById('list-search').value = query;
+      document.querySelectorAll('#kind-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+
+      function updateCounts() {
+        const set = (k, label) => {
+          const b = document.querySelector(`#kind-tabs button[data-kind="${k}"]`);
+          if (b) b.textContent = label;
+        };
+        set('doctors', `Doctors (${data.doctors.length})`);
+        set('facilities', `Hospitals & Clinics (${data.facilities.length})`);
+        set('users', `Patients (${data.users.length})`);
+        set('duplicates', `Duplicate Reports (${data.duplicates.length})`);
+      }
+
+      function inspectItem(item, itemKind) {
+        const isSuspended = item.status === 'suspended';
+        const actions = [{ label: 'Close', onClick: () => true }];
+        if (itemKind === 'facility') {
+          actions.unshift({
+            label: item.featured ? 'Remove Featured' : '★ Mark Featured',
+            cls: 'warn',
+            onClick: async () => {
+              await api(`/api/admin/facilities/${encodeURIComponent(item.id)}/feature`, { method: 'PATCH', body: { featured: !item.featured } });
+              toast(`${item.name}: ${item.featured ? 'Unfeatured' : 'Featured'}`, 'ok');
+              await load();
+            }
+          });
+        }
+        actions.unshift({
+          label: isSuspended ? 'Reactivate' : 'Suspend',
+          cls: isSuspended ? 'success' : 'danger',
+          onClick: async () => {
+            const nextStatus = isSuspended ? 'active' : 'suspended';
+            await api(`/api/admin/listings/${encodeURIComponent(itemKind)}/${encodeURIComponent(item.id)}/status`, { method: 'PATCH', body: { status: nextStatus } });
+            toast(`${item.name}: ${nextStatus}`, 'ok');
+            await load();
+          }
+        });
+
+        const details = itemKind === 'doctor'
+          ? `<dt>Specialty</dt><dd>${esc(item.specialty || '—')}</dd><dt>License</dt><dd>${esc(item.licenseNumber || '—')}</dd><dt>Experience</dt><dd>${esc(item.experienceYears ?? '—')} yrs</dd><dt>Email</dt><dd>${esc(item.email || '—')}</dd><dt>City</dt><dd>${esc(item.city || '—')}</dd>`
+          : itemKind === 'facility'
+            ? `<dt>Type</dt><dd>${esc(item.type || '—')}</dd><dt>Address</dt><dd>${esc(item.address || '—')}</dd><dt>City</dt><dd>${esc(item.city || '—')}</dd><dt>Phone</dt><dd>${esc(item.phone || '—')}</dd><dt>Featured</dt><dd>${item.featured ? 'Yes ★' : 'No'}</dd>`
+            : `<dt>Email</dt><dd>${esc(item.email || '—')}</dd><dt>Phone</dt><dd>${esc(item.phone || '—')}</dd><dt>City</dt><dd>${esc(item.city || '—')}</dd><dt>Role</dt><dd>${esc(item.role || 'patient')}</dd>`;
+
+        openModal({
+          title: item.name,
+          bodyHtml: `<div style="margin-bottom:8px">${statusBadge(item.status, item.verified)} ${item.featured ? '<span class="badge featured">★ Featured</span>' : ''}</div><dl class="detail-kv">${details}</dl>`,
+          actions
+        });
+      }
+
+      function applyFilter(list) {
+        return list.filter((x) => {
+          if (query && !JSON.stringify(x).toLowerCase().includes(query)) return false;
+          if (filter === 'active') return (x.status || 'active') === 'active';
+          if (filter === 'suspended') return x.status === 'suspended';
+          if (filter === 'unverified') return x.verified === false || x.status === 'pending';
+          if (filter === 'featured') return Boolean(x.featured);
+          return true;
+        });
+      }
+
+      function render() {
+        updateCounts();
+        document.getElementById('status-tabs').style.display = kind === 'duplicates' ? 'none' : 'flex';
+        const thead = document.getElementById('list-thead');
+        const tbody = document.getElementById('list-tbody');
+
+        if (kind === 'duplicates') {
+          thead.innerHTML = '<tr><th>Report</th><th>Address</th><th>Matched Listings</th><th>Status</th></tr>';
+          const list = (data.duplicates || []).filter((x) => !query || JSON.stringify(x).toLowerCase().includes(query));
+          tbody.innerHTML = list.length
+            ? list.map((d) => `<tr><td><strong>${esc(d.reason)}</strong></td><td>${esc(d.address)}</td><td>${esc((d.items || []).join(' • '))}</td><td><span class="badge pending">${esc(d.status || 'open')}</span></td></tr>`).join('')
+            : '<tr><td colspan="4" class="empty-state">No duplicate reports found.</td></tr>';
+          return;
+        }
+
+        const list = applyFilter(data[kind] || []);
+        if (kind === 'doctors') {
+          thead.innerHTML = '<tr><th>Doctor</th><th>Specialty</th><th>Facilities</th><th>Status</th><th>Actions</th></tr>';
+          tbody.innerHTML = list.length
+            ? list.map((d) => `<tr><td><strong>${esc(d.name)}</strong><div class="muted" style="font-size:12px">${esc(d.email || '')}</div></td><td>${esc(d.specialty || '—')}</td><td>${esc(d.facilityCount ?? 0)}</td><td>${statusBadge(d.status, d.verified)}</td><td><button type="button" class="btn sm" data-inspect="${esc(d.id)}">Inspect</button></td></tr>`).join('')
+            : '<tr><td colspan="5" class="empty-state">No matching doctors.</td></tr>';
+        } else if (kind === 'facilities') {
+          thead.innerHTML = '<tr><th>Facility</th><th>Type</th><th>City</th><th>Status</th><th>Actions</th></tr>';
+          tbody.innerHTML = list.length
+            ? list.map((f) => `<tr><td><strong>${esc(f.name)}</strong> ${f.featured ? '<span class="badge featured">★ Featured</span>' : ''}</td><td>${esc(f.type || 'clinic')}</td><td>${esc(f.city || '—')}</td><td>${statusBadge(f.status, f.verified)}</td><td><button type="button" class="btn sm" data-inspect="${esc(f.id)}">Inspect</button></td></tr>`).join('')
+            : '<tr><td colspan="5" class="empty-state">No matching facilities.</td></tr>';
+        } else {
+          thead.innerHTML = '<tr><th>Patient</th><th>Email</th><th>Phone</th><th>Status</th><th>Actions</th></tr>';
+          tbody.innerHTML = list.length
+            ? list.map((u) => `<tr><td><strong>${esc(u.name)}</strong></td><td>${esc(u.email || '—')}</td><td>${esc(u.phone || '—')}</td><td>${statusBadge(u.status || 'active')}</td><td><button type="button" class="btn sm" data-inspect="${esc(u.id)}">Inspect</button></td></tr>`).join('')
+            : '<tr><td colspan="5" class="empty-state">No matching patients.</td></tr>';
+        }
+
+        const itemKind = kind === 'doctors' ? 'doctor' : kind === 'facilities' ? 'facility' : 'user';
+        tbody.querySelectorAll('[data-inspect]').forEach((btn) => {
+          btn.onclick = () => {
+            const item = (data[kind] || []).find((x) => String(x.id) === btn.dataset.inspect);
+            if (item) inspectItem(item, itemKind);
+          };
+        });
+      }
+
+      async function load() {
+        try {
+          const res = await api('/api/admin/listings');
+          data = {
+            doctors: res.doctors || [],
+            facilities: res.facilities || [],
+            users: res.users || [],
+            duplicates: res.duplicates || []
+          };
+          render();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      document.querySelectorAll('#kind-tabs button').forEach((btn) => {
+        btn.onclick = () => {
+          kind = btn.dataset.kind;
+          document.querySelectorAll('#kind-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        };
+      });
+
+      document.querySelectorAll('#status-tabs button').forEach((btn) => {
+        btn.onclick = () => {
+          filter = btn.dataset.filter;
+          document.querySelectorAll('#status-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        };
+      });
+
+      document.getElementById('refresh-list').onclick = () => load();
+
+      initShell({
+        activeNav: 'admin-listings',
+        onSearch: (q) => { query = q; render(); }
+      }).then(() => load());
+    })();
+  </script>
+</body>
+</html>

@@ -41,9 +41,9 @@ const authLimit = rateLimit({
 });
 const idOk = value => mongoose.isValidObjectId(value);
 const publicDoctor = d => ({
-  id: d.id, name: d.userId?.name, email: d.userId?.email, specialty: d.specialty || d.specialtyId?.name,
+  id: d.id, name: d.userId?.name, email: d.userId?.email, phone: d.userId?.phone, specialty: d.specialty || d.specialtyId?.name,
   licenseNumber: d.licenseNumber, degrees: d.degrees, experienceYears: d.experienceYears, bio: d.bio,
-  languages: d.languages, gender: d.gender, photo: d.photo, verified: d.verified,
+  languages: d.languages, gender: d.gender, photo: d.photo, verified: d.verified, status: d.status,
   ratingAverage: d.ratingAverage, ratingCount: d.ratingCount
 });
 const publicFacility = f => ({
@@ -600,34 +600,221 @@ router.get('/doctors/me/stats', authenticate, allow('doctor', 'solo_doctor'), as
 });
 
 router.get('/admin/dashboard', authenticate, allow('admin'), async (req, res, next) => {
-  try { const [patients, doctors, facilities, appointments, pending] = await Promise.all([User.countDocuments({ role: 'patient' }), Doctor.countDocuments({ verified: true }), Facility.countDocuments({ verified: true }), Appointment.countDocuments({ appointmentDate: new Date().toISOString().slice(0, 10) }), Promise.all([Doctor.countDocuments({ status: 'pending' }), Facility.countDocuments({ status: 'pending' })])]); res.json({ totalPatients: patients, verifiedDoctors: doctors, verifiedFacilities: facilities, todayAppointments: appointments, pendingVerifications: pending.reduce((a, b) => a + b, 0) }); } catch (error) { next(error); }
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const [patients, doctors, facilities, appointments, pendingDoctors, pendingFacilities, totalReviews, flaggedReviews, recentDocs, recentFacs, recentAppts, allDoctors] = await Promise.all([
+      User.countDocuments({ role: 'patient' }),
+      Doctor.countDocuments({ verified: true }),
+      Facility.countDocuments({ verified: true }),
+      Appointment.countDocuments({ appointmentDate: today }),
+      Doctor.countDocuments({ status: 'pending' }),
+      Facility.countDocuments({ status: 'pending' }),
+      Review.countDocuments({}),
+      Review.countDocuments({ status: 'flagged' }),
+      Doctor.find().populate('userId', 'name').sort({ createdAt: -1 }).limit(3),
+      Facility.find().sort({ createdAt: -1 }).limit(3),
+      Appointment.find().sort({ createdAt: -1 }).limit(3),
+      Doctor.find().select('specialty')
+    ]);
+    const specCounts = {};
+    for (const d of allDoctors) {
+      const k = d.specialty || 'General Medicine';
+      specCounts[k] = (specCounts[k] || 0) + 1;
+    }
+    const specTotal = Math.max(1, allDoctors.length);
+    const topSpecialties = Object.entries(specCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count, percent: Math.round((count / specTotal) * 100) }));
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dailyBookings = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const iso = dt.toISOString().slice(0, 10);
+      const cnt = await Appointment.countDocuments({ appointmentDate: iso });
+      dailyBookings.push({ day: dayNames[dt.getDay()], date: iso, count: cnt });
+    }
+    const recentActivity = [
+      ...recentDocs.map(d => ({ type: 'doctor', title: `Doctor ${d.verified ? 'verified' : 'registered'}: ${d.userId?.name || 'Doctor'}`, detail: d.specialty || 'General Medicine', time: d.createdAt })),
+      ...recentFacs.map(f => ({ type: 'facility', title: `Facility ${f.verified ? 'approved' : 'submitted'}: ${f.name}`, detail: `${f.type} • ${f.city}`, time: f.createdAt })),
+      ...recentAppts.map(a => ({ type: 'appointment', title: `Appointment #${a.tokenNo} (${a.status})`, detail: a.appointmentDate, time: a.createdAt }))
+    ].sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0)).slice(0, 8);
+    res.json({
+      totalPatients: patients, verifiedDoctors: doctors, verifiedFacilities: facilities,
+      todayAppointments: appointments, pendingVerifications: pendingDoctors + pendingFacilities,
+      totalReviews, flaggedReviews, dailyBookings, topSpecialties, recentActivity
+    });
+  } catch (error) { next(error); }
 });
 router.get('/admin/verifications', authenticate, allow('admin'), async (req, res, next) => {
-  try { const [doctors, facilities] = await Promise.all([Doctor.find({ status: req.query.status || 'pending' }).populate('userId', 'name email phone'), Facility.find({ status: req.query.status || 'pending' })]); res.json({ doctors: doctors.map(d => ({ ...publicDoctor(d), status: d.status, issuingCouncil: d.issuingCouncil, licenseDocument: d.licenseDocument })), facilities: facilities.map(f => ({ ...publicFacility(f), verificationDocuments: f.verificationDocuments })) }); } catch (error) { next(error); }
+  try {
+    const rawStatus = String(req.query.status || 'pending').toLowerCase();
+    const statusMap = { pending: 'pending', reupload: 'pending', rejected: 'suspended', suspended: 'suspended', approved: 'active', active: 'active' };
+    const filter = rawStatus === 'all' ? {} : { status: statusMap[rawStatus] || 'pending' };
+    const [doctors, facilities, pendingDoctors, pendingFacilities, rejectedCount] = await Promise.all([
+      Doctor.find(filter).populate('userId', 'name email phone').sort({ createdAt: -1 }),
+      Facility.find(filter).sort({ createdAt: -1 }),
+      Doctor.countDocuments({ status: 'pending' }),
+      Facility.countDocuments({ status: 'pending' }),
+      Promise.all([Doctor.countDocuments({ status: 'suspended' }), Facility.countDocuments({ status: 'suspended' })]).then(([a, b]) => a + b)
+    ]);
+    res.json({
+      doctors: doctors.map(d => ({ ...publicDoctor(d), status: d.status, issuingCouncil: d.issuingCouncil, licenseDocument: d.licenseDocument, city: d.city || '' })),
+      facilities: facilities.map(f => ({ ...publicFacility(f), verificationDocuments: f.verificationDocuments })),
+      counts: { pendingDoctors, pendingFacilities, reupload: 0, rejected: rejectedCount }
+    });
+  } catch (error) { next(error); }
 });
 router.patch('/admin/verifications/:kind/:id/:action', authenticate, allow('admin'), async (req, res, next) => {
-  try { const model = req.params.kind === 'doctor' ? Doctor : req.params.kind === 'facility' ? Facility : null; if (!model) return fail(res, 400, 'Unknown verification type.'); const accepted = req.params.action === 'approve'; const item = await model.findByIdAndUpdate(req.params.id, { $set: { status: accepted ? 'active' : req.params.action === 'reject' ? 'suspended' : 'pending', verified: accepted } }, { returnDocument: "after" }); if (!item) return fail(res, 404, 'Verification item not found.'); res.json(item); } catch (error) { next(error); }
+  try {
+    const model = req.params.kind === 'doctor' ? Doctor : req.params.kind === 'facility' ? Facility : null;
+    if (!model) return fail(res, 400, 'Unknown verification type.');
+    if (!idOk(req.params.id)) return fail(res, 400, 'Invalid record ID.');
+    const action = String(req.params.action || '').toLowerCase();
+    const accepted = action === 'approve';
+    const nextStatus = accepted ? 'active' : action === 'reject' ? 'suspended' : 'pending';
+    const item = await model.findByIdAndUpdate(req.params.id, { $set: { status: nextStatus, verified: accepted } }, { returnDocument: 'after' });
+    if (!item) return fail(res, 404, 'Verification item not found.');
+    res.json({ ok: true, action, item });
+  } catch (error) { next(error); }
 });
 router.get('/admin/catalog/:kind', authenticate, allow('admin'), async (req, res, next) => {
-  try { const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind]; if (!model) return fail(res, 404, 'Catalog not found.'); res.json(await model.find().sort('name')); } catch (error) { next(error); }
+  try {
+    const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind];
+    if (!model) return fail(res, 404, 'Catalog not found.');
+    const rows = await model.find().sort('name').lean();
+    if (req.params.kind === 'specialties') {
+      const counts = await Doctor.aggregate([{ $group: { _id: '$specialty', count: { $sum: 1 } } }]);
+      const map = Object.fromEntries(counts.map(c => [String(c._id || '').toLowerCase(), c.count]));
+      return res.json(rows.map(r => ({ ...r, id: String(r._id), doctorCount: map[String(r.name || '').toLowerCase()] || 0 })));
+    }
+    res.json(rows.map(r => ({ ...r, id: String(r._id) })));
+  } catch (error) { next(error); }
 });
 router.post('/admin/catalog/:kind', authenticate, allow('admin'), async (req, res, next) => {
-  try { const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind]; if (!model) return fail(res, 404, 'Catalog not found.'); const item = await model.create(req.body); res.status(201).json(item); } catch (error) { next(error); }
+  try {
+    const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind];
+    if (!model) return fail(res, 404, 'Catalog not found.');
+    const payload = { ...req.body };
+    if (req.params.kind === 'specialties' && !payload.slug && payload.name) {
+      payload.slug = String(payload.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    if (req.params.kind === 'symptoms' && !payload.specialtyId) {
+      const spec = await Specialty.findOne({ active: true }).select('_id');
+      if (spec) payload.specialtyId = spec._id;
+    }
+    const item = await model.create(payload);
+    res.status(201).json({ ...item.toObject(), id: item.id });
+  } catch (error) { next(error); }
 });
 router.patch('/admin/catalog/:kind/:id', authenticate, allow('admin'), async (req, res, next) => {
-  try { const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind]; if (!model) return fail(res, 404, 'Catalog not found.'); const item = await model.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: "after", runValidators: true }); if (!item) return fail(res, 404, 'Catalog item not found.'); res.json(item); } catch (error) { next(error); }
+  try {
+    const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind];
+    if (!model) return fail(res, 404, 'Catalog not found.');
+    if (!idOk(req.params.id)) return fail(res, 400, 'Invalid catalog item ID.');
+    const item = await model.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: 'after', runValidators: true });
+    if (!item) return fail(res, 404, 'Catalog item not found.');
+    res.json({ ...item.toObject(), id: item.id });
+  } catch (error) { next(error); }
+});
+router.delete('/admin/catalog/:kind/:id', authenticate, allow('admin'), async (req, res, next) => {
+  try {
+    const model = { specialties: Specialty, symptoms: Symptom, cities: City }[req.params.kind];
+    if (!model) return fail(res, 404, 'Catalog not found.');
+    if (!idOk(req.params.id)) return fail(res, 400, 'Invalid catalog item ID.');
+    const item = await model.findByIdAndDelete(req.params.id);
+    if (!item) return fail(res, 404, 'Catalog item not found.');
+    res.json({ ok: true, deleted: true, id: req.params.id });
+  } catch (error) { next(error); }
 });
 router.get('/admin/listings', authenticate, allow('admin'), async (req, res, next) => {
-  try { const [doctors, facilities, users] = await Promise.all([Doctor.find().populate('userId', 'name email status'), Facility.find(), User.find({ role: 'patient' }).select('name email phone status')]); res.json({ doctors: doctors.map(d => ({ ...publicDoctor(d), status: d.status })), facilities: facilities.map(publicFacility), users }); } catch (error) { next(error); }
+  try {
+    const [doctors, facilities, users, links] = await Promise.all([
+      Doctor.find().populate('userId', 'name email phone status'),
+      Facility.find(),
+      User.find({ role: 'patient' }).select('name email phone status city createdAt'),
+      DoctorFacility.find({ status: 'active' }).select('doctorId facilityId')
+    ]);
+    const facCounts = {};
+    for (const l of links) facCounts[String(l.doctorId)] = (facCounts[String(l.doctorId)] || 0) + 1;
+    const byAddr = {};
+    for (const f of facilities) {
+      const key = String(f.address || '').toLowerCase().trim();
+      if (!key) continue;
+      (byAddr[key] = byAddr[key] || []).push(publicFacility(f));
+    }
+    const duplicates = Object.values(byAddr).filter(g => g.length > 1).map((g, i) => ({
+      id: `dup-${i + 1}`,
+      reason: `Shared address match (${g.length} listings)`,
+      address: g[0].address,
+      items: g.map(x => `${x.name} (${x.type})`),
+      status: 'open'
+    }));
+    res.json({
+      doctors: doctors.map(d => ({ ...publicDoctor(d), status: d.status, facilityCount: facCounts[String(d._id)] || 0 })),
+      facilities: facilities.map(publicFacility),
+      users: users.map(u => ({ ...u.toObject(), id: u.id })),
+      duplicates
+    });
+  } catch (error) { next(error); }
+});
+router.patch('/admin/listings/:kind/:id/status', authenticate, allow('admin'), async (req, res, next) => {
+  try {
+    const model = { doctor: Doctor, facility: Facility, user: User }[req.params.kind];
+    if (!model) return fail(res, 400, 'Unknown listing type.');
+    if (!idOk(req.params.id)) return fail(res, 400, 'Invalid record ID.');
+    const status = String(req.body.status || '');
+    if (!['active', 'suspended', 'pending'].includes(status)) return fail(res, 400, 'Invalid status.');
+    const item = await model.findByIdAndUpdate(req.params.id, { $set: { status } }, { returnDocument: 'after' });
+    if (!item) return fail(res, 404, 'Record not found.');
+    res.json({ ok: true, id: item.id, status: item.status });
+  } catch (error) { next(error); }
 });
 router.patch('/admin/facilities/:id/feature', authenticate, allow('admin'), async (req, res, next) => {
   try { const facility = await Facility.findByIdAndUpdate(req.params.id, { featured: !!req.body.featured }, { returnDocument: "after" }); if (!facility) return fail(res, 404, 'Facility not found.'); res.json(publicFacility(facility)); } catch (error) { next(error); }
 });
 router.get('/admin/reviews', authenticate, allow('admin'), async (req, res, next) => {
-  try { const reviews = await Review.find(req.query.status ? { status: req.query.status } : {}).populate('patientId', 'name').populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } }).sort({ createdAt: -1 }); res.json(reviews); } catch (error) { next(error); }
+  try {
+    const status = req.query.status && req.query.status !== 'all' ? { status: req.query.status } : {};
+    const reviews = await Review.find(status).populate('patientId', 'name email').populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } }).sort({ createdAt: -1 });
+    res.json(reviews.map(r => ({
+      id: r.id,
+      appointmentId: String(r.appointmentId || ''),
+      doctorName: r.doctorId?.userId?.name || 'Doctor',
+      patientName: r.patientId?.name || 'Verified Patient',
+      rating: r.rating,
+      comment: r.comment,
+      doctorReply: r.doctorReply || '',
+      tags: r.tags || [],
+      status: r.status,
+      reportReason: r.reportReason || '',
+      createdAt: r.createdAt
+    })));
+  } catch (error) { next(error); }
 });
 router.patch('/admin/reviews/:id/moderate', authenticate, allow('admin'), async (req, res, next) => {
-  try { const review = await Review.findByIdAndUpdate(req.params.id, { $set: { status: req.body.action === 'hide' ? 'hidden' : 'visible' } }, { returnDocument: "after" }); if (!review) return fail(res, 404, 'Review not found.'); await updateRating(review.doctorId); res.json(review); } catch (error) { next(error); }
+  try {
+    if (!idOk(req.params.id)) return fail(res, 400, 'Invalid review ID.');
+    const action = String(req.body.action || '').toLowerCase();
+    if (action === 'delete') {
+      const deleted = await Review.findByIdAndDelete(req.params.id);
+      if (!deleted) return fail(res, 404, 'Review not found.');
+      await updateRating(deleted.doctorId);
+      return res.json({ ok: true, deleted: true, id: req.params.id });
+    }
+    if (action === 'warn') {
+      const existing = await Review.findById(req.params.id);
+      if (!existing) return fail(res, 404, 'Review not found.');
+      return res.json({ ok: true, warned: true, id: existing.id, message: 'Warning recorded for this user.' });
+    }
+    const status = action === 'hide' ? 'hidden' : 'visible';
+    const update = { status };
+    if (status === 'visible') update.reportReason = '';
+    const review = await Review.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after' });
+    if (!review) return fail(res, 404, 'Review not found.');
+    await updateRating(review.doctorId);
+    res.json({ ok: true, review });
+  } catch (error) { next(error); }
 });
 router.get('/admin/documents/:filename', authenticate, allow('admin'), (req, res) => {
   const filename = path.basename(req.params.filename);

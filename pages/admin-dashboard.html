@@ -1,2 +1,141 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Dashboard | WhereIsMyDoc</title><link rel="stylesheet" href="wmd-pages.css"></head><body><div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><i>W</i>WhereIsMyDoc</a><nav><a class="active" href="admin-dashboard.html">Dashboard</a><a href="admin-verifications.html">Verifications <span class="badge pending">4</span></a><a href="admin-catalog.html">Master Catalog</a><a href="admin-listings.html">Listings & Users</a><a href="admin-reviews.html">Review Moderation</a><a href="/api/auth/logout?next=/login?loggedOut=1" style="color:#DC2626;font-weight:700">🚪 Log out</a></nav></aside><main class="admin-main"><header class="admin-bar"><input placeholder="Search license, name, facility or email"><div style="display:flex;align-items:center;gap:10px"><span>Super Admin</span><button type="button" class="btn" onclick="fetch('/api/auth/logout',{method:'POST',credentials:'include'}).finally(()=>location.href='/login?loggedOut=1')" style="color:#DC2626;border-color:#fca5a5">🚪 Log out</button></div></header><div class="content"><h1>Platform overview</h1><div class="grid"><article class="card kpi"><b>18,420</b><small>Total patients</small></article><article class="card kpi"><b>1,284</b><small>Verified doctors</small></article><article class="card kpi"><b>326</b><small>Verified facilities</small></article><article class="card kpi"><b>4</b><small>Pending verifications</small></article><article class="card kpi"><b>482</b><small>Today’s appointments</small></article></div><section class="section grid3"><article class="card"><h2>Daily bookings</h2><p>14-day upward trend</p><p>Mon 48 • Tue 61 • Wed 73 • Thu 68 • Fri 92 • Sat 84 • Sun 57</p></article><article class="card"><h2>Top specialties</h2><p>General Medicine 18%<br>Dermatology 14%<br>Orthopedics 12%</p></article><article class="card"><h2>Recent activity</h2><p>New doctor registered<br>Facility approved<br>Duplicate listing reported</p></article></section></div></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Dashboard | WhereIsMyDoc</title>
+  <link rel="stylesheet" href="wmd-pages.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><i>W</i>WhereIsMyDoc</a>
+      <nav>
+        <a class="active" href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-verifications.html">Verifications</a>
+        <a href="admin-catalog.html">Master Catalog</a>
+        <a href="admin-listings.html">Listings &amp; Users</a>
+        <a href="admin-reviews.html">Review Moderation</a>
+        <a href="/api/auth/logout?next=/login?loggedOut=1" class="logout-link">🚪 Log out</a>
+      </nav>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-bar">
+        <input id="dash-search" placeholder="Filter recent activity or press Enter to search listings">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>Super Admin</span>
+          <a href="/login" class="btn sm">Switch Panel</a>
+          <button type="button" class="btn sm danger">🚪 Log out</button>
+        </div>
+      </header>
+      <div class="content">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h1 style="margin:0 0 12px">Platform overview</h1>
+          <button type="button" class="btn sm" id="refresh-dash">↻ Refresh</button>
+        </div>
+        <div class="grid" id="kpi-grid">
+          <div class="card kpi"><b>…</b><small>Loading metrics</small></div>
+        </div>
+        <section class="section grid3">
+          <article class="card">
+            <h2 style="margin-top:0">Daily bookings</h2>
+            <p class="muted" style="margin-top:0">Last 7 days</p>
+            <div class="bar-chart" id="daily-chart"></div>
+          </article>
+          <article class="card">
+            <h2 style="margin-top:0">Top specialties</h2>
+            <div id="top-specs"></div>
+          </article>
+          <article class="card">
+            <h2 style="margin-top:0">Recent activity</h2>
+            <div id="recent-activity"></div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="admin-app.js"></script>
+  <script>
+    (function () {
+      const { esc, api, toast, fmtDate, renderPendingBadge, initShell } = window.WMDAdmin;
+      let latest = null;
+      let query = '';
+
+      function renderActivity() {
+        const box = document.getElementById('recent-activity');
+        const items = (latest?.recentActivity || []).filter((x) =>
+          !query || `${x.title} ${x.detail} ${x.type}`.toLowerCase().includes(query)
+        );
+        if (!items.length) {
+          box.innerHTML = '<div class="empty-state">No matching activity.</div>';
+          return;
+        }
+        box.innerHTML = items.map((x) => `
+          <div class="act-item">
+            <div><strong style="font-size:14px">${esc(x.title)}</strong><div class="muted" style="font-size:13px">${esc(x.detail)}</div></div>
+            <small>${esc(fmtDate(x.time))}</small>
+          </div>`).join('');
+      }
+
+      function render(d) {
+        latest = d;
+        renderPendingBadge(d.pendingVerifications || 0);
+        document.getElementById('kpi-grid').innerHTML = `
+          <a class="card kpi" href="admin-listings.html?tab=users"><b>${esc(d.totalPatients ?? 0)}</b><small>Total patients</small></a>
+          <a class="card kpi" href="admin-listings.html?tab=doctors"><b>${esc(d.verifiedDoctors ?? 0)}</b><small>Verified doctors</small></a>
+          <a class="card kpi" href="admin-listings.html?tab=facilities"><b>${esc(d.verifiedFacilities ?? 0)}</b><small>Verified facilities</small></a>
+          <a class="card kpi" href="admin-verifications.html"><b>${esc(d.pendingVerifications ?? 0)}</b><small>Pending verifications</small></a>
+          <a class="card kpi" href="admin-reviews.html?status=flagged"><b>${esc(d.flaggedReviews ?? 0)}</b><small>Flagged reviews (${esc(d.totalReviews ?? 0)} total)</small></a>
+          <div class="card kpi"><b>${esc(d.todayAppointments ?? 0)}</b><small>Today’s appointments</small></div>`;
+
+        const days = d.dailyBookings || [];
+        const max = Math.max(1, ...days.map((x) => Number(x.count) || 0));
+        document.getElementById('daily-chart').innerHTML = days.length
+          ? days.map((x) => `
+            <div class="bar-col">
+              <span class="bar-val">${esc(x.count)}</span>
+              <div class="bar-fill" style="height:${Math.max(8, Math.round((Number(x.count) / max) * 100))}%"></div>
+              <span class="bar-lbl">${esc(x.day)}</span>
+            </div>`).join('')
+          : '<div class="empty-state">No booking trend data yet.</div>';
+
+        const specs = d.topSpecialties || [];
+        document.getElementById('top-specs').innerHTML = specs.length
+          ? specs.map((s) => `
+            <div class="prog-row">
+              <div class="prog-meta"><span>${esc(s.name)}</span><span>${esc(s.percent)}% (${esc(s.count)})</span></div>
+              <div class="prog-track"><div class="prog-bar" style="width:${esc(s.percent)}%"></div></div>
+            </div>`).join('')
+          : '<div class="empty-state">No specialty data yet.</div>';
+
+        renderActivity();
+      }
+
+      async function load() {
+        try {
+          const d = await api('/api/admin/dashboard');
+          render(d);
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+
+      document.getElementById('refresh-dash').onclick = async () => {
+        await load();
+        toast('Dashboard refreshed', 'ok');
+      };
+
+      document.getElementById('dash-search').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.value.trim()) {
+          window.location.href = `admin-listings.html?q=${encodeURIComponent(e.target.value.trim())}`;
+        }
+      });
+
+      initShell({
+        activeNav: 'admin-dashboard',
+        onSearch: (q) => { query = q; renderActivity(); }
+      }).then((d) => { if (d) render(d); else load(); });
+    })();
+  </script>
+</body>
+</html>

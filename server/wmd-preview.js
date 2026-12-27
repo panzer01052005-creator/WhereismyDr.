@@ -1283,25 +1283,366 @@ router.post('/appointments/walk-in', (req, res) => {
   res.status(201).json({ appointment: buildBookingView(s, b) });
 });
 
+function ensureAdminState(s) {
+  if (!s.adminState) {
+    const slugify = (v) => String(v || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    s.adminState = {
+      symptoms: [
+        { id: 'sym-1', name: 'Fever & Chills', keywords: ['fever', 'temperature', 'cold', 'flu'], specialtyName: 'General Physician', active: true },
+        { id: 'sym-2', name: 'Acne & Skin Rash', keywords: ['acne', 'rash', 'itching', 'hair fall'], specialtyName: 'Dermatologist', active: true },
+        { id: 'sym-3', name: 'Knee & Back Pain', keywords: ['knee', 'backache', 'joint', 'sprain'], specialtyName: 'Orthopedic & Sports', active: true },
+        { id: 'sym-4', name: 'Anxiety & Poor Sleep', keywords: ['anxiety', 'stress', 'insomnia', 'burnout'], specialtyName: 'Psychiatrist & Therapist', active: true }
+      ],
+      cities: [
+        { id: 'city-1', name: 'Meerut', state: 'Uttar Pradesh', localities: ['Saket', 'Shastri Nagar', 'Civil Lines', 'Kanker Khera'], active: true },
+        { id: 'city-2', name: 'Delhi NCR', state: 'Delhi', localities: ['Hauz Khas', 'Indirapuram', 'Sector 18 Noida', 'Gurgaon DLF'], active: true },
+        { id: 'city-3', name: 'Bengaluru', state: 'Karnataka', localities: ['Indiranagar', 'Koramangala', 'HSR Layout'], active: true },
+        { id: 'city-4', name: 'Mumbai', state: 'Maharashtra', localities: ['Bandra West', 'Andheri', 'Powai'], active: true }
+      ],
+      pendingDoctors: [
+        {
+          id: 'ver-doc-1', name: 'Dr. Neha Singh', email: 'neha.singh@example.in', phone: '+91 98112 34001',
+          specialty: 'Dermatology', city: 'Meerut', licenseNumber: 'MCI-29481',
+          issuingCouncil: 'Uttar Pradesh Medical Council', degrees: ['MBBS', 'MD Dermatology'],
+          experienceYears: 9, status: 'pending', verified: false,
+          licenseDocument: 'neha-singh-license.pdf', duplicateAlert: 'Possible duplicate: 92% address match with Shanti Clinic.', note: ''
+        },
+        {
+          id: 'ver-doc-2', name: 'Dr. Omar Khan', email: 'omar.khan@example.in', phone: '+91 98112 34002',
+          specialty: 'Cardiology', city: 'Noida', licenseNumber: 'DMC-77412',
+          issuingCouncil: 'Delhi Medical Council', degrees: ['MBBS', 'DM Cardiology'],
+          experienceYears: 11, status: 'pending', verified: false,
+          licenseDocument: 'omar-khan-certificate.pdf', duplicateAlert: '', note: ''
+        },
+        {
+          id: 'ver-doc-3', name: 'Dr. Priya Kulkarni', email: 'priya.k@example.in', phone: '+91 98112 34003',
+          specialty: 'Pediatrics', city: 'Pune', licenseNumber: 'MMC-51209',
+          issuingCouncil: 'Maharashtra Medical Council', degrees: ['MBBS', 'DCH'],
+          experienceYears: 7, status: 'reupload', verified: false,
+          licenseDocument: 'priya-k-blurry-scan.pdf', duplicateAlert: '', note: 'Requested clearer medical registration scan.'
+        }
+      ],
+      pendingFacilities: (s.partners || []).map((p, idx) => ({
+        id: `ver-fac-${idx + 1}`, name: p.clinicName, type: p.clinicType || 'clinic',
+        ownerName: p.ownerName, email: p.email, phone: p.phone, city: p.city || 'Meerut',
+        address: p.address, registrationNumber: p.registrationNumber || 'REG-PENDING',
+        status: 'pending', verified: false, verificationDocuments: [`${slugify(p.clinicName)}-reg.pdf`], note: ''
+      })).concat([
+        {
+          id: 'ver-fac-reupload-1', name: 'WellSpring Clinic', type: 'clinic',
+          ownerName: 'Dr. Vivek Joshi', email: 'desk@wellspring.in', phone: '+91 98119 55110',
+          city: 'Delhi NCR', address: '18 Green Park Main, Delhi', registrationNumber: 'DL-CLN-40219',
+          status: 'reupload', verified: false, verificationDocuments: ['wellspring-fire-noc.pdf'], note: 'Re-uploaded updated clinic certificate.'
+        }
+      ]),
+      patients: [
+        { id: 'pat-1', name: 'Aarav Sharma', email: 'patient@whereismydoc.test', phone: '+91 98110 12345', city: 'Meerut', status: 'active', role: 'patient' },
+        { id: 'pat-2', name: 'Ananya Sen', email: 'ananya.sen@example.in', phone: '+91 98110 66210', city: 'Meerut', status: 'active', role: 'patient' },
+        { id: 'pat-3', name: 'Kshitij Rao', email: 'kshitij.rao@example.in', phone: '+91 98110 88123', city: 'Delhi NCR', status: 'active', role: 'patient' },
+        { id: 'pat-4', name: 'Rohit Bansal', email: 'rohit.b@example.in', phone: '+91 98110 99311', city: 'Meerut', status: 'suspended', role: 'patient' }
+      ],
+      reviews: (s.reviews || []).map((r, i) => ({
+        id: r.id || `rev-${i + 1}`,
+        appointmentId: `WMD-${8420 + i}`,
+        doctorName: (s.doctors.find((d) => d.slug === r.doctorSlug)?.name) || 'Dr. Aanya Mehta',
+        patientName: r.author || 'Verified Patient',
+        rating: r.rating || 5,
+        comment: r.comment || '',
+        doctorReply: i === 0 ? 'Thank you for your feedback. We are reviewing queue timings.' : '',
+        tags: r.vibeTags || [],
+        status: i === 0 ? 'flagged' : 'visible',
+        reportReason: i === 0 ? 'Incorrect wait-time claim reported by clinic' : '',
+        warned: false,
+        createdAt: todayISO(-i * 2)
+      })).concat([
+        {
+          id: 'rev-flagged-2', appointmentId: 'WMD-8499', doctorName: 'Dr. Rohan Kapoor',
+          patientName: 'Sandeep M.', rating: 2, comment: 'Promotion spam link removed during review.',
+          doctorReply: '', tags: [], status: 'flagged', reportReason: 'Suspected promotional spam',
+          warned: false, createdAt: todayISO(-1)
+        },
+        {
+          id: 'rev-hidden-1', appointmentId: 'WMD-8311', doctorName: 'Dr. Meera Iyer',
+          patientName: 'Guest #19', rating: 1, comment: 'Duplicate test review submitted twice.',
+          doctorReply: '', tags: [], status: 'hidden', reportReason: 'Duplicate submission',
+          warned: true, createdAt: todayISO(-5)
+        }
+      ]),
+      duplicates: [
+        {
+          id: 'dup-1', reason: '92% address match across submitted clinic and active listing',
+          address: 'Sector 12, Meerut', items: ['Shanti Clinic (clinic)', 'Dr. Neha Singh (pending doctor)'], status: 'open'
+        }
+      ],
+      activity: [
+        { type: 'doctor', title: 'New doctor registered: Dr. Neha Singh', detail: 'Dermatology • Meerut', time: todayISO(0) },
+        { type: 'facility', title: 'Verification re-upload: WellSpring Clinic', detail: 'Delhi NCR', time: todayISO(-1) },
+        { type: 'review', title: 'Review flagged for moderation', detail: 'Appointment #WMD-8420', time: todayISO(-1) }
+      ]
+    };
+    s.specialties = s.specialties.map((sp, i) => ({
+      ...sp, id: sp.id || `spec-${i + 1}`, active: sp.active !== false
+    }));
+    s.doctors = s.doctors.map((d) => ({ ...d, status: d.status || 'active', verified: d.verified !== false }));
+    s.facilities = s.facilities.map((f) => ({ ...f, status: f.status || 'active', verified: f.verified !== false, featured: Boolean(f.featured) }));
+  }
+  return s.adminState;
+}
+
+function logAdminActivity(a, type, title, detail) {
+  a.activity.unshift({ type, title, detail, time: new Date().toISOString() });
+  if (a.activity.length > 20) a.activity.length = 20;
+}
+
 router.get('/admin/dashboard', (_req, res) => {
   const s = getStore();
+  const a = ensureAdminState(s);
+  const pendingVerifications =
+    a.pendingDoctors.filter((d) => d.status === 'pending' || d.status === 'reupload').length +
+    a.pendingFacilities.filter((f) => f.status === 'pending' || f.status === 'reupload').length;
+  const specCounts = {};
+  for (const d of s.doctors) {
+    const k = d.specialty || 'General Medicine';
+    specCounts[k] = (specCounts[k] || 0) + 1;
+  }
+  const totalDocs = Math.max(1, s.doctors.length);
+  const topSpecialties = Object.entries(specCounts)
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count, percent: Math.round((count / totalDocs) * 100) }));
+  const dailyBookings = [
+    { day: 'Mon', count: 48 }, { day: 'Tue', count: 61 }, { day: 'Wed', count: 73 },
+    { day: 'Thu', count: 68 }, { day: 'Fri', count: 92 }, { day: 'Sat', count: 84 },
+    { day: 'Sun', count: Math.max(12, s.bookings.length * 6) }
+  ];
   res.json({
-    totalPatients: 1420,
-    verifiedDoctors: s.doctors.length,
-    verifiedFacilities: s.facilities.length,
+    totalPatients: a.patients.length,
+    verifiedDoctors: s.doctors.filter((d) => d.verified !== false).length,
+    verifiedFacilities: s.facilities.filter((f) => f.verified !== false).length,
     todayAppointments: s.bookings.length,
-    pendingVerifications: s.partners.length
+    pendingVerifications,
+    totalReviews: a.reviews.length,
+    flaggedReviews: a.reviews.filter((r) => r.status === 'flagged').length,
+    dailyBookings,
+    topSpecialties,
+    recentActivity: a.activity.slice(0, 8),
+    previewMode: true
   });
+});
+
+router.get('/admin/verifications', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const status = String(req.query.status || 'pending').toLowerCase();
+  const match = (item) => status === 'all' ? true : (status === 'rejected' ? item.status === 'rejected' || item.status === 'suspended' : item.status === status);
+  res.json({
+    doctors: a.pendingDoctors.filter(match),
+    facilities: a.pendingFacilities.filter(match),
+    counts: {
+      pendingDoctors: a.pendingDoctors.filter((d) => d.status === 'pending').length,
+      pendingFacilities: a.pendingFacilities.filter((f) => f.status === 'pending').length,
+      reupload: a.pendingDoctors.filter((d) => d.status === 'reupload').length + a.pendingFacilities.filter((f) => f.status === 'reupload').length,
+      rejected: a.pendingDoctors.filter((d) => d.status === 'rejected' || d.status === 'suspended').length + a.pendingFacilities.filter((f) => f.status === 'rejected' || f.status === 'suspended').length
+    }
+  });
+});
+
+router.patch('/admin/verifications/:kind/:id/:action', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind, id, action } = req.params;
+  const list = kind === 'doctor' ? a.pendingDoctors : kind === 'facility' ? a.pendingFacilities : null;
+  if (!list) return res.status(400).json({ message: 'Unknown verification type.' });
+  const item = list.find((x) => x.id === id);
+  if (!item) return res.status(404).json({ message: 'Verification item not found.' });
+  const note = String(req.body?.note || '').trim();
+  if (action === 'approve') {
+    item.status = 'approved';
+    item.verified = true;
+    item.note = note || 'Approved and published.';
+    if (kind === 'doctor' && !s.doctors.some((d) => d.name === item.name)) {
+      s.doctors.push({
+        id: item.id, slug: String(item.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        name: item.name, email: item.email, specialty: item.specialty, specialtySlug: String(item.specialty || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        licenseNumber: item.licenseNumber, degrees: item.degrees || ['MBBS'], experienceYears: item.experienceYears || 5,
+        consultationFee: 500, ratingAverage: 4.8, ratingCount: 0, status: 'active', verified: true,
+        facility: { id: 'fac-city-care', name: 'City Care Hospital', city: item.city || 'Meerut' }
+      });
+    } else if (kind === 'facility' && !s.facilities.some((f) => f.name === item.name)) {
+      s.facilities.push({
+        id: item.id, name: item.name, type: item.type || 'clinic', address: item.address || item.city,
+        city: item.city || 'Meerut', phone: item.phone || '', status: 'active', verified: true, featured: false
+      });
+    }
+    logAdminActivity(a, kind, `Approved & published: ${item.name}`, `${kind} • ${item.city || 'Meerut'}`);
+  } else if (action === 'reject') {
+    item.status = 'rejected';
+    item.verified = false;
+    item.note = note || 'Application rejected.';
+    logAdminActivity(a, kind, `Rejected verification: ${item.name}`, item.note);
+  } else {
+    item.status = 'reupload';
+    item.verified = false;
+    item.note = note || 'Requested clearer supporting document.';
+    logAdminActivity(a, kind, `Requested re-upload: ${item.name}`, item.note);
+  }
+  res.json({ ok: true, action, item });
+});
+
+router.get('/admin/catalog/:kind', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind } = req.params;
+  if (kind === 'specialties') {
+    return res.json(s.specialties.map((sp) => ({
+      ...sp,
+      id: sp.id || sp.slug,
+      doctorCount: s.doctors.filter((d) => String(d.specialtySlug || d.specialty || '').toLowerCase().includes(String(sp.slug || sp.name || '').toLowerCase())).length
+    })));
+  }
+  if (kind === 'symptoms') return res.json(a.symptoms);
+  if (kind === 'cities') return res.json(a.cities);
+  res.status(404).json({ message: 'Catalog not found.' });
+});
+
+router.post('/admin/catalog/:kind', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind } = req.params;
+  const name = String(req.body?.name || '').trim();
+  if (!name) return res.status(400).json({ message: 'Name is required.' });
+  const slug = String(req.body?.slug || name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (kind === 'specialties') {
+    const item = { id: `spec-${Date.now()}`, slug, name, summary: req.body?.summary || '', icon: req.body?.icon || '🩺', category: req.body?.category || 'General', active: req.body?.active !== false };
+    s.specialties.push(item);
+    logAdminActivity(a, 'catalog', `Added specialty: ${name}`, slug);
+    return res.status(201).json(item);
+  }
+  if (kind === 'symptoms') {
+    const kw = Array.isArray(req.body?.keywords) ? req.body.keywords : String(req.body?.keywords || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const item = { id: `sym-${Date.now()}`, name, keywords: kw, specialtyName: req.body?.specialtyName || 'General Physician', active: req.body?.active !== false };
+    a.symptoms.push(item);
+    logAdminActivity(a, 'catalog', `Added symptom: ${name}`, item.specialtyName);
+    return res.status(201).json(item);
+  }
+  if (kind === 'cities') {
+    const locs = Array.isArray(req.body?.localities) ? req.body.localities : String(req.body?.localities || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const item = { id: `city-${Date.now()}`, name, state: req.body?.state || 'India', localities: locs, active: req.body?.active !== false };
+    a.cities.push(item);
+    logAdminActivity(a, 'catalog', `Added city: ${name}`, item.state);
+    return res.status(201).json(item);
+  }
+  res.status(404).json({ message: 'Catalog not found.' });
+});
+
+router.patch('/admin/catalog/:kind/:id', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind, id } = req.params;
+  const list = kind === 'specialties' ? s.specialties : kind === 'symptoms' ? a.symptoms : kind === 'cities' ? a.cities : null;
+  if (!list) return res.status(404).json({ message: 'Catalog not found.' });
+  const item = list.find((x) => x.id === id || x.slug === id);
+  if (!item) return res.status(404).json({ message: 'Catalog item not found.' });
+  Object.assign(item, req.body || {});
+  res.json(item);
+});
+
+router.delete('/admin/catalog/:kind/:id', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind, id } = req.params;
+  const list = kind === 'specialties' ? s.specialties : kind === 'symptoms' ? a.symptoms : kind === 'cities' ? a.cities : null;
+  if (!list) return res.status(404).json({ message: 'Catalog not found.' });
+  const idx = list.findIndex((x) => x.id === id || x.slug === id);
+  if (idx < 0) return res.status(404).json({ message: 'Catalog item not found.' });
+  list.splice(idx, 1);
+  res.json({ ok: true, deleted: true, id });
+});
+
+router.get('/admin/listings', (_req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  res.json({
+    doctors: s.doctors.map((d) => ({
+      id: d.id, name: d.name, email: d.email || `${d.slug}@whereismydoc.test`,
+      specialty: d.specialty, facilityCount: 1, status: d.status || 'active',
+      verified: d.verified !== false, licenseNumber: d.licenseNumber || 'VERIFIED',
+      experienceYears: d.experienceYears || 8, city: d.facility?.city || 'Meerut'
+    })),
+    facilities: s.facilities.map((f) => ({
+      id: f.id, name: f.name, type: f.type || 'clinic', address: f.address || '',
+      city: f.city || 'Meerut', phone: f.phone || '', status: f.status || 'active',
+      verified: f.verified !== false, featured: Boolean(f.featured)
+    })),
+    users: a.patients,
+    duplicates: a.duplicates
+  });
+});
+
+router.patch('/admin/listings/:kind/:id/status', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const { kind, id } = req.params;
+  const list = kind === 'doctor' ? s.doctors : kind === 'facility' ? s.facilities : kind === 'user' ? a.patients : null;
+  if (!list) return res.status(400).json({ message: 'Unknown listing type.' });
+  const item = list.find((x) => x.id === id || x.slug === id);
+  if (!item) return res.status(404).json({ message: 'Record not found.' });
+  const nextStatus = String(req.body?.status || 'active');
+  if (!['active', 'suspended', 'pending'].includes(nextStatus)) return res.status(400).json({ message: 'Invalid status.' });
+  item.status = nextStatus;
+  logAdminActivity(a, kind, `Set ${kind} status to ${nextStatus}: ${item.name}`, id);
+  res.json({ ok: true, id: item.id, status: item.status });
+});
+
+router.patch('/admin/facilities/:id/feature', (req, res) => {
+  const s = getStore();
+  ensureAdminState(s);
+  const fac = s.facilities.find((x) => x.id === req.params.id);
+  if (!fac) return res.status(404).json({ message: 'Facility not found.' });
+  fac.featured = Boolean(req.body?.featured);
+  res.json(fac);
+});
+
+router.get('/admin/reviews', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const status = String(req.query.status || 'all').toLowerCase();
+  const list = status === 'all' ? a.reviews : a.reviews.filter((r) => r.status === status);
+  res.json(list);
+});
+
+router.patch('/admin/reviews/:id/moderate', (req, res) => {
+  const s = getStore();
+  const a = ensureAdminState(s);
+  const idx = a.reviews.findIndex((r) => r.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ message: 'Review not found.' });
+  const action = String(req.body?.action || '').toLowerCase();
+  const review = a.reviews[idx];
+  if (action === 'delete') {
+    a.reviews.splice(idx, 1);
+    logAdminActivity(a, 'review', `Deleted review on ${review.doctorName}`, review.appointmentId);
+    return res.json({ ok: true, deleted: true, id: req.params.id });
+  }
+  if (action === 'warn') {
+    review.warned = true;
+    logAdminActivity(a, 'review', `Warned reviewer ${review.patientName}`, review.appointmentId);
+    return res.json({ ok: true, warned: true, id: review.id, message: `Warning sent to ${review.patientName}.` });
+  }
+  review.status = action === 'hide' ? 'hidden' : 'visible';
+  if (review.status === 'visible') review.reportReason = '';
+  logAdminActivity(a, 'review', `Moderated review (${review.status})`, `${review.doctorName} • ${review.appointmentId}`);
+  res.json({ ok: true, review });
 });
 
 router.get('/admin/overview', (_req, res) => {
   const s = getStore();
+  const a = ensureAdminState(s);
   res.json({
     counts: {
       doctors: s.doctors.length,
       facilities: s.facilities.length,
       appointments: s.bookings.length,
-      reviews: s.reviews.length
+      reviews: a.reviews.length
     },
     facilities: s.facilities,
     doctors: s.doctors,
