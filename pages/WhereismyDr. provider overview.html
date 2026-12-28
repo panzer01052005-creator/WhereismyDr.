@@ -56,7 +56,7 @@ main{display:block;max-width:980px;margin:0;padding:16px;background:none;border:
 <div class="col">
 <div class="bar"><button type="button" id="menu" aria-label="Open menu">☰</button><button type="button" id="fold" aria-label="Collapse sidebar">⇔</button>
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
-<div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
+<div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><span id="acct" style="font-size:13px;font-weight:700;padding:0 6px">Account</span><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
 <div id="demo" class="warnbox" hidden></div>
 <h1 id="title">Overview</h1><p id="hint"></p>
@@ -94,7 +94,7 @@ function shell(f,role){
  else{const o=item('🏠','Overview',()=>location.assign('WhereismyDr.%20provider%20overview.html'));o.setAttribute('aria-current','page');nav.append(o)}
  if(A){head('Facility');[['🏥','Facility profile',15],['🗂️','Departments',16],['🧑‍⚕️','Doctors',17],['👥','Staff',18],['🧾','Reception queue',19]].forEach(([i,t,n])=>{if(n!==16||f.type==='hospital')nav.append(item(i,t,n===15?()=>location.assign('WhereismyDr.%20facility%20profile.html'):n===16?()=>location.assign('WhereismyDr.%20departments.html'):n===17?()=>location.assign('WhereismyDr.%20doctor%20roster.html'):n===18?()=>location.assign('WhereismyDr.%20staff.html'):n===19?()=>location.assign('WhereismyDr.%20reception%20queue.html'):soon(t,n)))})}
  if(B){head('My practice');[['👤','My profile',20],['📍','My facilities',21],['🗓️','Schedule and fees',22],['🔢','My queue',23],['⭐','Reviews and stats',24]].forEach(([i,t,n])=>nav.append(item(i,t,n===20?()=>location.assign('WhereismyDr.%20doctor%20profile.html'):n===21?()=>location.assign('WhereismyDr.%20my%20facilities.html'):n===22?()=>location.assign('WhereismyDr.%20my%20schedule.html'):n===23?()=>location.assign('WhereismyDr.%20my%20queue.html'):n===24?()=>location.assign('WhereismyDr.%20reviews%20and%20analytics.html'):soon(t,n))))}
- head('More');nav.append(item('🔎','View public profile',()=>say(f.verified?'The public profile page isn’t built yet.':'Your listing is hidden until it’s verified.')),item('❓','Help',()=>say('The help page isn’t built yet.')),item('🚪','Log out',logout));
+ head('More');nav.append(item('🔎','View public profile',()=>say(f.verified?'The public profile page isn’t built yet.':'Your listing is hidden until it’s verified.')),item('❓','Help',()=>say('The help page isn’t built yet.')));
  $('#type').textContent=f.type==='hospital'?'Hospital':'Clinic';$('#ver').textContent=f.verified?'✓ Verified':'Pending';$('#ver').className='badge'+(f.verified?'':' p');
 }
 function fill(d,f,role){
@@ -122,7 +122,7 @@ async function load(clear){
  }catch{if(n===seq)say('We can’t load this facility’s figures. Try again.')}
 }
 async function logout(){if(API){try{await fetch(API+'/api/auth/logout',{method:'POST',credentials:'include'})}catch{}}(API||REPO)?(location.href='/login?loggedOut=1'):say('Demo: you aren’t signed in.')}
-$('#logout').onclick=logout;
+if($('#logout'))$('#logout').onclick=logout;
 $('#fac').onchange=()=>{say('');load(true)};$('#role').onchange=()=>{say('');load(true)};
 $('#menu').onclick=()=>$('#shell').classList.toggle('open');
 $('#fold').onclick=()=>$('#shell').classList.toggle('mini');

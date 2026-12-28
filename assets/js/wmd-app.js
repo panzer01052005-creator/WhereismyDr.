@@ -405,7 +405,7 @@
         cta.innerHTML = `<span class="wmd-avatar-dot">${WMD.esc(initials)}</span><span>${WMD.esc(boot.user.name.split(' ')[0])}</span>`;
 
         const actions = cta.parentElement;
-        const onLoginPage = p.startsWith('/login') || p.startsWith('/sign-in');
+        const onLoginPage = p.startsWith('/login') || p.startsWith('/sign-in') || p.startsWith('/signup') || p.startsWith('/patient/login') || p.startsWith('/partner/register') || p.startsWith('/register') || p.startsWith('/provider-registration');
         if (!onLoginPage && actions && !document.getElementById('wmd-header-logout')) {
           const outBtn = document.createElement('button');
           outBtn.type = 'button';

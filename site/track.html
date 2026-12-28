@@ -36,7 +36,6 @@
               <a href="/dashboard/appointments" class="btn btn-outline btn-sm">← All Appointments</a>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <span class="badge ${cancelled ? 'badge-closed' : 'badge-live'}">${cancelled ? 'Cancelled' : '🟢 Live Auto-Sync Active'}</span>
-                <button type="button" id="track-logout-btn" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
               </div>
             </div>
 
@@ -125,10 +124,7 @@
             load();
           });
         } catch (err) {
-          root.innerHTML = `
-            <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
-              <button type="button" id="track-logout-btn" class="btn btn-outline btn-sm" onclick="WMD.logout({ redirectTo: '/login?loggedOut=1' })" style="color:#DC2626;border-color:rgba(220,38,38,0.4)">🚪 Log Out</button>
-            </div>` + WMD.emptyState('⏱️', 'No active queue token right now', 'Grab an instant token with an open doctor near you to watch live queue progress here.', 'Find Open Doctors', '/explore');
+          root.innerHTML = WMD.emptyState('⏱️', 'No active queue token right now', 'Grab an instant token with an open doctor near you to watch live queue progress here.', 'Find Open Doctors', '/explore');
         }
       }
       load();
