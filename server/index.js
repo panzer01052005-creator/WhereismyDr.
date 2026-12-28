@@ -107,6 +107,8 @@ const v2Routes = {
   '/review': 'review.html',
   '/review/:bookingId': 'review.html',
   '/login': 'login.html',
+  '/signup': 'login.html',
+  '/patient/login': 'login.html',
   '/onboarding': 'onboarding.html',
   '/for-doctors': 'for-doctors.html',
   '/partner/register': 'partner-register.html',

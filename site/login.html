@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In — WhereismyDr.</title>
-  <meta name="description" content="Sign in to your WhereismyDr. account to manage live queue tokens, appointments, saved doctors, Health Vault records, or your clinic desk.">
+  <title>Patient Sign In &amp; Sign Up — WhereismyDr.</title>
+  <meta name="description" content="Sign in or create a free WhereismyDr. patient account to book tokens, track live queues, save doctors, and store Health Vault records.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
 <body>
   <div id="wmd-header"></div>
-  <main class="wmd-main" id="main-content" style="max-width:520px">
+  <main class="wmd-main" id="main-content" style="max-width:540px">
     <section class="wmd-card" style="padding:28px;margin-bottom:22px">
       <div id="session-bar" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--bg-soft, #F1F6FC);border:1px solid var(--border);margin-bottom:18px">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -22,34 +22,75 @@
         </div>
       </div>
 
-      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST ACCESS</span>
-      <h1 style="margin:0 0 6px;font-size:1.7rem">Sign In to WhereismyDr.</h1>
-      <p style="margin:0 0 20px;color:var(--ink-muted)">Sign in to hold queue spots, save doctors, and view Health Vault records — or <a href="/explore" style="color:var(--blue);font-weight:700">browse freely as a guest</a>.</p>
+      <span class="badge badge-live" style="margin-bottom:10px">💠 PATIENT &amp; CLINIC ACCESS</span>
+      <h1 id="auth-heading" style="margin:0 0 6px;font-size:1.7rem">Sign In to WhereismyDr.</h1>
+      <p id="auth-sub" style="margin:0 0 20px;color:var(--ink-muted)">Track live queue tokens, save doctors, and access your Health Vault — or <a href="/explore" style="color:var(--blue);font-weight:700">browse freely as a guest</a>.</p>
 
       <div id="login-error" style="display:none;padding:10px 12px;border-radius:12px;margin-bottom:14px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.3);color:#B91C1C;font-size:0.88rem;font-weight:600" role="alert"></div>
 
       <div class="wmd-pills" id="auth-tabs" style="margin-bottom:18px">
-        <button type="button" class="wmd-pill active" data-t="email">📧 Email &amp; Password</button>
-        <button type="button" class="wmd-pill" data-t="otp">📱 Phone OTP</button>
+        <button type="button" class="wmd-pill active" data-t="signin">🔑 Sign In</button>
+        <button type="button" class="wmd-pill" data-t="signup">✨ Create Patient Account</button>
       </div>
 
-      <!-- Email Panel -->
-      <form id="email-panel" style="display:flex;flex-direction:column;gap:12px">
-        <div class="wmd-field"><label for="l-email">Email</label><input id="l-email" type="email" class="wmd-input" autocomplete="username" placeholder="you@example.com" required></div>
-        <div class="wmd-field"><label for="l-pass">Password</label><input id="l-pass" type="password" class="wmd-input" autocomplete="current-password" placeholder="Enter your password" required></div>
-        <button type="submit" id="email-btn" class="btn btn-primary btn-lg">Sign In →</button>
-      </form>
-
-      <!-- Phone OTP Panel -->
-      <form id="otp-panel" style="display:none;flex-direction:column;gap:12px">
-        <div class="wmd-field"><label for="otp-phone">Mobile Number</label><input id="otp-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required></div>
-        <div id="otp-step-2" style="display:none">
-          <div class="wmd-field"><label for="otp-code">Enter Verification Code</label><input id="otp-code" class="wmd-input" inputmode="numeric" maxlength="6" placeholder="6-digit OTP"></div>
+      <!-- Sign In Form -->
+      <form id="signin-panel" style="display:flex;flex-direction:column;gap:12px">
+        <div class="wmd-field">
+          <label for="l-email">Email or Mobile Number</label>
+          <input id="l-email" type="text" class="wmd-input" autocomplete="username" placeholder="you@example.com or +91 98XXXXXXXX" required>
         </div>
-        <button type="submit" id="otp-btn" class="btn btn-primary btn-lg">Send OTP →</button>
+        <div class="wmd-field">
+          <label for="l-pass">Password</label>
+          <div style="position:relative;display:flex;align-items:center">
+            <input id="l-pass" type="password" class="wmd-input" style="padding-right:64px" autocomplete="current-password" placeholder="Enter your password" required>
+            <button type="button" class="wmd-icon-btn" id="toggle-signin-pw" style="position:absolute;right:6px;width:auto;padding:4px 10px;font-size:0.78rem;font-weight:700" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="signin-btn" class="btn btn-primary btn-lg">Sign In →</button>
       </form>
 
-      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--ink-muted)">
+      <!-- Patient Registration Form -->
+      <form id="signup-panel" style="display:none;flex-direction:column;gap:12px">
+        <div class="wmd-field">
+          <label for="r-name">Full Name</label>
+          <input id="r-name" type="text" class="wmd-input" autocomplete="name" placeholder="Your full name" required minlength="2">
+        </div>
+        <div class="wmd-field">
+          <label for="r-email">Email Address</label>
+          <input id="r-email" type="email" class="wmd-input" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="grid-2" style="gap:10px">
+          <div class="wmd-field">
+            <label for="r-phone">Mobile Number</label>
+            <input id="r-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required>
+          </div>
+          <div class="wmd-field">
+            <label for="r-city">City</label>
+            <select id="r-city" class="wmd-select">
+              <option value="Meerut">Meerut</option>
+              <option value="Delhi NCR">Delhi NCR</option>
+              <option value="Bengaluru">Bengaluru</option>
+              <option value="Mumbai">Mumbai</option>
+            </select>
+          </div>
+        </div>
+        <div class="wmd-field">
+          <label for="r-pass">Create Password (min. 8 characters)</label>
+          <div style="position:relative;display:flex;align-items:center">
+            <input id="r-pass" type="password" class="wmd-input" style="padding-right:64px" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8">
+            <button type="button" class="wmd-icon-btn" id="toggle-signup-pw" style="position:absolute;right:6px;width:auto;padding:4px 10px;font-size:0.78rem;font-weight:700" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:0.86rem;color:var(--ink-muted);cursor:pointer;margin-top:2px">
+          <input id="r-terms" type="checkbox" required style="margin-top:3px">
+          <span>I agree to the WhereismyDr. <a href="/legal" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700">Terms of Service &amp; Privacy Policy</a>.</span>
+        </label>
+        <button type="submit" id="signup-btn" class="btn btn-primary btn-lg">Create Free Patient Account →</button>
+      </form>
+
+      <p style="margin:14px 0 0;font-size:0.8rem;color:var(--ink-muted);text-align:center">SMS/WhatsApp OTP sign-in coming soon — use email &amp; password for instant access.</p>
+
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--ink-muted)">
         <span>New clinic? <a href="/partner/register" style="color:var(--blue);font-weight:700">Partner Registration</a></span>
         <a href="/admin/login" style="color:var(--ink-muted);font-weight:700;text-decoration:none">🛡️ Admin Portal →</a>
       </div>
@@ -61,8 +102,10 @@
   <script>
     (function () {
       WMD.renderShell();
-      let otpRequested = false;
       const errBox = document.getElementById('login-error');
+      const qs = new URLSearchParams(window.location.search);
+      const rawNext = qs.get('next') || '';
+      const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
 
       function showErr(msg) {
         errBox.textContent = msg;
@@ -77,8 +120,35 @@
         if (role === 'admin') return '/admin/dashboard';
         if (role === 'receptionist' || role === 'doctor' || role === 'facility_admin') return '/clinic-dashboard';
         if (role === 'solo_doctor') return '/provider/dashboard';
-        return '/dashboard';
+        return safeNext || '/dashboard';
       }
+
+      function setTab(mode) {
+        clearErr();
+        const isSignup = mode === 'signup';
+        document.querySelectorAll('#auth-tabs button').forEach((x) => {
+          x.classList.toggle('active', x.dataset.t === (isSignup ? 'signup' : 'signin'));
+        });
+        document.getElementById('signin-panel').style.display = isSignup ? 'none' : 'flex';
+        document.getElementById('signup-panel').style.display = isSignup ? 'flex' : 'none';
+        document.getElementById('auth-heading').textContent = isSignup ? 'Create Your Patient Account' : 'Sign In to WhereismyDr.';
+        document.getElementById('auth-sub').innerHTML = isSignup
+          ? 'Book live clinic tokens, track your turn in real time, and keep prescriptions safely in your Health Vault.'
+          : 'Track live queue tokens, save doctors, and access your Health Vault — or <a href="/explore" style="color:var(--blue);font-weight:700">browse freely as a guest</a>.';
+      }
+
+      function wireToggle(btnId, inputId) {
+        const btn = document.getElementById(btnId);
+        const inp = document.getElementById(inputId);
+        btn.addEventListener('click', () => {
+          const show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          btn.textContent = show ? 'Hide' : 'Show';
+          btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+      }
+      wireToggle('toggle-signin-pw', 'l-pass');
+      wireToggle('toggle-signup-pw', 'r-pass');
 
       async function refreshSessionBar() {
         const badge = document.getElementById('session-role-badge');
@@ -95,7 +165,7 @@
           } else {
             badge.textContent = 'GUEST';
             badge.className = 'badge badge-cyan';
-            text.textContent = 'Not signed in — enter your credentials below.';
+            text.textContent = 'Not signed in — sign in or create a free patient account.';
             openBtn.style.display = 'none';
           }
         } catch {
@@ -105,30 +175,30 @@
         }
       }
 
-      if (new URLSearchParams(window.location.search).get('loggedOut') === '1') {
+      if (qs.get('loggedOut') === '1') {
         WMD.toast('Signed out cleanly.');
+      }
+
+      if (window.location.pathname === '/signup' || qs.get('tab') === 'signup' || qs.get('mode') === 'signup') {
+        setTab('signup');
       }
 
       document.getElementById('auth-tabs').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-t]');
         if (!b) return;
-        clearErr();
-        const isOtp = b.dataset.t === 'otp';
-        document.querySelectorAll('#auth-tabs button').forEach((x) => x.classList.toggle('active', x === b));
-        document.getElementById('otp-panel').style.display = isOtp ? 'flex' : 'none';
-        document.getElementById('email-panel').style.display = isOtp ? 'none' : 'flex';
+        setTab(b.dataset.t);
       });
 
-      document.getElementById('email-panel').addEventListener('submit', async (e) => {
+      document.getElementById('signin-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErr();
-        const btn = document.getElementById('email-btn');
+        const btn = document.getElementById('signin-btn');
         btn.disabled = true;
         btn.textContent = 'Signing in…';
         try {
-          const email = document.getElementById('l-email').value.trim();
+          const identifier = document.getElementById('l-email').value.trim();
           const password = document.getElementById('l-pass').value;
-          const res = await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
+          const res = await WMD.api('/api/auth/login', { method: 'POST', body: { identifier, password } });
           window.location.href = panelUrlForRole(res.user?.role || res.role);
         } catch (err) {
           showErr(err.message || 'Email or password is incorrect.');
@@ -138,23 +208,33 @@
         }
       });
 
-      document.getElementById('otp-panel').addEventListener('submit', async (e) => {
+      document.getElementById('signup-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErr();
-        const phone = document.getElementById('otp-phone').value.trim();
+        const btn = document.getElementById('signup-btn');
+        btn.disabled = true;
+        btn.textContent = 'Creating account…';
         try {
-          if (!otpRequested) {
-            await WMD.api('/api/auth/otp/send', { method: 'POST', body: { identifier: phone } });
-            document.getElementById('otp-step-2').style.display = 'block';
-            document.getElementById('otp-btn').textContent = 'Verify OTP & Sign In →';
-            otpRequested = true;
-          } else {
-            const otp = document.getElementById('otp-code').value.trim();
-            const res = await WMD.api('/api/auth/otp/verify', { method: 'POST', body: { identifier: phone, otp } });
-            window.location.href = panelUrlForRole(res.user?.role || res.role);
+          const payload = {
+            name: document.getElementById('r-name').value.trim(),
+            email: document.getElementById('r-email').value.trim(),
+            phone: document.getElementById('r-phone').value.trim(),
+            city: document.getElementById('r-city').value,
+            password: document.getElementById('r-pass').value,
+            acceptedTerms: document.getElementById('r-terms').checked
+          };
+          const res = await WMD.api('/api/auth/register', { method: 'POST', body: payload });
+          if (res.requiresOtp) {
+            showErr('Please verify the OTP sent to your phone or email.');
+            return;
           }
+          WMD.toast('Welcome to WhereismyDr.!');
+          window.location.href = safeNext || '/onboarding';
         } catch (err) {
-          showErr(err.message || 'OTP verification is unavailable right now. Please sign in with email and password.');
+          showErr(err.message || 'Could not create your account.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Create Free Patient Account →';
         }
       });
 

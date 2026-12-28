@@ -85,14 +85,46 @@ router.get('/health', (req, res) => res.json({ status: 'ok', database: mongoose.
 
 router.post('/auth/register', authLimit, async (req, res, next) => {
   try {
-    const { name, email, phone, password, city, acceptedTerms } = req.body;
-    if (!name || !email || !phone || !password || password.length < 8) return fail(res, 400, 'Name, email, phone, and an 8-character password are required.');
-    if (acceptedTerms !== true) return fail(res, 400, 'Accept the terms and privacy policy to register.');
-    if (await User.exists({ $or: [{ email: email.toLowerCase() }, { phone }] })) return fail(res, 409, 'An account already uses this email or phone.');
-    const otp = String(crypto.randomInt(100000, 1000000));
-    const user = await User.create({ name, email, phone, city, passwordHash: await bcrypt.hash(password, 12), role: 'patient', status: 'pending' });
-    otpStore.set(`register:${user.id}`, { otp, expires: Date.now() + 5 * 60 * 1000 });
-    res.status(201).json({ message: 'Verification code sent.' });
+    const rawName = String(req.body.name || '').trim();
+    const rawEmail = String(req.body.email || '').trim().toLowerCase();
+    const rawPhone = String(req.body.phone || '').trim();
+    const digits = rawPhone.replace(/\D/g, '');
+    const password = String(req.body.password || '');
+    const city = String(req.body.city || 'Meerut').trim();
+    const acceptedTerms = req.body.acceptedTerms === true;
+
+    if (rawName.length < 2) return fail(res, 400, 'Enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) return fail(res, 400, 'Enter a valid email address.');
+    if (digits.length < 10) return fail(res, 400, 'Enter a valid 10-digit mobile number.');
+    if (password.length < 8) return fail(res, 400, 'Password must be at least 8 characters long.');
+    if (!acceptedTerms) return fail(res, 400, 'Accept the Terms and Privacy Policy to create an account.');
+    if (await User.exists({ $or: [{ email: rawEmail }, { phone: rawPhone }] })) {
+      return fail(res, 409, 'An account already uses this email or phone.');
+    }
+
+    const requireOtp = process.env.OTP_PROVIDER_ENABLED === 'true';
+    const user = await User.create({
+      name: rawName,
+      email: rawEmail,
+      phone: rawPhone,
+      city,
+      passwordHash: await bcrypt.hash(password, 12),
+      role: 'patient',
+      status: requireOtp ? 'pending' : 'active'
+    });
+
+    if (requireOtp) {
+      const otp = String(crypto.randomInt(100000, 1000000));
+      otpStore.set(`register:${user.id}`, { otp, expires: Date.now() + 5 * 60 * 1000 });
+      return res.status(201).json({ requiresOtp: true, message: 'Verification code sent.' });
+    }
+
+    signIn(res, user, req);
+    res.status(201).json({
+      requiresOtp: false,
+      role: user.role,
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, city: user.city, role: user.role }
+    });
   } catch (error) { next(error); }
 });
 
@@ -111,10 +143,10 @@ router.post('/auth/verify-otp', authLimit, async (req, res, next) => {
 
 router.post('/auth/login', authLimit, async (req, res, next) => {
   try {
-    const rawId = req.body.identifier || req.body.email || req.body.phone || '';
+    const rawId = String(req.body.identifier || req.body.email || req.body.phone || '').trim();
     const password = req.body.password;
-    const normalized = String(rawId).trim().toLowerCase();
-    const user = await User.findOne({ $or: [{ email: normalized }, { phone: rawId }, { name: rawId }] });
+    const normalized = rawId.toLowerCase();
+    const user = await User.findOne({ $or: [{ email: normalized }, { phone: rawId }] });
     if (!user || !(await bcrypt.compare(password || '', user.passwordHash))) return fail(res, 401, 'Email or password is incorrect.');
     if (user.status !== 'active') return fail(res, 403, 'This account is pending review or suspended.');
     signIn(res, user, req);
