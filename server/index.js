@@ -19,9 +19,22 @@ const uploadStaticDir = process.env.UPLOAD_DIR
 
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+const allowedOrigins = new Set(
+  String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin) {
+  const hostOrigin = req.headers.host ? `${req.protocol}://${req.headers.host}` : '';
+  if (origin && (origin === hostOrigin || allowedOrigins.has(origin))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -138,6 +151,8 @@ const routePages = {
   '/provider/doctor/schedule': 'WhereismyDr.%20my%20schedule.html',
   '/provider/doctor/queue': 'WhereismyDr.%20my%20queue.html',
   '/provider/doctor/stats': 'WhereismyDr.%20reviews%20and%20analytics.html',
+  '/admin': 'admin-login.html',
+  '/admin/login': 'admin-login.html',
   '/admin/dashboard': 'admin-dashboard.html',
   '/admin/verifications': 'admin-verifications.html',
   '/admin/catalog': 'admin-catalog.html',

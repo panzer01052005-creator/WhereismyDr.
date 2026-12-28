@@ -61,7 +61,7 @@ meter{width:100%;height:10px}.chk{display:flex;gap:8px;align-items:flex-start;fo
 </form>
 <p id="msg" role="status"></p>
 <p>Already registered? <a class="link" href="WhereismyDr.%20sign%20in.html">Sign in</a><br>Doctor, clinic or hospital? <button class="link" data-soon="Provider registration">Register as a provider</button></p>
-<small id="demo">Demo mode: nothing is saved or sent. Don’t enter real details or a real password.</small>
+<small id="demo">Connect the API server to complete registration.</small>
 </section>
 </main>
 </div>
@@ -107,7 +107,7 @@ $('#f2').onsubmit=async e=>{
  if(!ok(s))return say(s.status===429?'Too many attempts. Wait a minute and try again.':s.status?'That code is wrong or has expired.':'We can’t reach the server. Try again.',1);
  $('#pw').value=$('#pw2').value='';
  if(API)return location.assign(destination());
- say(`Demo: the account would be created and you’d go to ${destination()}`);
+ say("Connect the API server to create your account.",1);
 };
 $('#send').onclick=async()=>{const s=await api('otp/send',{identifier:user.phone});countdown();say(s.data.developmentCode?`Development verification code: ${s.data.developmentCode}`:ok(s)?'A new code is on its way.':'We couldn’t resend the code.',!ok(s))};
 $('#back').onclick=()=>{step(1);$('#otp').value='';clearInterval(timer);say('')};

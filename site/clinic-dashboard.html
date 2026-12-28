@@ -37,7 +37,13 @@
 
       async function load(slug) {
         currentSlug = slug || currentSlug;
-        const data = await WMD.api(`/api/wmd/clinic/queue?doctorSlug=${encodeURIComponent(currentSlug)}`);
+        let data;
+        try {
+          data = await WMD.api(`/api/wmd/clinic/queue?doctorSlug=${encodeURIComponent(currentSlug)}`);
+        } catch (err) {
+          root.innerHTML = WMD.emptyState('🎛️', 'Clinic staff sign-in required', err.message || 'Sign in with a doctor, receptionist, or admin account to manage live queues.', 'Sign In', '/login');
+          return;
+        }
         if (!sel.options.length) {
           sel.innerHTML = data.doctors.map((d) => `<option value="${WMD.esc(d.slug)}">${WMD.esc(d.name)} — ${WMD.esc(d.specialty)}</option>`).join('');
           sel.value = data.doctor.slug;

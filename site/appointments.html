@@ -41,9 +41,13 @@
       let all = [];
 
       async function load() {
-        const dash = await WMD.api('/api/wmd/dashboard');
-        all = dash.appointments || [];
-        render();
+        try {
+          const dash = await WMD.api('/api/wmd/dashboard');
+          all = dash.appointments || [];
+          render();
+        } catch (err) {
+          wrap.innerHTML = WMD.emptyState('📅', 'Sign in to view your appointments', err.message || 'Track live queue tokens and visit history after signing in.', 'Sign In', '/login');
+        }
       }
 
       function render() {

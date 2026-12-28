@@ -67,7 +67,7 @@ input[type=date]{font:inherit;color:inherit;background:var(--card);border:1px so
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample patients. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option><option value="doctor">Doctor</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>Reception and live queue</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><div class="head"><input id="date" type="date" aria-label="Queue date" style="flex:0 0 auto;width:auto"><select id="dept" aria-label="Department"></select><button type="button" id="checkin">Check in by booking ID</button><button type="button" class="go" id="walk">+ Add walk-in</button></div>
 <nav class="tabs" id="pills" aria-label="Doctor"></nav><section class="strip" id="strip" aria-live="polite"></section>
@@ -127,7 +127,7 @@ async function send(method,url,body){
 }
 function ask(title,nodes,label,fn){$('#dt').textContent=title;$('#db').replaceChildren(...nodes);$('#dm').textContent='';$('#yes').textContent=label;$('#yes').disabled=false;onYes=fn;$('#dlg').showModal()}
 const warn=m=>{$('#dm').textContent=m};
-$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+(API?'':' Demo only.'))}};
+$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+'')}};
 $('#no').onclick=()=>$('#dlg').close();
 const doc=id=>docs.find(d=>String(d.id)===String(id))||{name:'–'};
 const live=()=>$('#date').value===today();
@@ -138,7 +138,7 @@ async function change(a,patch,note){
  if(busy)return false;busy=true;ver++;const n=seq,r=await send('PATCH',`/api/appointments/${encodeURIComponent(a.id)}/status`,patch);busy=false;ver++;
  if(n!==seq)return false;
  if(!r.ok){say(r.data.message||'That didn’t save. The queue has been refreshed.');await refresh();return false}
- Object.assign(a,patch);render();say(note+(API?'':' Demo only.'));return true;
+ Object.assign(a,patch);render();say(note+'');return true;
 }
 function sendIn(a){const cur=serving(a.doctorId);if(cur)return say(`Complete token #${cur.tokenNo} first.`);change(a,{status:'in_consultation'},`Token #${a.tokenNo} sent in.`)}
 async function control(action,id){
@@ -179,7 +179,7 @@ function render(){
 }
 const field=(t,tag='input')=>{const l=el('label',t),i=el(tag);l.append(i);return[l,i]};
 $('#checkin').onclick=()=>{const[l,i]=field('Booking ID, or scan the pass with a QR scanner');i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#yes').click()}};
- ask('Check in',[l,el('small',API?'':'Demo: try BK-14.')],'Check in',async()=>{const v=i.value.trim().toLowerCase(),a=rows.find(x=>[x.bookingId,x.qrToken].some(k=>k&&String(k).toLowerCase()===v));
+ ask('Check in',[l,el('small','')],'Check in',async()=>{const v=i.value.trim().toLowerCase(),a=rows.find(x=>[x.bookingId,x.qrToken].some(k=>k&&String(k).toLowerCase()===v));
   if(!v||!a)return warn('No booking with that ID in today’s queue.');
   if(a.status!=='booked')return warn(`Token #${a.tokenNo} is already: ${LABEL[a.status]}.`);
   return await change(a,{status:'checked_in'},`Token #${a.tokenNo} checked in.`)?`Token #${a.tokenNo} checked in.`:warn('That didn’t save.')});i.focus()};

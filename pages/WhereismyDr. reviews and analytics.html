@@ -80,7 +80,7 @@ h2{margin-top:22px}.card button{margin:4px 4px 0 0;width:auto}
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample figures and reviews. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="doctor">Doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>My reviews and analytics</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><div class="head"><select id="scope" aria-label="Facility filter"></select><nav class="tabs" id="ranges" aria-label="Time range"></nav></div>
 <div id="data"><div class="kpis" id="kpis"></div><div class="cols" style="margin-top:10px"><section class="card"><h2>Consultations over time</h2><div id="trend"></div><div id="sharebox"><h2>By facility</h2><div id="share"></div></div></section><section class="card"><h2>Ratings</h2><div id="stars"></div></section></div>
@@ -133,7 +133,7 @@ let range='30d',D=null,onYes=null,req=0;
 const button=(t,fn,cls)=>{const b=el('button',t,cls);b.type='button';b.onclick=fn;return b};
 function ask(title,nodes,label,fn){$('#dt').textContent=title;$('#db').replaceChildren(...nodes);$('#dm').textContent='';$('#yes').textContent=label;$('#yes').disabled=false;onYes=fn;$('#dlg').showModal()}
 const warn=m=>{$('#dm').textContent=m};
-$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();feed();say(done+(API?'':' Demo only.'))}};
+$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();feed();say(done+'')}};
 $('#no').onclick=()=>$('#dlg').close();
 async function post(url,body){
  if(!API)return{ok:true,status:200};

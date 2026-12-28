@@ -92,7 +92,7 @@ router.post('/auth/register', authLimit, async (req, res, next) => {
     const otp = String(crypto.randomInt(100000, 1000000));
     const user = await User.create({ name, email, phone, city, passwordHash: await bcrypt.hash(password, 12), role: 'patient', status: 'pending' });
     otpStore.set(`register:${user.id}`, { otp, expires: Date.now() + 5 * 60 * 1000 });
-    res.status(201).json({ message: 'Verification code sent.', ...(process.env.NODE_ENV !== 'production' ? { developmentCode: otp } : {}) });
+    res.status(201).json({ message: 'Verification code sent.' });
   } catch (error) { next(error); }
 });
 
@@ -130,7 +130,7 @@ router.post('/auth/otp/send', authLimit, async (req, res, next) => {
     if (!user || user.status !== 'active') return fail(res, 401, 'No active account matches that identifier.');
     const otp = String(crypto.randomInt(100000, 1000000));
     otpStore.set(`login:${user.id}`, { otp, expires: Date.now() + 5 * 60 * 1000 });
-    res.json({ message: 'Verification code sent.', ...(process.env.NODE_ENV !== 'production' ? { developmentCode: otp } : {}) });
+    res.json({ message: 'Verification code sent.' });
   } catch (error) { next(error); }
 });
 
@@ -189,7 +189,7 @@ router.post('/auth/me/phone/send', authenticate, authLimit, async (req, res, nex
     if (await User.exists({ phone: normalized, _id: { $ne: req.user.id } })) return fail(res, 409, 'That mobile number is already in use.');
     const otp = String(crypto.randomInt(100000, 1000000));
     otpStore.set(`phone:${req.user.id}`, { otp, phone: normalized, expires: Date.now() + 5 * 60 * 1000 });
-    res.json({ message: 'Verification code sent.', ...(process.env.NODE_ENV !== 'production' ? { developmentCode: otp } : {}) });
+    res.json({ message: 'Verification code sent.' });
   } catch (error) { next(error); }
 });
 router.post('/auth/me/phone/verify', authenticate, authLimit, async (req, res, next) => {

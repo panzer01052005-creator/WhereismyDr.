@@ -63,7 +63,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}.checks{display:flex;gap:14px;f
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample data. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="admin">Facility admin</option><option value="doctor">Doctor</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>Facility profile</h1><p id="msg" role="status"></p>
 <form id="f" novalidate><fieldset id="all">
 <section class="box"><h2>Basic information</h2><label for="name">Name</label><input id="name" ><label for="ftype">Type</label><select id="ftype"><option value="hospital">Hospital</option><option value="clinic">Clinic</option></select><label for="phone">Phone</label><input id="phone" type="tel"><label for="email">Email</label><input id="email" type="email"><label for="website">Website (optional)</label><input id="website" type="url" placeholder="https://"><label for="about">Description</label><textarea id="about" rows="3" maxlength="600"></textarea></section>
@@ -180,7 +180,7 @@ async function save(){
   $('#all').disabled=$('#fac').disabled=false;
   if(!ok){setDirty(true);return say('We couldn’t save. Your changes are still here.')}
   saved={...saved,...body,cover:$('#pcover img')?.src,gallery:[...document.querySelectorAll('#pgallery img')].map(i=>i.src)};
-  Object.assign(f,{name:body.name,type:body.type});$('#fac').selectedOptions[0].text=body.name;shell(f,roleOf(f));fill();say('Facility profile saved.'+note+(API?'':' Demo only.'));
+  Object.assign(f,{name:body.name,type:body.type});$('#fac').selectedOptions[0].text=body.name;shell(f,roleOf(f));fill();say('Facility profile saved.'+note+'');
  };
  if(current().verified&&(body.name!==saved.name||body.address!==saved.address))confirmBox('Name or address changed','An admin may need to verify your facility again.','Save anyway',go);else go();
 }

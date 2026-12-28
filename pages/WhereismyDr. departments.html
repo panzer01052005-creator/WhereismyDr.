@@ -61,7 +61,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px s
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample data. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="admin">Facility admin</option><option value="doctor">Doctor</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>Departments</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><div class="head"><input id="q" type="search" aria-label="Search departments" placeholder="Search departments"><button type="button" class="go" id="add">+ Add department</button></div>
 <div class="scroll"><table><thead><tr><th>Department</th><th>Floor or wing</th><th>Doctors</th><th>Active</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></div>
@@ -119,7 +119,7 @@ async function send(method,url,body){
 const inDept=d=>docs.filter(x=>x.departmentId===d.id);
 function ask(title,nodes,label,fn){$('#dt').textContent=title;$('#db').replaceChildren(...nodes);$('#dm').textContent='';$('#yes').hidden=!label;$('#yes').textContent=label||'';$('#yes').disabled=false;onYes=fn;$('#dlg').showModal()}
 const warn=m=>{$('#dm').textContent=m};
-$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+(API?'':' Demo only.'))}};
+$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+'')}};
 $('#no').onclick=()=>$('#dlg').close();$('#dlg').addEventListener('close',()=>{if(ready)render()});
 const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
 const unassign=d=>inDept(d).forEach(x=>x.departmentId=null);

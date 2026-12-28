@@ -636,12 +636,7 @@
         </div>
       </div>
       <main>
-        <div id="demo" class="warnbox">Demo with sample data. View as <select id="role" aria-label="Demo role">
-            <option value="solo">Solo doctor</option>
-            <option value="admin">Facility admin</option>
-            <option value="doctor">Doctor</option>
-            <option value="receptionist">Receptionist</option>
-          </select></div>
+        <div id="demo" class="warnbox" hidden></div>
         <h1>Doctors</h1>
         <p id="msg" role="status"></p>
         <div id="notice" class="warnbox" hidden></div>
@@ -652,7 +647,7 @@
             <div class="head"><input id="q" aria-label="Doctor’s email or license number"
                 placeholder="Doctor’s email or license number"><button type="button" class="go"
                 id="find">Search</button></div>
-            <p id="hint"><small>Demo: search new@example.com or LIC-2002.</small></p>
+            <p id="hint"><small></small></p>
             <div id="found" aria-live="polite"></div>
             <div id="sent"></div>
           </div>

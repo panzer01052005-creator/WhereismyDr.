@@ -33,7 +33,13 @@
       const root = document.getElementById('ca-root');
 
       async function load() {
-        const data = await WMD.api('/api/wmd/clinic/queue?doctorSlug=dr-aanya-mehta');
+        let data;
+        try {
+          data = await WMD.api('/api/wmd/clinic/queue?doctorSlug=dr-aanya-mehta');
+        } catch (err) {
+          root.innerHTML = WMD.emptyState('📊', 'Clinic staff sign-in required', err.message || 'Sign in with a doctor, receptionist, or admin account to view clinic analytics.', 'Sign In', '/login');
+          return;
+        }
         const an = data.analytics;
         const doc = data.doctor;
         const hols = data.holidays || [];

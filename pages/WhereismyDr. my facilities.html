@@ -71,7 +71,7 @@ h2{margin-top:22px}.card button{margin:4px 4px 0 0;width:auto}
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample facilities. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="doctor">Doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>My facilities and requests</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><h2>Practice locations</h2><div id="active"></div><h2>Invitations</h2><div id="invited"></div><h2>Sent join requests</h2><div id="requested"></div>
 <h2>Find a facility to join</h2><div class="head"><input id="q" type="search" aria-label="Search by name, city or pincode" placeholder="Name, city or pincode"></div><div id="found" aria-live="polite"></div></div>
@@ -128,7 +128,7 @@ async function send(method,url,body){
 const path=x=>'/api/doctors/me/facilities/'+encodeURIComponent(x.id);
 function ask(title,nodes,label,fn){$('#dt').textContent=title;$('#db').replaceChildren(...nodes);$('#dm').textContent='';$('#yes').textContent=label;$('#yes').disabled=false;onYes=fn;$('#dlg').showModal()}
 const warn=m=>{$('#dm').textContent=m};
-$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+(API?'':' Demo only.'))}};
+$('#yes').onclick=async()=>{$('#yes').disabled=true;const done=await onYes();$('#yes').disabled=false;if(done){$('#dlg').close();render();say(done+'')}};
 $('#no').onclick=()=>$('#dlg').close();
 function switcher(x,add){
  const id=String(x.facilityId),has=[...$('#fac').options].find(o=>o.value===id);

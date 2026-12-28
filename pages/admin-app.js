@@ -31,7 +31,7 @@
     }
     banner.innerHTML = `
       <div><strong>Admin access required</strong><div style="font-size:13px">${esc(message || 'Sign in with the Super Admin account to manage platform records.')}</div></div>
-      <a class="btn primary sm" href="/login">Sign In as Super Admin →</a>`;
+      <a class="btn primary sm" href="/admin/login">Sign In as Super Admin →</a>`;
   }
 
   async function api(url, opts = {}) {
@@ -68,10 +68,10 @@
     } catch {}
     document.cookie = 'wmd_preview_user=; Path=/; Max-Age=0; SameSite=Lax';
     if (!ok) {
-      window.location.href = '/api/auth/logout?next=/login?loggedOut=1';
+      window.location.href = '/api/auth/logout?next=/admin/login?loggedOut=1';
       return;
     }
-    window.location.href = '/login?loggedOut=1';
+    window.location.href = '/admin/login?loggedOut=1';
   }
 
   function closeModal() {
@@ -196,7 +196,10 @@
         roleSpan.parentElement.prepend(pill);
       }
       return dash;
-    } catch {
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        window.location.href = '/admin/login?required=1';
+      }
       return null;
     }
   }

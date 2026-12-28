@@ -1,0 +1,373 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Super Admin Sign In | WhereismyDr.</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="/assets/whereismydr-mark.png">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0B1D3A;
+      --blue: #1D5BFF;
+      --cyan: #00C2D1;
+      --lime: #84E116;
+      --bg: #0A0F1C;
+      --surface: #111827;
+      --surface-2: #0F172A;
+      --line: rgba(148, 163, 184, 0.22);
+      --ink: #F1F5F9;
+      --muted: #94A3B8;
+      --danger: #F87171;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --ok: #84E116;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(29, 91, 255, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(0, 194, 209, 0.18), transparent 40%),
+        var(--bg);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+      margin-bottom: 22px;
+    }
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 30px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(0, 194, 209, 0.12);
+      border: 1px solid rgba(0, 194, 209, 0.32);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #E2E8F0;
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0, 194, 209, 0.18);
+    }
+    input.has-toggle {
+      padding-right: 68px;
+    }
+    .toggle-pw {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+    .toggle-pw:hover {
+      color: var(--ink);
+      background: rgba(148, 163, 184, 0.12);
+    }
+    .btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      font: inherit;
+      font-weight: 800;
+      font-size: 0.96rem;
+      cursor: pointer;
+      background: linear-gradient(120deg, var(--blue), #2563EB);
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px rgba(29, 91, 255, 0.35);
+      transition: transform 0.12s, opacity 0.15s;
+      margin-top: 6px;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-ghost {
+      width: auto;
+      background: transparent;
+      border: 1px solid var(--line);
+      box-shadow: none;
+      color: var(--ink);
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .alert {
+      display: none;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+    .alert.show { display: block; }
+    .alert.err {
+      background: var(--danger-bg);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #FECACA;
+    }
+    .alert.ok {
+      background: rgba(132, 225, 22, 0.12);
+      border: 1px solid rgba(132, 225, 22, 0.35);
+      color: #D9F99D;
+    }
+    .session-box {
+      display: none;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(29, 91, 255, 0.12);
+      border: 1px solid rgba(29, 91, 255, 0.35);
+      margin-bottom: 18px;
+    }
+    .session-box.show { display: block; }
+    .foot {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .foot a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .foot a:hover { text-decoration: underline; }
+    .note {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #64748B;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="brand" href="/">
+      <img src="/assets/whereismydr-mark.png" alt="WhereismyDr. logo">
+      <span>whereismyDr.</span>
+    </a>
+
+    <section class="card" aria-labelledby="admin-login-title">
+      <div class="pill">🛡️ Restricted Portal</div>
+      <h1 id="admin-login-title">Super Admin Sign In</h1>
+      <p class="sub">Authorized platform administrators only. Sign in with your administrator email and password to manage verifications, catalog, listings, and reviews.</p>
+
+      <div id="alert-box" class="alert" role="alert"></div>
+
+      <div id="active-session" class="session-box">
+        <div style="font-size:0.88rem;margin-bottom:10px" id="active-session-text"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="/admin/dashboard" class="btn btn-ghost" style="background:var(--blue);border-color:var(--blue);color:#fff">Open Admin Dashboard →</a>
+          <button type="button" class="btn btn-ghost" id="signout-btn">Sign Out</button>
+        </div>
+      </div>
+
+      <form id="admin-login-form" autocomplete="on" novalidate>
+        <div class="field">
+          <label for="admin-email">Administrator Email</label>
+          <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="Enter admin email" required>
+        </div>
+        <div class="field">
+          <label for="admin-password">Password</label>
+          <div class="input-wrap">
+            <input id="admin-password" class="has-toggle" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
+            <button type="button" class="toggle-pw" id="toggle-pw" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="btn" id="submit-btn">Sign In to Admin Panel →</button>
+      </form>
+
+      <div class="foot">
+        <a href="/">← Back to WhereismyDr.</a>
+        <a href="/login">Patient &amp; Clinic Sign In</a>
+      </div>
+    </section>
+
+    <div class="note">Protected by role-based access control • WhereismyDr. Platform</div>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('admin-login-form');
+      const emailEl = document.getElementById('admin-email');
+      const passEl = document.getElementById('admin-password');
+      const togglePw = document.getElementById('toggle-pw');
+      const submitBtn = document.getElementById('submit-btn');
+      const alertBox = document.getElementById('alert-box');
+      const sessionBox = document.getElementById('active-session');
+      const sessionText = document.getElementById('active-session-text');
+      const signoutBtn = document.getElementById('signout-btn');
+
+      function showAlert(msg, kind = 'err') {
+        alertBox.textContent = msg;
+        alertBox.className = 'alert show ' + kind;
+      }
+      function clearAlert() {
+        alertBox.className = 'alert';
+        alertBox.textContent = '';
+      }
+
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('loggedOut') === '1') {
+        showAlert('You have been signed out safely.', 'ok');
+      } else if (qs.get('required') === '1') {
+        showAlert('Please sign in with an administrator account to continue.', 'err');
+      }
+
+      togglePw.addEventListener('click', () => {
+        const show = passEl.type === 'password';
+        passEl.type = show ? 'text' : 'password';
+        togglePw.textContent = show ? 'Hide' : 'Show';
+        togglePw.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      });
+
+      signoutBtn.addEventListener('click', async () => {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        } catch {}
+        sessionBox.classList.remove('show');
+        showAlert('Signed out.', 'ok');
+      });
+
+      async function checkExistingSession() {
+        try {
+          const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json().catch(() => ({}));
+          const user = data.user || (data.email ? data : null);
+          if (user && user.role === 'admin') {
+            sessionText.textContent = `Signed in as ${user.name || 'Admin'} (${user.email}).`;
+            sessionBox.classList.add('show');
+          }
+        } catch {}
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const email = emailEl.value.trim();
+        const password = passEl.value;
+        if (!email || !password) {
+          showAlert('Enter both administrator email and password.');
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Signing in…';
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showAlert(data.message || data.error || 'Invalid administrator credentials.');
+            return;
+          }
+          const role = data.user?.role || data.role;
+          if (role !== 'admin') {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+            showAlert('Access denied. This login page is for Super Admin accounts only.');
+            return;
+          }
+          window.location.href = '/admin/dashboard';
+        } catch (err) {
+          showAlert('Unable to reach the server. Please try again.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Sign In to Admin Panel →';
+        }
+      });
+
+      checkExistingSession();
+    })();
+  </script>
+</body>
+</html>

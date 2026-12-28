@@ -78,7 +78,7 @@ h2{margin-top:22px}.card button{margin:4px 4px 0 0;width:auto}
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample patients. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="doctor">Doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>My OPD queue</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><p><b id="ctx"></b></p><div class="tabs"><button type="button" id="today">Today</button><button type="button" id="tomorrow">Tomorrow</button><input type="date" id="date" aria-label="Pick a date"></div>
 <div class="kpis" id="counts"></div><section class="spot" id="spot" aria-live="polite"></section>
@@ -143,7 +143,7 @@ async function act(steps,note){
  if(busy)return;busy=true;ver++;const n=seq;render();let ok=true;
  for(const[a,s]of steps){ok=await patch(a,s);if(!ok||n!==seq)break}
  busy=false;ver++;if(n!==seq)return;
- if(ok){render();say(note+(API?'':' Demo only.'))}else{say('That didn’t save. Check the queue before trying again.');await refresh();render()}
+ if(ok){render();say(note+'')}else{say('That didn’t save. Check the queue before trying again.');await refresh();render()}
 }
 function callNext(){
  const cur=by('in_consultation')[0],next=by('checked_in')[0];if(!next)return;

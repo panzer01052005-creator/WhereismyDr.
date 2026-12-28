@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In &amp; Panel Access — WhereismyDr.</title>
-  <meta name="description" content="Sign in with one-tap Phone OTP or email, or jump directly to Patient, Clinic, Provider, and Super Admin panels.">
+  <title>Sign In — WhereismyDr.</title>
+  <meta name="description" content="Sign in to your WhereismyDr. account to manage live queue tokens, appointments, saved doctors, Health Vault records, or your clinic desk.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
 <body>
   <div id="wmd-header"></div>
-  <main class="wmd-main" id="main-content" style="max-width:720px">
+  <main class="wmd-main" id="main-content" style="max-width:520px">
     <section class="wmd-card" style="padding:28px;margin-bottom:22px">
       <div id="session-bar" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--bg-soft, #F1F6FC);border:1px solid var(--border);margin-bottom:18px">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span class="badge badge-cyan" id="session-role-badge">GUEST MODE</span>
+          <span class="badge badge-cyan" id="session-role-badge">GUEST</span>
           <span id="session-status-text" style="font-size:0.9rem;font-weight:700">Checking session…</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -22,97 +22,36 @@
         </div>
       </div>
 
-      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST &amp; MULTI-PANEL SIGN IN</span>
-      <h1 style="margin:0 0 6px;font-size:1.7rem">Sign In or Switch Panel Role</h1>
-      <p style="margin:0 0 20px;color:var(--ink-muted)">Save prescriptions &amp; live tokens, manage clinic queues, or <a href="/explore" style="color:var(--blue);font-weight:700">keep browsing as a guest</a>.</p>
+      <span class="badge badge-live" style="margin-bottom:10px">✨ GUEST-FIRST ACCESS</span>
+      <h1 style="margin:0 0 6px;font-size:1.7rem">Sign In to WhereismyDr.</h1>
+      <p style="margin:0 0 20px;color:var(--ink-muted)">Sign in to hold queue spots, save doctors, and view Health Vault records — or <a href="/explore" style="color:var(--blue);font-weight:700">browse freely as a guest</a>.</p>
+
+      <div id="login-error" style="display:none;padding:10px 12px;border-radius:12px;margin-bottom:14px;background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.3);color:#B91C1C;font-size:0.88rem;font-weight:600" role="alert"></div>
 
       <div class="wmd-pills" id="auth-tabs" style="margin-bottom:18px">
-        <button type="button" class="wmd-pill active" data-t="otp">📱 Phone OTP</button>
-        <button type="button" class="wmd-pill" data-t="email">📧 Email &amp; Password</button>
+        <button type="button" class="wmd-pill active" data-t="email">📧 Email &amp; Password</button>
+        <button type="button" class="wmd-pill" data-t="otp">📱 Phone OTP</button>
       </div>
-
-      <!-- Phone OTP Panel -->
-      <form id="otp-panel" style="display:flex;flex-direction:column;gap:12px">
-        <div class="wmd-field"><label for="otp-phone">Mobile Number</label><input id="otp-phone" type="tel" class="wmd-input" value="+91 98110 12345" required></div>
-        <div id="otp-step-2" style="display:none">
-          <div class="badge badge-cyan" style="margin-bottom:8px" id="otp-demo-hint">Demo OTP: 4821</div>
-          <div class="wmd-field"><label for="otp-code">Enter 4-Digit OTP</label><input id="otp-code" class="wmd-input" value="4821" maxlength="6"></div>
-        </div>
-        <button type="submit" id="otp-btn" class="btn btn-primary btn-lg">Send 1-Tap OTP →</button>
-      </form>
 
       <!-- Email Panel -->
-      <form id="email-panel" style="display:none;flex-direction:column;gap:12px">
-        <div class="wmd-field"><label for="l-email">Email</label><input id="l-email" type="email" class="wmd-input" value="patient@whereismydoc.test" required></div>
-        <div class="wmd-field"><label for="l-pass">Password</label><input id="l-pass" type="password" class="wmd-input" value="Patient123!" required></div>
-        <button type="submit" class="btn btn-primary btn-lg">Sign In →</button>
+      <form id="email-panel" style="display:flex;flex-direction:column;gap:12px">
+        <div class="wmd-field"><label for="l-email">Email</label><input id="l-email" type="email" class="wmd-input" autocomplete="username" placeholder="you@example.com" required></div>
+        <div class="wmd-field"><label for="l-pass">Password</label><input id="l-pass" type="password" class="wmd-input" autocomplete="current-password" placeholder="Enter your password" required></div>
+        <button type="submit" id="email-btn" class="btn btn-primary btn-lg">Sign In →</button>
       </form>
 
-      <div style="margin:18px 0 10px;text-align:center;font-size:0.82rem;color:var(--ink-muted)">ONE-TAP DEMO ACCOUNTS BY PANEL ROLE</div>
-      <div class="wmd-pills" style="justify-content:center;gap:8px;margin-bottom:14px">
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('patient@whereismydoc.test','Patient123!','/dashboard')">💠 Patient Hub</button>
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('doctor@whereismydoc.test','Provider123!','/clinic-dashboard')">🩺 Doctor / Clinic Desk</button>
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('receptionist@whereismydoc.test','Provider123!','/clinic-dashboard')">🗂️ Receptionist</button>
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('solo@whereismydoc.test','Provider123!','/provider/dashboard')">🏥 Provider RBAC</button>
-        <button type="button" class="wmd-pill" onclick="window.demoLogin('admin@whereismydoc.test','Admin123!','/admin/dashboard')">🛡️ Super Admin</button>
-      </div>
-
-    </section>
-
-    <!-- All Panels Quick Directory -->
-    <section class="wmd-card" style="padding:24px">
-      <div style="margin-bottom:14px">
-        <span class="badge badge-cyan" style="margin-bottom:6px">ALL PANELS DIRECTORY</span>
-        <h2 style="margin:0;font-size:1.25rem">How to Access Every WhereismyDr. Panel</h2>
-        <p style="margin:4px 0 0;font-size:0.88rem;color:var(--ink-muted)">Tap any one-click login button above or jump straight to the workspace URLs below:</p>
-      </div>
-
-      <div class="grid-2" style="gap:12px">
-        <div class="wmd-card" style="padding:14px;box-shadow:none">
-          <strong style="display:block;margin-bottom:6px">1. Consumer &amp; Patient Panel</strong>
-          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>patient@whereismydoc.test</code> / <code>Patient123!</code></p>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
-            <a href="/explore" class="wmd-pill">Explore Map</a>
-            <a href="/dashboard" class="wmd-pill">Health Hub</a>
-            <a href="/track/active" class="wmd-pill">Live Queue</a>
-            <a href="/dashboard/records" class="wmd-pill">Health Vault</a>
-          </div>
+      <!-- Phone OTP Panel -->
+      <form id="otp-panel" style="display:none;flex-direction:column;gap:12px">
+        <div class="wmd-field"><label for="otp-phone">Mobile Number</label><input id="otp-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required></div>
+        <div id="otp-step-2" style="display:none">
+          <div class="wmd-field"><label for="otp-code">Enter Verification Code</label><input id="otp-code" class="wmd-input" inputmode="numeric" maxlength="6" placeholder="6-digit OTP"></div>
         </div>
+        <button type="submit" id="otp-btn" class="btn btn-primary btn-lg">Send OTP →</button>
+      </form>
 
-        <div class="wmd-card" style="padding:14px;box-shadow:none">
-          <strong style="display:block;margin-bottom:6px">2. Clinic Queue &amp; Doctor Desk</strong>
-          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>doctor@whereismydoc.test</code> or <code>receptionist@whereismydoc.test</code> / <code>Provider123!</code></p>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
-            <a href="/clinic-dashboard" class="wmd-pill">Live Queue Controller</a>
-            <a href="/clinic-dashboard/analytics" class="wmd-pill">Clinic Analytics</a>
-            <a href="/partner/register" class="wmd-pill">Partner Onboarding</a>
-          </div>
-        </div>
-
-        <div class="wmd-card" style="padding:14px;box-shadow:none">
-          <strong style="display:block;margin-bottom:6px">3. Full Facility / Doctor RBAC Portal</strong>
-          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>solo@whereismydoc.test</code> or <code>doctor@whereismydoc.test</code> / <code>Provider123!</code></p>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
-            <a href="/provider/dashboard" class="wmd-pill">Provider Overview</a>
-            <a href="/provider/reception" class="wmd-pill">Reception Desk</a>
-            <a href="/provider/doctor/queue" class="wmd-pill">Doctor Queue</a>
-            <a href="/provider/facility" class="wmd-pill">Facility Profile</a>
-            <a href="/provider/departments" class="wmd-pill">Departments</a>
-            <a href="/provider/staff" class="wmd-pill">Staff &amp; Roster</a>
-          </div>
-        </div>
-
-        <div class="wmd-card" style="padding:14px;box-shadow:none">
-          <strong style="display:block;margin-bottom:6px">4. Platform Super Admin Panel</strong>
-          <p style="margin:0 0 8px;font-size:0.82rem;color:var(--ink-muted)">Account: <code>admin@whereismydoc.test</code> / <code>Admin123!</code></p>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.84rem">
-            <a href="/admin/dashboard" class="wmd-pill">Admin Overview</a>
-            <a href="/admin/verifications" class="wmd-pill">Verifications</a>
-            <a href="/admin/catalog" class="wmd-pill">Master Catalog</a>
-            <a href="/admin/listings" class="wmd-pill">Listings &amp; Users</a>
-            <a href="/admin/reviews" class="wmd-pill">Review Moderation</a>
-          </div>
-        </div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:0.86rem;color:var(--ink-muted)">
+        <span>New clinic? <a href="/partner/register" style="color:var(--blue);font-weight:700">Partner Registration</a></span>
+        <a href="/admin/login" style="color:var(--ink-muted);font-weight:700;text-decoration:none">🛡️ Admin Portal →</a>
       </div>
     </section>
   </main>
@@ -123,6 +62,16 @@
     (function () {
       WMD.renderShell();
       let otpRequested = false;
+      const errBox = document.getElementById('login-error');
+
+      function showErr(msg) {
+        errBox.textContent = msg;
+        errBox.style.display = 'block';
+      }
+      function clearErr() {
+        errBox.textContent = '';
+        errBox.style.display = 'none';
+      }
 
       function panelUrlForRole(role) {
         if (role === 'admin') return '/admin/dashboard';
@@ -144,59 +93,69 @@
             openBtn.href = panelUrlForRole(boot.user.role);
             openBtn.style.display = 'inline-flex';
           } else {
-            badge.textContent = 'GUEST MODE';
+            badge.textContent = 'GUEST';
             badge.className = 'badge badge-cyan';
-            text.textContent = 'Not signed in — pick a panel account below or browse freely.';
+            text.textContent = 'Not signed in — enter your credentials below.';
             openBtn.style.display = 'none';
           }
         } catch {
-          badge.textContent = 'GUEST MODE';
+          badge.textContent = 'GUEST';
           text.textContent = 'Ready to sign in.';
           openBtn.style.display = 'none';
         }
       }
 
       if (new URLSearchParams(window.location.search).get('loggedOut') === '1') {
-        WMD.toast('Signed out cleanly!');
+        WMD.toast('Signed out cleanly.');
       }
-
-      window.demoLogin = async function (email, password, dest) {
-        try {
-          const res = await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
-          WMD.toast('Signed in cleanly!');
-          window.location.href = dest || panelUrlForRole(res.user?.role || res.role);
-        } catch (err) {
-          WMD.toast(err.message);
-        }
-      };
 
       document.getElementById('auth-tabs').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-t]');
         if (!b) return;
+        clearErr();
         const isOtp = b.dataset.t === 'otp';
         document.querySelectorAll('#auth-tabs button').forEach((x) => x.classList.toggle('active', x === b));
         document.getElementById('otp-panel').style.display = isOtp ? 'flex' : 'none';
         document.getElementById('email-panel').style.display = isOtp ? 'none' : 'flex';
       });
 
-      document.getElementById('otp-panel').addEventListener('submit', async (e) => {
+      document.getElementById('email-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!otpRequested) {
-          const res = await WMD.api('/api/wmd/auth/otp-request', { method: 'POST', body: { phone: document.getElementById('otp-phone').value } });
-          document.getElementById('otp-step-2').style.display = 'block';
-          document.getElementById('otp-demo-hint').textContent = res.message;
-          document.getElementById('otp-btn').textContent = 'Verify OTP & Sign In →';
-          otpRequested = true;
-        } else {
-          await window.demoLogin('patient@whereismydoc.test', 'Patient123!', '/dashboard');
+        clearErr();
+        const btn = document.getElementById('email-btn');
+        btn.disabled = true;
+        btn.textContent = 'Signing in…';
+        try {
+          const email = document.getElementById('l-email').value.trim();
+          const password = document.getElementById('l-pass').value;
+          const res = await WMD.api('/api/auth/login', { method: 'POST', body: { email, password } });
+          window.location.href = panelUrlForRole(res.user?.role || res.role);
+        } catch (err) {
+          showErr(err.message || 'Email or password is incorrect.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In →';
         }
       });
 
-      document.getElementById('email-panel').addEventListener('submit', (e) => {
+      document.getElementById('otp-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const email = document.getElementById('l-email').value;
-        const pass = document.getElementById('l-pass').value;
-        window.demoLogin(email, pass);
+        clearErr();
+        const phone = document.getElementById('otp-phone').value.trim();
+        try {
+          if (!otpRequested) {
+            await WMD.api('/api/auth/otp/send', { method: 'POST', body: { identifier: phone } });
+            document.getElementById('otp-step-2').style.display = 'block';
+            document.getElementById('otp-btn').textContent = 'Verify OTP & Sign In →';
+            otpRequested = true;
+          } else {
+            const otp = document.getElementById('otp-code').value.trim();
+            const res = await WMD.api('/api/auth/otp/verify', { method: 'POST', body: { identifier: phone, otp } });
+            window.location.href = panelUrlForRole(res.user?.role || res.role);
+          }
+        } catch (err) {
+          showErr(err.message || 'OTP verification is unavailable right now. Please sign in with email and password.');
+        }
       });
 
       refreshSessionBar();

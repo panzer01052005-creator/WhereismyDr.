@@ -70,7 +70,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px s
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with a sample profile. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="doctor">Doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>My doctor profile</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><section class="ver" id="ver"><b id="vtitle"></b><p id="vinfo"></p><label for="licpdf">Re-upload license document (PDF, up to 5 MB)</label><input id="licpdf" type="file" accept="application/pdf"></section>
 <form id="f" class="card" novalidate><div id="av" class="av"></div><label for="photo">Photo (JPG or PNG, up to 2 MB)</label><input id="photo" type="file" accept="image/jpeg,image/png">
@@ -160,7 +160,7 @@ async function save(body,sensitive){
  saving=false;
  if(!ok){setDirty(true);return say('We couldn’t save. Your changes are still here.')}
  Object.assign(me,body);if(sensitive&&me.verificationStatus!=='pending')me.verificationStatus='reverification';if(photoData&&!failed.includes('photo'))me.photo=photoData;
- fill();say((failed.length?`Details saved, but your ${failed.join(' and ')} didn’t upload. Choose it again.`:'Profile saved.')+(sensitive?' Sent for re-verification.':'')+(API?'':' Demo only.'));
+ fill();say((failed.length?`Details saved, but your ${failed.join(' and ')} didn’t upload. Choose it again.`:'Profile saved.')+(sensitive?' Sent for re-verification.':'')+'');
 }
 $('#f').onsubmit=e=>{
  e.preventDefault();if(saving||!me)return;const v=i=>$('#'+i).value.trim(),bad=(i,m)=>{say(m);$('#'+i).focus()};

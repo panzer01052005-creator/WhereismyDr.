@@ -46,7 +46,17 @@ const storage = multer.diskStorage({
     cb(null, `wmd-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
   }
 });
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
+const allowedUploadMimes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+const allowedUploadExts = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp']);
+const upload = multer({
+  storage,
+  limits: { fileSize: 4 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (allowedUploadMimes.has(file.mimetype) && allowedUploadExts.has(ext)) return cb(null, true);
+    cb(new Error('File type not allowed'));
+  }
+});
 
 const SPECIALTY_CATEGORY_MAP = {
   'general-medicine': 'Everyday Care',
@@ -1068,17 +1078,10 @@ router.get('/dashboard', async (req, res) => {
     const docByDf = new Map(doctors.filter((d) => d.doctorFacilityId).map((d) => [d.doctorFacilityId, d]));
     const docById = new Map(doctors.map((d) => [d.id, d]));
 
-    let apptFilter = {};
-    if (user) {
-      apptFilter = { patientId: user._id };
-    } else {
-      const exts = await BookingExtension.find({ guestKey: gk }).select('appointmentId').lean();
-      const guestIds = exts.map((e) => e.appointmentId);
-      const demoPatient = await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean();
-      apptFilter = guestIds.length
-        ? { _id: { $in: guestIds } }
-        : (demoPatient ? { patientId: demoPatient._id } : { _id: null });
+    if (!user) {
+      return res.status(401).json({ error: 'Sign in required.' });
     }
+    const apptFilter = { patientId: user._id };
 
     const appts = await Appointment.find(apptFilter).sort({ createdAt: -1 }).limit(20).lean();
     const extList = await BookingExtension.find({ appointmentId: { $in: appts.map((a) => a._id) } }).lean();
@@ -1109,7 +1112,7 @@ router.get('/dashboard', async (req, res) => {
 
     const spotlight = formattedAppts.find((a) => ['confirmed', 'checked_in', 'in_consultation'].includes(a.status)) || null;
 
-    const ownerFilter = user ? { userId: user._id } : { $or: [{ guestKey: gk }, { userId: (await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean())?._id }] };
+    const ownerFilter = { userId: user._id };
     const savedRaw = await SavedItem.find(ownerFilter).lean();
     const savedDoctors = savedRaw
       .map((s) => {
@@ -1121,17 +1124,8 @@ router.get('/dashboard', async (req, res) => {
     const records = await HealthRecord.find(ownerFilter).sort({ recordDate: -1, createdAt: -1 }).lean();
 
     res.json({
-      isAuthenticated: Boolean(user),
-      user: user || {
-        name: 'Aarav Sharma (Preview)',
-        email: 'patient@whereismydoc.test',
-        phone: '+91 98110 12345',
-        city: 'Meerut',
-        familyMembers: [
-          { name: 'Sunita Sharma (Mom)', relation: 'Mother', age: 52, gender: 'female' },
-          { name: 'Raghav Sharma (Brother)', relation: 'Brother', age: 19, gender: 'male' }
-        ]
-      },
+      isAuthenticated: true,
+      user,
       spotlight,
       appointments: formattedAppts,
       savedDoctors,
@@ -1184,9 +1178,8 @@ router.post('/saved', async (req, res) => {
 router.get('/records', async (req, res) => {
   try {
     const user = await resolveCurrentUser(req);
-    const gk = getGuestKey(req, res);
-    const demoUser = !user ? await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean() : null;
-    const filter = user ? { userId: user._id } : { $or: [{ guestKey: gk }, ...(demoUser ? [{ userId: demoUser._id }] : [])] };
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    const filter = { userId: user._id };
     if (req.query.category && req.query.category !== 'all') filter.category = req.query.category;
     const records = await HealthRecord.find(filter).sort({ createdAt: -1 }).lean();
     res.json({ records });
@@ -1198,12 +1191,12 @@ router.get('/records', async (req, res) => {
 router.post('/records', upload.single('file'), async (req, res) => {
   try {
     const user = await resolveCurrentUser(req);
-    const gk = getGuestKey(req, res);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
     const { title, category = 'prescription', doctorName = '', facilityName = '', recordDate = todayISO(0), notes = '' } = req.body || {};
     if (!title) return res.status(400).json({ error: 'Record title is required' });
 
     const record = await HealthRecord.create({
-      ...(user ? { userId: user._id } : { guestKey: gk }),
+      userId: user._id,
       title: String(title).trim(),
       category,
       doctorName: doctorName || 'Self-Uploaded',
@@ -1221,11 +1214,13 @@ router.post('/records', upload.single('file'), async (req, res) => {
 
 router.post('/records/:id/share', async (req, res) => {
   try {
+    const user = await resolveCurrentUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid record id' });
-    const token = crypto.randomBytes(10).toString('hex');
+    const token = crypto.randomBytes(12).toString('hex');
     const expiresAt = new Date(Date.now() + 24 * 3600 * 1000);
-    const rec = await HealthRecord.findByIdAndUpdate(
-      req.params.id,
+    const rec = await HealthRecord.findOneAndUpdate(
+      { _id: req.params.id, userId: user._id },
       { $set: { shareToken: token, shareExpiresAt: expiresAt } },
       { new: true }
     ).lean();
@@ -1239,7 +1234,9 @@ router.post('/records/:id/share', async (req, res) => {
 router.get('/records/shared/:token', async (req, res) => {
   try {
     const rec = await HealthRecord.findOne({ shareToken: req.params.token }).lean();
-    if (!rec) return res.status(404).json({ error: 'Share link expired or invalid' });
+    if (!rec || (rec.shareExpiresAt && new Date(rec.shareExpiresAt).getTime() < Date.now())) {
+      return res.status(404).json({ error: 'Share link expired or invalid' });
+    }
     res.json({ sharedRecord: { title: rec.title, category: rec.category, doctorName: rec.doctorName, facilityName: rec.facilityName, recordDate: rec.recordDate, notes: rec.notes, expiresAt: rec.shareExpiresAt } });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1248,8 +1245,10 @@ router.get('/records/shared/:token', async (req, res) => {
 
 router.delete('/records/:id', async (req, res) => {
   try {
+    const user = await resolveCurrentUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid record id' });
-    await HealthRecord.deleteOne({ _id: req.params.id });
+    await HealthRecord.deleteOne({ _id: req.params.id, userId: user._id });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1293,13 +1292,13 @@ router.post('/user/preferences', async (req, res) => {
   }
 });
 
-// QUICK OTP DEMO HELPERS
+// OTP request (disabled until SMS/WhatsApp provider is configured)
 router.post('/auth/otp-request', async (req, res) => {
   const { phone = '' } = req.body || {};
   if (!phone || String(phone).replace(/\D/g, '').length < 10) {
     return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
   }
-  res.json({ ok: true, otpSent: true, demoOtp: '4821', message: 'OTP dispatched via SMS & WhatsApp (Demo OTP: 4821)' });
+  res.status(501).json({ ok: false, error: 'SMS/WhatsApp OTP delivery is not configured yet. Please sign in with email and password.' });
 });
 
 // PARTNER ONBOARDING & CLINIC LIVE QUEUE PORTAL
@@ -1357,6 +1356,22 @@ router.get('/partners/status/:code', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+async function requireClinicStaff(req, res, next) {
+  try {
+    const user = await resolveCurrentUser(req);
+    if (!user) return res.status(401).json({ error: 'Sign in required.' });
+    if (!['doctor', 'solo_doctor', 'facility_admin', 'receptionist', 'admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'Clinic staff access required.' });
+    }
+    req.currentUser = user;
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+router.use('/clinic', requireClinicStaff);
 
 router.get('/clinic/queue', async (req, res) => {
   try {
@@ -1457,10 +1472,8 @@ router.post('/clinic/queue/walkin', async (req, res) => {
 
     const today = todayISO(0);
     const nextToken = await allocateNextToken(doc.doctorFacilityId, today, (doc.servingToken || 11) + 1);
-    const demoPatient = await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean();
-
     const appt = await Appointment.create({
-      patientId: demoPatient?._id || new mongoose.Types.ObjectId(),
+      patientId: req.currentUser?._id || new mongoose.Types.ObjectId(),
       doctorFacilityId: doc.doctorFacilityId,
       appointmentDate: today,
       timeSlot: 'Walk-In',

@@ -653,20 +653,10 @@ router.patch('/auth/me', (req, res) => {
   res.json({ ...u, user: u, previewMode: true });
 });
 
-router.post('/auth/login', (req, res) => {
-  const s = getStore();
-  const raw = String(req.body?.email || req.body?.phone || req.body?.identifier || 'patient@whereismydoc.test').trim().toLowerCase();
-  const users = getDemoUsers(s);
-  let user = users[raw] || (s.registeredUsers && s.registeredUsers[raw]);
-  if (!user) {
-    if (raw.includes('admin')) user = users['admin@whereismydoc.test'];
-    else if (raw.includes('recep') || raw.includes('desk')) user = users['receptionist@whereismydoc.test'];
-    else if (raw.includes('solo')) user = users['solo@whereismydoc.test'];
-    else if (raw.includes('doc')) user = users['doctor@whereismydoc.test'];
-    else user = users['patient@whereismydoc.test'];
-  }
-  setPreviewCookie(res, req, user.email);
-  res.json({ role: user.role, user, previewMode: true });
+router.post('/auth/login', (_req, res) => {
+  return res.status(503).json({
+    error: 'Database is not configured for authentication. Connect MONGODB_URI in environment variables.'
+  });
 });
 
 router.post('/auth/register', (req, res) => {
@@ -689,10 +679,8 @@ router.post('/auth/register', (req, res) => {
   res.status(201).json({ user: newUser, previewMode: true });
 });
 
-router.post('/auth/otp/request', (req, res) => {
-  const id = req.body?.phone || req.body?.email || req.body?.identifier || '';
-  if (!id) return res.status(400).json({ error: 'Phone or email is required' });
-  res.json({ ok: true, otpSent: true, demoOtp: '4821', message: 'Demo OTP dispatched (Use 4821)' });
+router.post('/auth/otp/request', (_req, res) => {
+  res.status(501).json({ ok: false, error: 'OTP delivery is not configured yet.' });
 });
 
 router.post('/auth/otp/verify', (req, res) => {
@@ -960,7 +948,7 @@ router.post('/wmd/user/preferences', (req, res) => {
   res.json({ ok: true, user: s.user });
 });
 
-router.post('/wmd/auth/otp-request', (_req, res) => res.json({ ok: true, otpSent: true, demoOtp: '4821', message: 'OTP dispatched (Demo OTP: 4821)' }));
+router.post('/wmd/auth/otp-request', (_req, res) => res.status(501).json({ ok: false, error: 'OTP delivery is not configured yet.' }));
 
 router.post('/wmd/partners/apply', (req, res) => {
   const s = getStore();
@@ -974,6 +962,15 @@ router.get('/wmd/partners/status/:code', (req, res) => {
   const app = getStore().partners.find((p) => p.trackingCode === req.params.code);
   if (!app) return res.status(404).json({ error: 'Application tracking code not found' });
   res.json({ application: app });
+});
+
+router.use('/wmd/clinic', (req, res, next) => {
+  const u = resolvePreviewUser(req, getStore());
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
+  if (!['doctor', 'solo_doctor', 'facility_admin', 'receptionist', 'admin'].includes(u.role)) {
+    return res.status(403).json({ error: 'Clinic staff access required.' });
+  }
+  next();
 });
 
 router.get('/wmd/clinic/queue', (req, res) => {
@@ -1393,6 +1390,13 @@ function logAdminActivity(a, type, title, detail) {
   a.activity.unshift({ type, title, detail, time: new Date().toISOString() });
   if (a.activity.length > 20) a.activity.length = 20;
 }
+
+router.use('/admin', (req, res, next) => {
+  const u = resolvePreviewUser(req, getStore());
+  if (!u) return res.status(401).json({ message: 'Sign in required.' });
+  if (u.role !== 'admin') return res.status(403).json({ message: 'Admin access required.' });
+  next();
+});
 
 router.get('/admin/dashboard', (_req, res) => {
   const s = getStore();

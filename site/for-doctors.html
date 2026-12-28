@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>For Doctors &amp; Clinics — Partner With WhereismyDr.</title>
-  <meta name="description" content="Less waiting room chaos. Fewer no-shows. More local patients. Try our interactive 1-tap receptionist queue controller demo.">
+  <meta name="description" content="Less waiting room chaos. Fewer no-shows. More local patients. See how our 1-tap receptionist queue controller works.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
@@ -24,27 +24,27 @@
       </div>
     </section>
 
-    <!-- Interactive Demo Preview -->
+    <!-- Interactive Queue Preview -->
     <section class="wmd-card" style="margin-bottom:28px;border:2px solid var(--cyan)">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
         <div>
           <span class="badge badge-live">⚡ INTERACTIVE PREVIEW</span>
           <h2 style="margin:6px 0 0;font-size:1.3rem">Try Receptionist 1-Tap Queue Control</h2>
         </div>
-        <span id="demo-status-pill" class="badge badge-live">🟢 Clinic Open</span>
+        <span id="preview-status-pill" class="badge badge-live">🟢 Clinic Open</span>
       </div>
       <div class="grid-3" style="align-items:center">
         <div class="wmd-glass-card" style="text-align:center">
           <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">NOW SERVING</div>
-          <div id="demo-tok" style="font-size:2.4rem;font-weight:800;color:var(--blue)">#11</div>
-          <div id="demo-wait" style="font-size:0.84rem;color:var(--ink-muted)">3 patients waiting</div>
+          <div id="preview-tok" style="font-size:2.4rem;font-weight:800;color:var(--blue)">#11</div>
+          <div id="preview-wait" style="font-size:0.84rem;color:var(--ink-muted)">3 patients waiting</div>
         </div>
         <div>
-          <button type="button" id="demo-next-btn" class="btn-giant-next">Call Next Patient →</button>
+          <button type="button" id="preview-next-btn" class="btn-giant-next">Call Next Patient →</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('demo-status-pill').textContent='☕ Doctor on Short Break (15m)';document.getElementById('demo-status-pill').className='badge badge-amber'">Toggle 15m Short Break</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('demo-status-pill').textContent='🟢 Clinic Open';document.getElementById('demo-status-pill').className='badge badge-live'">Resume Open Queue</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('preview-status-pill').textContent='☕ Doctor on Short Break (15m)';document.getElementById('preview-status-pill').className='badge badge-amber'">Toggle 15m Short Break</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('preview-status-pill').textContent='🟢 Clinic Open';document.getElementById('preview-status-pill').className='badge badge-live'">Resume Open Queue</button>
         </div>
       </div>
     </section>
@@ -71,10 +71,10 @@
     (function () {
       WMD.renderShell();
       let tok = 11;
-      document.getElementById('demo-next-btn').onclick = () => {
+      document.getElementById('preview-next-btn').onclick = () => {
         tok += 1;
-        document.getElementById('demo-tok').textContent = '#' + tok;
-        WMD.toast(`Called Token #${tok} in interactive demo`);
+        document.getElementById('preview-tok').textContent = '#' + tok;
+        WMD.toast(`Called Token #${tok} in queue preview`);
       };
     })();
   </script>

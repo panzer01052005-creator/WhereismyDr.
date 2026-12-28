@@ -61,7 +61,14 @@
 
       async function load() {
         const qs = cat === 'all' ? '' : `?category=${encodeURIComponent(cat)}`;
-        const { records } = await WMD.api('/api/wmd/records' + qs);
+        let records = [];
+        try {
+          const res = await WMD.api('/api/wmd/records' + qs);
+          records = res.records || [];
+        } catch (err) {
+          wrap.innerHTML = WMD.emptyState('🔐', 'Sign in to open your Health Vault', err.message || 'Your encrypted prescriptions, lab reports, and bills require sign-in.', 'Sign In', '/login');
+          return;
+        }
         if (!records.length) {
           wrap.innerHTML = WMD.emptyState('🔐', 'Your Health Vault is clean & empty', 'Tap + Upload / Add Record to store prescriptions, lab reports, or medical bills.', 'Add First Record', '#');
           return;

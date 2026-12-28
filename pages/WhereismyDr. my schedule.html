@@ -75,7 +75,7 @@ h2{margin-top:22px}.card button{margin:4px 4px 0 0;width:auto}
 <select id="fac" aria-label="Active facility"></select><span class="badge" id="type"></span><span class="badge" id="ver"></span>
 <div class="end"><details><summary id="bell">🔔 0</summary><div id="alerts"></div></details><button type="button" id="theme" aria-label="Switch light or dark mode">🌓</button><details><summary id="acct">Account</summary><div><button type="button" id="logout">Log out</button></div></details><button type="button" id="logout-top" onclick="logout()" style="color:#b3152f;border-color:#fecaca;font-weight:700">🚪 Log out</button></div></div>
 <main>
-<div id="demo" class="warnbox">Demo with sample schedules. View as <select id="role" aria-label="Demo role"><option value="solo">Solo doctor</option><option value="doctor">Doctor</option><option value="admin">Facility admin</option><option value="receptionist">Receptionist</option></select></div>
+<div id="demo" class="warnbox" hidden></div>
 <h1>My schedule, slots and fees</h1><p id="msg" role="status"></p><div id="notice" class="warnbox" hidden></div>
 <div id="page" hidden><div class="ctx" id="ctx"></div>
 <form id="f" novalidate><section class="card"><h2>Fee and slots</h2><label for="fee">Consultation fee (₹)</label><input id="fee" type="number" min="0"><label for="dur">Slot length</label><select id="dur"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select><label for="max">Patients per slot</label><input id="max" type="number" min="1" max="20"><small>Changes apply to future unbooked slots. Confirmed visits keep their fee.</small></section>
@@ -179,7 +179,7 @@ $('#leave').onclick=async()=>{
  const pre=await send('POST','/api/doctors/me/leaves',{...body,dryRun:true});$('#leave').disabled=false;if(n!==seq)return;
  const count=API?pre.data.affected:facId==='s1'?3:0;
  if(!pre.ok||count===undefined)return say('We couldn’t count the affected bookings, so no leave was added.');
- ask('Confirm leave',[el('p',count?`${count} confirmed booking(s) are affected. Those patients will be notified.`:'No confirmed bookings are affected.')],'Confirm leave',async()=>{const r=await send('POST','/api/doctors/me/leaves',body);if(!r.ok)return warn(r.data.message||'We couldn’t add it. Check the list before trying again.');leaves.push({...body,id:(r.data.leave||r.data).id||'v'+Date.now()});drawLeaves();['from','to','h1','h2','why'].forEach(i=>$('#'+i).value='');say('Leave added.'+(API?'':' Demo only.'));return true});
+ ask('Confirm leave',[el('p',count?`${count} confirmed booking(s) are affected. Those patients will be notified.`:'No confirmed bookings are affected.')],'Confirm leave',async()=>{const r=await send('POST','/api/doctors/me/leaves',body);if(!r.ok)return warn(r.data.message||'We couldn’t add it. Check the list before trying again.');leaves.push({...body,id:(r.data.leave||r.data).id||'v'+Date.now()});drawLeaves();['from','to','h1','h2','why'].forEach(i=>$('#'+i).value='');say('Leave added.'+'');return true});
 };
 function fill(){
  $('#fee').value=saved.fee??'';$('#dur').value=saved.slotDuration||15;$('#max').value=saved.maxPerSlot||1;
@@ -206,7 +206,7 @@ $('#f').onsubmit=async e=>{
  const body={fee:+fee,slotDuration:+$('#dur').value,maxPerSlot:max,shifts:DAYS.flatMap(day=>week[day].off?[]:week[day].map(s=>({day,start:s.start,end:s.end})))},n=seq;
  busy=true;$('#fac').disabled=true;setDirty(true);say('Saving…');const r=await send('PUT','/api/doctors/me/schedule?facilityId='+encodeURIComponent(facId),body);busy=false;$('#fac').disabled=false;if(n!==seq)return;
  if(!r.ok){setDirty(true);return say(r.data.message||(r.status===409?'A shift clashes with another facility.':'We couldn’t save. Your changes are still here.'))}
- Object.assign(saved,body);if(!API)Object.assign(demoStore[facId]||(demoStore[facId]={}),body);fill();say('Schedule and fee saved.'+(API?'':' Demo only.'));
+ Object.assign(saved,body);if(!API)Object.assign(demoStore[facId]||(demoStore[facId]={}),body);fill();say('Schedule and fee saved.'+'');
 };
 $('#fac').onchange=()=>{const next=$('#fac').value;if(!dirty)return load();$('#fac').value=facId;ask('Discard unsaved changes?',[el('p','Switching facility will lose them.')],'Discard and switch',()=>{$('#fac').value=next;dirty=false;setTimeout(load);return true})};
 $('#role').onchange=load;

@@ -42,9 +42,13 @@
       let docs = [];
 
       async function load() {
-        const dash = await WMD.api('/api/wmd/dashboard');
-        docs = dash.savedDoctors || [];
-        render();
+        try {
+          const dash = await WMD.api('/api/wmd/dashboard');
+          docs = dash.savedDoctors || [];
+          render();
+        } catch (err) {
+          wrap.innerHTML = WMD.emptyState('❤️', 'Sign in to view saved doctors', err.message || 'Bookmark trusted doctors to watch their live wait times here.', 'Sign In', '/login');
+        }
       }
 
       function render() {

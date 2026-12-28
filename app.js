@@ -6,9 +6,9 @@ const profileDialog = document.querySelector("#profile-dialog");
 const bookingDialog = document.querySelector("#booking-dialog");
 
 const doctorProfiles = {
-  aanya: { name: "Dr. Aanya Mehta", specialty: "Dermatology", focus: "Skin, hair & wellness", location: "Meerut", experience: "Demo profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=700&q=80" },
-  rohan: { name: "Dr. Rohan Kapoor", specialty: "Cardiology", focus: "Heart & cardiovascular care", location: "Meerut", experience: "Demo profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=700&q=80" },
-  sara: { name: "Dr. Sara Khan", specialty: "Dental care", focus: "Family & cosmetic dentistry", location: "Meerut", experience: "Demo profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=700&q=80" }
+  aanya: { name: "Dr. Aanya Mehta", specialty: "Dermatology", focus: "Skin, hair & wellness", location: "Meerut", experience: "Sample profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=700&q=80" },
+  rohan: { name: "Dr. Rohan Kapoor", specialty: "Cardiology", focus: "Heart & cardiovascular care", location: "Meerut", experience: "Sample profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=700&q=80" },
+  sara: { name: "Dr. Sara Khan", specialty: "Dental care", focus: "Family & cosmetic dentistry", location: "Meerut", experience: "Sample profile — experience to be verified", about: "A sample profile for the WhereismyDr. homepage. Replace this content with verified qualifications, clinic details, services and availability from your doctor database.", image: "https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=700&q=80" }
 };
 
 function filterDoctors(query = searchInput.value, location = locationInput.value) {
@@ -86,7 +86,7 @@ document.querySelector("#booking-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   const feedback = document.querySelector("#form-feedback");
-  feedback.textContent = "Demo only: your details have not been sent. Connect an appointment API to enable real booking.";
+  feedback.textContent = "Your details have not been sent. Please book through /book.";
   feedback.classList.add("visible");
   event.currentTarget.reset();
 });
