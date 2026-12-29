@@ -44,7 +44,8 @@
 
       async function load() {
         wrap.innerHTML = WMD.skeletonCards(2);
-        const { facilities } = await WMD.api(`/api/wmd/facilities?category=${tab}&emergencyOnly=true`);
+        const qs = WMD.appendGeoParams(new URLSearchParams({ category: tab, emergencyOnly: 'true' }));
+        const { facilities } = await WMD.api('/api/wmd/facilities?' + qs.toString());
         if (!facilities.length) {
           wrap.innerHTML = WMD.emptyState('🚨', 'No urgent centers found in radius', 'Dial 112 immediately for ambulance dispatch.', 'Call 112', 'tel:112');
           return;
@@ -74,7 +75,8 @@
         if (!b) return;
         tab = b.dataset.tab;
         document.querySelectorAll('#er-tabs button[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
-        load();
+        window.addEventListener('wmd:location-changed', load);
+      load();
       });
 
       load();

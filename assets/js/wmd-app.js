@@ -30,17 +30,101 @@
     WMD.applyTheme(WMD.getTheme() === 'dark' ? 'light' : 'dark');
   };
 
+  WMD.LOCATION_PRESETS = [
+    { city: 'Meerut', area: 'Saket & Shastri Nagar', lat: 28.9845, lng: 77.7064 },
+    { city: 'Meerut', area: 'Ganga Nagar & NH-58', lat: 28.9990, lng: 77.7420 },
+    { city: 'Delhi NCR', area: 'Hauz Khas & Green Park', lat: 28.5494, lng: 77.2001 },
+    { city: 'Bengaluru', area: 'Indiranagar & Koramangala', lat: 12.9716, lng: 77.5946 },
+    { city: 'Mumbai', area: 'Bandra West & Khar', lat: 19.0596, lng: 72.8295 }
+  ];
+
+  function inferCoords(loc) {
+    if (Number.isFinite(Number(loc?.lat)) && Number.isFinite(Number(loc?.lng))) {
+      return { lat: Number(loc.lat), lng: Number(loc.lng) };
+    }
+    const cityKey = String(loc?.city || '').toLowerCase();
+    const match = WMD.LOCATION_PRESETS.find((p) => p.city.toLowerCase() === cityKey);
+    return match ? { lat: match.lat, lng: match.lng } : { lat: 28.9845, lng: 77.7064 };
+  }
+
   WMD.getLocation = function () {
-    const def = { city: 'Meerut', area: 'Saket & Shastri Nagar', mode: 'auto' };
+    const def = { city: 'Meerut', area: 'Saket & Shastri Nagar', lat: 28.9845, lng: 77.7064, mode: 'preset' };
     const loc = safeParse(localStorage.getItem('wmd_location'), def);
-    return loc && typeof loc === 'object' && loc.city ? loc : def;
+    if (!loc || typeof loc !== 'object' || !loc.city) return def;
+    const coords = inferCoords(loc);
+    return { ...loc, lat: coords.lat, lng: coords.lng };
   };
 
   WMD.setLocation = function (loc) {
-    localStorage.setItem('wmd_location', JSON.stringify(loc));
+    const coords = inferCoords(loc);
+    const normalized = { ...loc, lat: coords.lat, lng: coords.lng };
+    localStorage.setItem('wmd_location', JSON.stringify(normalized));
     const el = document.getElementById('wmd-loc-label');
-    if (el) el.textContent = `${loc.city} • ${loc.area}`;
-    window.dispatchEvent(new CustomEvent('wmd:location-changed', { detail: loc }));
+    if (el) el.textContent = `${normalized.city} • ${normalized.area}`;
+    window.dispatchEvent(new CustomEvent('wmd:location-changed', { detail: normalized }));
+    return normalized;
+  };
+
+  WMD.appendGeoParams = function (qs) {
+    const loc = WMD.getLocation();
+    if (Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
+      qs.set('lat', String(loc.lat));
+      qs.set('lng', String(loc.lng));
+    }
+    return qs;
+  };
+
+  WMD.detectGpsLocation = function (opts = {}) {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        const msg = 'GPS is not supported in this browser — choose a city manually.';
+        WMD.toast(msg);
+        if (typeof opts.onError === 'function') opts.onError(new Error(msg));
+        return reject(new Error(msg));
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          const accuracy = Math.round(pos.coords.accuracy || 0);
+          let loc = WMD.setLocation({
+            city: 'GPS Live',
+            area: `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+            lat,
+            lng,
+            accuracy,
+            mode: 'gps'
+          });
+          WMD.toast(accuracy ? `GPS locked (±${accuracy}m)` : 'Live GPS location locked');
+          try {
+            const geo = await WMD.api(`/api/wmd/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+            if (geo && geo.city) {
+              loc = WMD.setLocation({
+                city: geo.city,
+                area: geo.area || 'Current Area',
+                lat,
+                lng,
+                accuracy,
+                mode: 'gps'
+              });
+            }
+          } catch {}
+          if (typeof opts.onDone === 'function') opts.onDone(loc);
+          resolve(loc);
+        },
+        (err) => {
+          const msg = err && err.code === 1
+            ? 'Location permission denied — allow GPS or pick a city manually.'
+            : (err && err.code === 3
+              ? 'GPS timed out — pick a city manually or retry.'
+              : 'Could not detect GPS location — pick a city manually.');
+          WMD.toast(msg);
+          if (typeof opts.onError === 'function') opts.onError(new Error(msg));
+          reject(new Error(msg));
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    });
   };
 
   WMD.getCompareList = function () {
@@ -225,13 +309,7 @@
   WMD.openLocationModal = function () {
     document.querySelectorAll('#wmd-loc-modal').forEach((m) => m.remove());
     const current = WMD.getLocation();
-    const presets = [
-      { city: 'Meerut', area: 'Saket & Shastri Nagar' },
-      { city: 'Meerut', area: 'Ganga Nagar & NH-58' },
-      { city: 'Delhi NCR', area: 'Hauz Khas & Green Park' },
-      { city: 'Bengaluru', area: 'Indiranagar & Koramangala' },
-      { city: 'Mumbai', area: 'Bandra West & Khar' }
-    ];
+    const presets = WMD.LOCATION_PRESETS;
     const modal = document.createElement('div');
     modal.id = 'wmd-loc-modal';
     modal.className = 'wmd-modal-backdrop';
@@ -241,36 +319,31 @@
           <h2 id="loc-modal-title" style="margin:0;font-size:1.25rem;font-weight:800">📍 Choose Your Care Radius</h2>
           <button type="button" class="wmd-icon-btn" aria-label="Close" onclick="document.getElementById('wmd-loc-modal').remove()">✕</button>
         </div>
-        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px" id="wmd-gps-btn">🎯 Auto-Detect Using GPS</button>
+        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:10px" id="wmd-gps-btn">🎯 Auto-Detect Using Live GPS</button>
+        <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:12px;text-align:center">
+          ${current.mode === 'gps' ? `Active GPS: ${current.lat.toFixed(4)}, ${current.lng.toFixed(4)}${current.accuracy ? ` (±${current.accuracy}m)` : ''}` : 'Uses your device GPS to sort nearby doctors & clinics by real distance.'}
+        </div>
         <p style="margin:0 0 10px;font-size:0.84rem;color:var(--ink-muted)">Or pick a neighborhood hub:</p>
         <div style="display:flex;flex-direction:column;gap:8px">
           ${presets.map((p) => `
-            <button type="button" class="wmd-pill ${current.area === p.area ? 'active' : ''}" style="justify-content:space-between;padding:12px 14px;border-radius:12px" onclick="WMD.setLocation({city:'${p.city}',area:'${p.area}',mode:'manual'});document.getElementById('wmd-loc-modal').remove();WMD.toast('Location updated to ${p.city} • ${p.area}')">
+            <button type="button" class="wmd-pill ${current.area === p.area && current.mode !== 'gps' ? 'active' : ''}" style="justify-content:space-between;padding:12px 14px;border-radius:12px" onclick="WMD.setLocation({city:'${p.city}',area:'${p.area}',lat:${p.lat},lng:${p.lng},mode:'manual'});document.getElementById('wmd-loc-modal').remove();WMD.toast('Location updated to ${p.city} • ${p.area}')">
               <span><strong>${p.city}</strong> — ${p.area}</span>
               <span>✓</span>
             </button>`).join('')}
         </div>
       </div>`;
     document.body.appendChild(modal);
-    document.getElementById('wmd-gps-btn').onclick = () => {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          () => {
-            WMD.setLocation({ city: 'Meerut', area: 'Live GPS Radius (3 km)', mode: 'gps' });
-            modal.remove();
-            WMD.toast('GPS location locked');
-          },
-          () => {
-            WMD.setLocation({ city: 'Meerut', area: 'Auto-Detected • Saket', mode: 'auto' });
-            modal.remove();
-            WMD.toast('Locked to Saket, Meerut');
-          },
-          { timeout: 2500 }
-        );
-      } else {
-        WMD.setLocation({ city: 'Meerut', area: 'Auto-Detected • Saket', mode: 'auto' });
-        modal.remove();
-      }
+    const gpsBtn = document.getElementById('wmd-gps-btn');
+    gpsBtn.onclick = () => {
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = '📡 Locking GPS signal…';
+      WMD.detectGpsLocation({
+        onDone: () => modal.remove(),
+        onError: () => {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = '🎯 Auto-Detect Using Live GPS';
+        }
+      }).catch(() => {});
     };
   };
 

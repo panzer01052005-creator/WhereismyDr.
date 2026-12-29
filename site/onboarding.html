@@ -22,9 +22,9 @@
         <div class="wmd-glass-card">
           <h2 style="margin:0 0 8px;font-size:1.12rem">Step 1 — Neighborhood Location</h2>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button type="button" class="btn btn-primary btn-sm" onclick="WMD.setLocation({city:'Meerut',area:'Live GPS (3 km)',mode:'gps'});WMD.toast('Locked to Live GPS')">🎯 Allow GPS Auto-Detect</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Meerut',area:'Saket & Shastri Nagar',mode:'manual'});WMD.toast('Set to Saket Hub')">📍 Saket, Meerut</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Delhi NCR',area:'Hauz Khas',mode:'manual'});WMD.toast('Set to Delhi NCR')">📍 Delhi NCR</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="WMD.detectGpsLocation().catch(()=>{})">🎯 Allow GPS Auto-Detect</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Meerut',area:'Saket & Shastri Nagar',lat:28.9845,lng:77.7064,mode:'manual'});WMD.toast('Set to Saket Hub')">📍 Saket, Meerut</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="WMD.setLocation({city:'Delhi NCR',area:'Hauz Khas & Green Park',lat:28.5494,lng:77.2001,mode:'manual'});WMD.toast('Set to Delhi NCR')">📍 Delhi NCR</button>
           </div>
         </div>
 

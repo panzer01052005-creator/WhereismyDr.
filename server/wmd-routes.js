@@ -137,7 +137,65 @@ async function allocateNextToken(doctorFacilityId, appointmentDate, minStart = 1
   return floorVal + 50;
 }
 
+function parseUserCoords(query = {}) {
+  const lat = Number(query.lat);
+  const lng = Number(query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng };
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (v) => (v * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+}
+
+function estimateEtaMins(distanceKm) {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return 3;
+  return Math.max(3, Math.round(distanceKm * 3.5));
+}
+
+function resolveEntityCoords(fac, meta) {
+  const coords = fac?.location?.coordinates;
+  if (
+    Array.isArray(coords) &&
+    coords.length === 2 &&
+    Number.isFinite(Number(coords[0])) &&
+    Number.isFinite(Number(coords[1])) &&
+    !(Number(coords[0]) === 0 && Number(coords[1]) === 0)
+  ) {
+    return {
+      x: meta?.mapCoords?.x ?? 50,
+      y: meta?.mapCoords?.y ?? 50,
+      lat: Number(coords[1]),
+      lng: Number(coords[0])
+    };
+  }
+  const mLat = Number(meta?.mapCoords?.lat);
+  const mLng = Number(meta?.mapCoords?.lng);
+  if (Number.isFinite(mLat) && Number.isFinite(mLng) && !(mLat === 0 && mLng === 0)) {
+    return {
+      x: meta?.mapCoords?.x ?? 50,
+      y: meta?.mapCoords?.y ?? 50,
+      lat: mLat,
+      lng: mLng
+    };
+  }
+  return { x: meta?.mapCoords?.x ?? 50, y: meta?.mapCoords?.y ?? 50, lat: 28.9845, lng: 77.7064 };
+}
+
+const geocodeCache = global.__wmdGeocodeCache || new Map();
+global.__wmdGeocodeCache = geocodeCache;
+
 async function enrichDoctors(filter = {}) {
+  const userCoords = parseUserCoords(filter);
   const doctors = await Doctor.find({ status: 'active' }).populate('userId', 'name email phone').lean();
   const metas = await DoctorLiveMeta.find({}).lean();
   const dfs = await DoctorFacility.find({ status: 'active' }).populate('facilityId').lean();
@@ -225,9 +283,24 @@ async function enrichDoctors(filter = {}) {
       statusMode: meta.statusMode || 'open',
       breakNote: meta.breakNote || '',
       emergencyReady: Boolean(meta.emergencyReady),
-      distanceKm: meta.distanceKm ?? 1.5,
-      etaMins: meta.etaMins ?? 6,
-      mapCoords: meta.mapCoords || { x: 50, y: 50, lat: 28.9845, lng: 77.7064 },
+      ...(() => {
+        const resolvedCoords = resolveEntityCoords(fac, meta);
+        if (userCoords) {
+          const dist = haversineKm(userCoords.lat, userCoords.lng, resolvedCoords.lat, resolvedCoords.lng);
+          return {
+            distanceKm: dist,
+            etaMins: estimateEtaMins(dist),
+            distanceSource: 'gps',
+            mapCoords: resolvedCoords
+          };
+        }
+        return {
+          distanceKm: meta.distanceKm ?? 1.5,
+          etaMins: meta.etaMins ?? 6,
+          distanceSource: 'default',
+          mapCoords: resolvedCoords
+        };
+      })(),
       featured: Boolean(meta.featured)
     };
   });
@@ -374,6 +447,50 @@ router.get('/bootstrap', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// 1b. REVERSE GEOCODING (OpenStreetMap Nominatim with in-memory cache)
+router.get('/geocode', async (req, res) => {
+  const coords = parseUserCoords(req.query);
+  if (!coords) {
+    return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+  }
+  const cacheKey = `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
+  if (geocodeCache.has(cacheKey)) {
+    return res.json(geocodeCache.get(cacheKey));
+  }
+  const fallback = {
+    city: 'Live GPS',
+    area: `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}`,
+    lat: coords.lat,
+    lng: coords.lng,
+    source: 'coords'
+  };
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&zoom=14&addressdetails=1`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'WhereismyDr/1.0 (https://whereismydr.vercel.app)' },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!r.ok) return res.json(fallback);
+    const data = await r.json();
+    const addr = data.address || {};
+    const city = addr.city || addr.town || addr.village || addr.state_district || addr.county || addr.state || 'Nearby';
+    const area = addr.suburb || addr.neighbourhood || addr.quarter || addr.road || addr.city_district || addr.town || 'Current Area';
+    const result = {
+      city: String(city),
+      area: String(area),
+      lat: coords.lat,
+      lng: coords.lng,
+      displayName: String(data.display_name || ''),
+      source: 'nominatim'
+    };
+    if (geocodeCache.size > 500) geocodeCache.clear();
+    geocodeCache.set(cacheKey, result);
+    res.json(result);
+  } catch {
+    res.json(fallback);
   }
 });
 
@@ -582,6 +699,7 @@ router.post('/symptoms/match', async (req, res) => {
 // 5. CLINICS, HOSPITALS & DIAGNOSTIC LABS
 router.get('/facilities', async (req, res) => {
   try {
+    const userCoords = parseUserCoords(req.query);
     const facs = await Facility.find({ status: 'active' }).lean();
     const metas = await FacilityLiveMeta.find({}).lean();
     const metaByFac = new Map(metas.map((m) => [String(m.facilityId), m]));
@@ -615,10 +733,15 @@ router.get('/facilities', async (req, res) => {
         emergencyWaitMins: m.emergencyWaitMins ?? 6,
         erBedsAvailable: m.erBedsAvailable ?? 4,
         doctorsOnDutyCount: facDocs.length || m.doctorsOnDutyCount || 3,
-        distanceKm: m.distanceKm ?? 1.6,
-        etaMins: m.etaMins ?? 7,
+        ...(() => {
+          const resolvedCoords = resolveEntityCoords(f, m);
+          if (userCoords) {
+            const dist = haversineKm(userCoords.lat, userCoords.lng, resolvedCoords.lat, resolvedCoords.lng);
+            return { distanceKm: dist, etaMins: estimateEtaMins(dist), distanceSource: 'gps', mapCoords: resolvedCoords };
+          }
+          return { distanceKm: m.distanceKm ?? 1.6, etaMins: m.etaMins ?? 7, distanceSource: 'default', mapCoords: resolvedCoords };
+        })(),
         testsOffered: m.testsOffered || [],
-        mapCoords: m.mapCoords || { x: 50, y: 50 },
         doctors: facDocs
       };
     });
@@ -704,7 +827,15 @@ router.get('/facilities/:idOrSlug', async (req, res) => {
 // 6. PHARMACIES
 router.get('/pharmacies', async (req, res) => {
   try {
+    const userCoords = parseUserCoords(req.query);
     let list = await Pharmacy.find({}).sort({ distanceKm: 1 }).lean();
+    if (userCoords) {
+      list = list.map((p) => {
+        const coords = resolveEntityCoords(null, p);
+        const dist = haversineKm(userCoords.lat, userCoords.lng, coords.lat, coords.lng);
+        return { ...p, distanceKm: dist, etaMins: estimateEtaMins(dist), distanceSource: 'gps', mapCoords: coords };
+      }).sort((a, b) => a.distanceKm - b.distanceKm);
+    }
     if (req.query.openNow === 'true') list = list.filter((p) => p.openNow);
     if (req.query.open24x7 === 'true') list = list.filter((p) => p.open24x7);
     if (req.query.deliveryOnly === 'true') list = list.filter((p) => p.homeDelivery);

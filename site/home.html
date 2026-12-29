@@ -130,7 +130,7 @@
       let activeMode = 'open';
       async function loadDoctors() {
         wrap.innerHTML = WMD.skeletonCards(3);
-        const qs = new URLSearchParams();
+        const qs = WMD.appendGeoParams(new URLSearchParams());
         if (activeMode === 'open') qs.set('openNow', 'true');
         if (activeMode === 'nearest') qs.set('sort', 'distance');
         if (activeMode === 'under500') qs.set('maxFee', '500');
@@ -154,7 +154,8 @@
         document.querySelectorAll('#home-quick-pills button[data-pill]').forEach((b) => b.classList.remove('active'));
         pill.classList.add('active');
         activeMode = pill.dataset.pill;
-        loadDoctors();
+        window.addEventListener('wmd:location-changed', loadDoctors);
+      loadDoctors();
       });
 
       document.getElementById('home-search-form').addEventListener('submit', (e) => {
