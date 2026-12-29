@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -27,11 +27,17 @@
     </section>
 
     <div class="explore-split">
-      <div class="wmd-live-map-wrap" style="height:440px" id="ph-map-wrap">
+      <div class="wmd-live-map-wrap" style="height:460px" id="ph-map-wrap">
         <div class="wmd-map-hud">
           <span class="wmd-map-status" id="ph-gps-status">📍 Loading location…</span>
+          <div class="wmd-map-btn-group">
+            <button type="button" class="wmd-map-btn secondary" id="ph-recenter-btn" title="Recenter on your location">⊕ Center</button>
+          </div>
         </div>
-        <div id="ph-map" class="wmd-live-map"></div>
+        <div class="wmd-map-viewport">
+          <div id="ph-map" class="wmd-live-map"></div>
+          <div id="ph-tile-warn" class="wmd-tile-warn" style="display:none">Map tiles slow — pins remain live</div>
+        </div>
       </div>
       <div id="ph-list" style="display:flex;flex-direction:column;gap:14px"></div>
     </div>
@@ -43,85 +49,119 @@
   <script>
     (async function () {
       WMD.renderShell();
-      let openNow = true, open24x7 = true, deliveryOnly = false;
+      let openNow = true, open24x7 = true, deliveryOnly = false, loadSeq = 0, lastCoordsKey = '', tileErrorCount = 0;
       const listEl = document.getElementById('ph-list');
       const statusEl = document.getElementById('ph-gps-status');
+      const tileWarnEl = document.getElementById('ph-tile-warn');
       const hasLeaflet = typeof window.L !== 'undefined';
       let map = null, tileLayer = null, layerGroup = null;
 
-      function tileUrl() {
-        return document.documentElement.getAttribute('data-theme') === 'dark'
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      function coordsKey(loc) {
+        return Number(loc.lat).toFixed(5) + ',' + Number(loc.lng).toFixed(5);
+      }
+
+      function updateStatus() {
+        const loc = WMD.getLocation();
+        statusEl.textContent = loc.mode === 'gps' ? '📡 GPS • ' + loc.city : '📍 ' + loc.city + ' • ' + loc.area;
       }
 
       if (hasLeaflet) {
         const loc = WMD.getLocation();
         map = L.map('ph-map', { center: [loc.lat, loc.lng], zoom: 13 });
-        tileLayer = L.tileLayer(tileUrl(), { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+        tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        tileLayer.on('tileerror', () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 3 && tileWarnEl) tileWarnEl.style.display = '';
+        });
+        tileLayer.on('tileload', () => {
+          if (tileWarnEl && tileWarnEl.style.display !== 'none') {
+            tileErrorCount = 0;
+            tileWarnEl.style.display = 'none';
+          }
+        });
         layerGroup = L.layerGroup().addTo(map);
-        new MutationObserver(() => { if (tileLayer) tileLayer.setUrl(tileUrl()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        setTimeout(() => { if (map) map.invalidateSize(); }, 80);
       }
 
       async function load() {
+        const reqId = ++loadSeq;
         const loc = WMD.getLocation();
-        statusEl.textContent = loc.mode === 'gps' ? `📡 GPS Live • ${loc.city}` : `📍 ${loc.city} • ${loc.area}`;
-        listEl.innerHTML = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+        lastCoordsKey = coordsKey(loc);
+        updateStatus();
+        listEl.innerHTML = '<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>';
         const qs = WMD.appendGeoParams(new URLSearchParams());
         if (openNow) qs.set('openNow', 'true');
         if (open24x7) qs.set('open24x7', 'true');
         if (deliveryOnly) qs.set('deliveryOnly', 'true');
 
-        const { pharmacies } = await WMD.api('/api/wmd/pharmacies?' + qs.toString());
-        if (map && layerGroup) {
-          layerGroup.clearLayers();
-          L.marker([loc.lat, loc.lng], {
-            zIndexOffset: 1000,
-            icon: L.divIcon({ className: 'wmd-div-icon', html: '<div class="wmd-gps-user-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })
-          }).addTo(layerGroup);
-          const bounds = [[loc.lat, loc.lng]];
-          pharmacies.forEach((p) => {
-            const lat = Number(p.mapCoords?.lat ?? 28.9845);
-            const lng = Number(p.mapCoords?.lng ?? 77.7064);
-            bounds.push([lat, lng]);
-            L.marker([lat, lng], {
-              icon: L.divIcon({
-                className: 'wmd-div-icon',
-                html: `<div class="wmd-leaflet-pin pin-fast">💊 ${WMD.esc(p.name.split(' ')[0])} • ${p.distanceKm}km</div>`,
-                iconSize: null,
-                iconAnchor: [40, 16]
-              })
-            }).bindPopup(`<strong>${WMD.esc(p.name)}</strong><br>${WMD.esc(p.address)}<br>${p.distanceKm} km (${p.etaMins}m)`).addTo(layerGroup);
-          });
-          if (bounds.length > 1) map.fitBounds(bounds, { padding: [52, 52], maxZoom: 14 });
-        }
+        try {
+          const { pharmacies } = await WMD.api('/api/wmd/pharmacies?' + qs.toString());
+          if (reqId !== loadSeq) return;
+          const items = Array.isArray(pharmacies) ? pharmacies : [];
+          if (map && layerGroup) {
+            layerGroup.clearLayers();
+            L.marker([loc.lat, loc.lng], {
+              interactive: false,
+              zIndexOffset: 50,
+              icon: L.divIcon({ className: 'wmd-div-icon', html: '<div class="wmd-gps-user-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })
+            }).addTo(layerGroup);
+            const bounds = [[loc.lat, loc.lng]];
+            items.forEach((p) => {
+              const lat = Number(p.mapCoords?.lat ?? 28.9845);
+              const lng = Number(p.mapCoords?.lng ?? 77.7064);
+              bounds.push([lat, lng]);
+              L.marker([lat, lng], {
+                zIndexOffset: 150,
+                icon: L.divIcon({
+                  className: 'wmd-div-icon',
+                  html: '<div class="wmd-leaflet-pin pin-fast">💊 ' + WMD.esc(p.name.split(' ')[0]) + ' • ' + p.distanceKm + 'km</div>',
+                  iconSize: [0, 0],
+                  iconAnchor: [0, 0]
+                })
+              }).bindPopup('<strong>' + WMD.esc(p.name) + '</strong><br>' + WMD.esc(p.address) + '<br>' + p.distanceKm + ' km (' + p.etaMins + 'm)').addTo(layerGroup);
+            });
+            if (bounds.length > 1) map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
+            else map.setView([loc.lat, loc.lng], 13);
+          }
 
-        if (!pharmacies.length) {
-          listEl.innerHTML = WMD.emptyState('💊', 'No pharmacies match those toggles', 'Turn off 24/7 Only or Home Delivery to see all open nearby chemists.');
-          return;
+          if (!items.length) {
+            listEl.innerHTML = WMD.emptyState('💊', 'No pharmacies match those toggles', 'Turn off 24/7 Only or Home Delivery to see all open nearby chemists.');
+            return;
+          }
+          listEl.innerHTML = items.map((p) => (
+            '<article class="wmd-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">' +
+                '<span class="badge ' + (p.open24x7 ? 'badge-live' : 'badge-cyan') + '">' + (p.open24x7 ? '🌙 Open 24/7' : '🟢 Open Now') + '</span>' +
+                (p.homeDelivery ? '<span class="badge badge-blue">🛵 ' + p.deliveryMins + 'm Delivery</span>' : '') +
+              '</div>' +
+              '<h2 style="margin:0 0 4px;font-size:1.15rem">' + WMD.esc(p.name) + '</h2>' +
+              '<p style="margin:0 0 10px;color:var(--ink-muted);font-size:0.9rem">📍 ' + WMD.esc(p.address) + ' • ' + p.distanceKm + ' km (' + p.etaMins + 'm away)</p>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">' + (p.stockTags || []).map((t) => '<span class="vibe-chip">' + WMD.esc(t) + '</span>').join('') + '</div>' +
+              '<div style="display:flex;gap:8px">' +
+                '<a href="tel:' + WMD.esc(p.phone) + '" class="btn btn-outline btn-sm" style="flex:1">📞 Call Chemist</a>' +
+                '<a href="https://maps.google.com/?q=' + encodeURIComponent(p.name + ' ' + p.address) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="flex:1">🗺️ Directions</a>' +
+              '</div>' +
+            '</article>'
+          )).join('');
+        } catch (err) {
+          if (reqId !== loadSeq) return;
+          listEl.innerHTML = WMD.emptyState('⚠️', 'Unable to load pharmacies', err.message || 'Check your connection and retry.');
         }
-        listEl.innerHTML = pharmacies.map((p) => `
-          <article class="wmd-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-              <span class="badge ${p.open24x7 ? 'badge-live' : 'badge-cyan'}">${p.open24x7 ? '🌙 Open 24/7' : '🟢 Open Now'}</span>
-              ${p.homeDelivery ? `<span class="badge badge-blue">🛵 ${p.deliveryMins}m Delivery</span>` : ''}
-            </div>
-            <h2 style="margin:0 0 4px;font-size:1.15rem">${WMD.esc(p.name)}</h2>
-            <p style="margin:0 0 10px;color:var(--ink-muted);font-size:0.9rem">📍 ${WMD.esc(p.address)} • ${p.distanceKm} km (${p.etaMins}m away)</p>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">${(p.stockTags || []).map((t) => `<span class="vibe-chip">${WMD.esc(t)}</span>`).join('')}</div>
-            <div style="display:flex;gap:8px">
-              <a href="tel:${WMD.esc(p.phone)}" class="btn btn-outline btn-sm" style="flex:1">📞 Call Chemist</a>
-              <a href="https://maps.google.com/?q=${encodeURIComponent(p.name + ' ' + p.address)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="flex:1">🗺️ Directions</a>
-            </div>
-          </article>`).join('');
       }
 
       document.getElementById('ph-open').onclick = (e) => { openNow = !openNow; e.currentTarget.classList.toggle('active', openNow); load(); };
       document.getElementById('ph-247').onclick = (e) => { open24x7 = !open24x7; e.currentTarget.classList.toggle('active', open24x7); load(); };
       document.getElementById('ph-del').onclick = (e) => { deliveryOnly = !deliveryOnly; e.currentTarget.classList.toggle('active', deliveryOnly); load(); };
       document.getElementById('ph-gps-btn').onclick = () => WMD.detectGpsLocation().catch(() => {});
-      window.addEventListener('wmd:location-changed', load);
+      document.getElementById('ph-recenter-btn').onclick = () => { const loc = WMD.getLocation(); if (map) map.setView([loc.lat, loc.lng], 13, { animate: true }); };
+      window.addEventListener('wmd:location-changed', () => {
+        const nextKey = coordsKey(WMD.getLocation());
+        updateStatus();
+        if (nextKey !== lastCoordsKey) load();
+      });
       load();
     })();
   </script>

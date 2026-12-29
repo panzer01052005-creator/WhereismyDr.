@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -13,11 +13,11 @@
   <div id="wmd-header"></div>
   <main class="wmd-main" id="main-content">
     <div class="wmd-sec-head" style="margin-bottom:14px">
-      <div>
-        <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem);font-weight:800">📡 Interactive Live Radar &amp; Explore</h1>
+      <div style="min-width:0">
+        <h1 style="margin:0;font-size:clamp(1.35rem,3vw,2.1rem);font-weight:800">📡 Interactive Live Radar &amp; Explore</h1>
         <p style="margin:4px 0 0;color:var(--ink-muted)">Green pins = &lt;15 min wait • Amber = 15–35 min • Tap <strong>Use My GPS</strong> for live distance sorting.</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <a href="/compare" class="btn btn-outline btn-sm">⚖️ Compare (<span id="exp-cmp-count">0</span>)</a>
         <button type="button" id="view-toggle-btn" class="btn btn-primary btn-sm">List View</button>
       </div>
@@ -79,22 +79,25 @@
               <button type="button" class="wmd-map-btn secondary" id="radar-recenter-btn" title="Recenter on your location">⊕ Center</button>
             </div>
           </div>
-          <div id="radar-map" class="wmd-live-map" aria-label="Interactive OpenStreetMap Radar"></div>
-          <div class="radar-stage" id="radar-fallback" style="display:none;height:100%;border-radius:0;border:none">
-            <div class="radar-grid-lines"></div>
-            <div class="radar-ring" style="width:160px;height:160px"></div>
-            <div class="radar-ring" style="width:290px;height:290px"></div>
-            <div class="radar-ring" style="width:420px;height:420px"></div>
-            <div class="radar-sweep"></div>
-            <div class="radar-user-pin" title="You are here"></div>
-            <div id="radar-pins-layer"></div>
+          <div class="wmd-map-viewport">
+            <div id="radar-map" class="wmd-live-map" aria-label="Interactive OpenStreetMap Radar"></div>
+            <div id="radar-tile-warn" class="wmd-tile-warn" style="display:none">Map tiles slow — pins remain live</div>
+            <div class="radar-stage" id="radar-fallback" style="display:none;height:100%;border-radius:0;border:none">
+              <div class="radar-grid-lines"></div>
+              <div class="radar-ring" style="width:160px;height:160px"></div>
+              <div class="radar-ring" style="width:290px;height:290px"></div>
+              <div class="radar-ring" style="width:420px;height:420px"></div>
+              <div class="radar-sweep"></div>
+              <div class="radar-user-pin" title="You are here"></div>
+              <div id="radar-pins-layer"></div>
+            </div>
+            <div class="wmd-preview-overlay" id="radar-preview-overlay"></div>
           </div>
-          <div style="position:absolute;bottom:14px;left:14px;right:14px;z-index:500" id="radar-preview-overlay"></div>
         </div>
       </section>
 
       <section aria-label="Doctor Search Results" id="results-pane">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <strong id="results-count">Scanning nearby doctors...</strong>
           <span id="distance-source-note" style="font-size:0.82rem;color:var(--ink-muted)">Updated live</span>
         </div>
@@ -118,20 +121,25 @@
       const gpsStatusEl = document.getElementById('radar-gps-status');
       const gpsBtn = document.getElementById('radar-gps-btn');
       const recenterBtn = document.getElementById('radar-recenter-btn');
+      const tileWarnEl = document.getElementById('radar-tile-warn');
+      const previewEl = document.getElementById('radar-preview-overlay');
 
       if (params.get('q')) qIn.value = params.get('q');
       if (params.get('specialty')) specIn.value = params.get('specialty');
       if (params.get('sort')) sortIn.value = params.get('sort');
 
-      let openOnly = false, under500 = false, femaleOnly = false, vibe = '', selectedSlug = '', mobileMode = 'split', lastDoctors = [];
+      let openOnly = false, under500 = false, femaleOnly = false, vibe = '';
+      let selectedSlug = '', mobileMode = 'split', lastDoctors = [], lastCoordsKey = '';
+      let fetchSeq = 0, qTimer = null, resizeTimer = null, tileErrorCount = 0;
       const hasLeaflet = typeof window.L !== 'undefined';
       let map = null, tileLayer = null, radarRingsGroup = null, userLayer = null, markersGroup = null;
-      const markerBySlug = new Map();
+      let userMarker = null;
+      const markerByCluster = new Map();
+      const clusterBySlug = new Map();
+      let clusterDocsByKey = new Map();
 
-      function tileUrlForTheme() {
-        return document.documentElement.getAttribute('data-theme') === 'dark'
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      function coordsKey(loc) {
+        return Number(loc.lat).toFixed(5) + ',' + Number(loc.lng).toFixed(5);
       }
 
       function initMap() {
@@ -142,22 +150,37 @@
         }
         const loc = WMD.getLocation();
         map = L.map('radar-map', { center: [loc.lat, loc.lng], zoom: 13, zoomControl: true, attributionControl: true });
-        tileLayer = L.tileLayer(tileUrlForTheme(), { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+        tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        tileLayer.on('tileerror', () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 3 && tileWarnEl) tileWarnEl.style.display = '';
+        });
+        tileLayer.on('tileload', () => {
+          if (tileWarnEl && tileWarnEl.style.display !== 'none') {
+            tileErrorCount = 0;
+            tileWarnEl.style.display = 'none';
+          }
+        });
         radarRingsGroup = L.layerGroup().addTo(map);
         userLayer = L.layerGroup().addTo(map);
         markersGroup = L.layerGroup().addTo(map);
-        new MutationObserver(() => { if (tileLayer && map) tileLayer.setUrl(tileUrlForTheme()); })
-          .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        setTimeout(() => { if (map) map.invalidateSize(); }, 80);
       }
 
       function updateStatusPill() {
         const loc = WMD.getLocation();
         if (loc.mode === 'gps') {
-          gpsStatusEl.textContent = `📡 GPS Live • ${loc.city}${loc.area ? ' • ' + loc.area : ''}${loc.accuracy ? ` (±${loc.accuracy}m)` : ''}`;
+          gpsStatusEl.textContent = '📡 GPS • ' + loc.city + (loc.area ? ' • ' + loc.area : '') + (loc.accuracy ? ' (±' + loc.accuracy + 'm)' : '');
           gpsBtn.textContent = '↻ Refresh GPS';
         } else {
-          gpsStatusEl.textContent = `📍 ${loc.city} • ${loc.area}`;
+          gpsStatusEl.textContent = '📍 ' + loc.city + ' • ' + loc.area;
           gpsBtn.textContent = '🎯 Use My GPS';
+        }
+        if (userMarker) {
+          userMarker.setTooltipContent(loc.mode === 'gps' ? 'You are here (Live GPS)' : 'Selected hub: ' + loc.city);
         }
       }
 
@@ -166,12 +189,13 @@
         const loc = WMD.getLocation();
         radarRingsGroup.clearLayers();
         userLayer.clearLayers();
+        userMarker = null;
         const radKm = Number(radIn.value);
         const radii = radKm > 0 ? [radKm * 333, radKm * 666, radKm * 1000] : [1000, 2000, 3500];
         radii.forEach((rm, idx) => {
           L.circle([loc.lat, loc.lng], {
             radius: rm,
-            color: idx === radii.length - 1 ? '#00C2D1' : '#1D5BFF',
+            color: idx === radii.length - 1 ? '#00A5B8' : '#1D5BFF',
             weight: idx === radii.length - 1 ? 2 : 1,
             dashArray: idx === radii.length - 1 ? '6 6' : undefined,
             fillColor: '#00C2D1',
@@ -182,10 +206,11 @@
         if (loc.mode === 'gps' && loc.accuracy && loc.accuracy > 15 && loc.accuracy < 2000) {
           L.circle([loc.lat, loc.lng], { radius: loc.accuracy, color: '#1D5BFF', weight: 1, fillColor: '#1D5BFF', fillOpacity: 0.12, interactive: false }).addTo(userLayer);
         }
-        L.marker([loc.lat, loc.lng], {
-          zIndexOffset: 1000,
+        userMarker = L.marker([loc.lat, loc.lng], {
+          interactive: false,
+          zIndexOffset: 50,
           icon: L.divIcon({ className: 'wmd-div-icon', html: '<div class="wmd-gps-user-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })
-        }).bindTooltip(loc.mode === 'gps' ? 'You are here (Live GPS)' : `Selected hub: ${loc.city}`, { direction: 'top', offset: [0, -10] }).addTo(userLayer);
+        }).bindTooltip(loc.mode === 'gps' ? 'You are here (Live GPS)' : 'Selected hub: ' + loc.city, { direction: 'top', offset: [0, -10] }).addTo(userLayer);
       }
 
       const syncCmp = () => { document.getElementById('exp-cmp-count').textContent = String(WMD.getCompareList().length); };
@@ -199,94 +224,147 @@
         fetchResults();
       };
 
-      function renderPreviewCard(d) {
-        if (!d) return '';
-        return `
-          <div class="wmd-glass-card" style="padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0">
-              <img src="${WMD.esc(d.photo)}" alt="${WMD.esc(d.name)}" style="width:48px;height:48px;border-radius:12px;object-fit:cover">
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:0.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${WMD.esc(d.name)}</div>
-                <div style="font-size:0.8rem;color:var(--ink-muted)">${WMD.esc(d.specialty)} • ${d.distanceKm} km (${d.etaMins}m) • ~${d.currentWaitMins}m wait • ₹${d.consultationFee}</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;flex-shrink:0">
-              <a href="/book/${WMD.esc(d.slug)}" class="btn btn-lime btn-sm">Quick Book</a>
-              <a href="/doctor/${WMD.esc(d.slug)}" class="btn btn-outline btn-sm">View</a>
-            </div>
-          </div>`;
+      function shortDocName(name) {
+        return String(name || 'Doctor').replace(/^Dr\.\s*/i, '').trim().split(/\s+/)[0];
       }
 
-      function selectDoctor(slug) {
+      function renderPreviewCard(d) {
+        if (!d) return '';
+        const ck = clusterBySlug.get(d.slug);
+        const peers = (ck && clusterDocsByKey.get(ck)) || [d];
+        const tabsHtml = peers.length > 1
+          ? '<div class="wmd-preview-tabs">' + peers.map((p) => {
+              const active = p.slug === d.slug ? 'active' : '';
+              return '<button type="button" class="wmd-preview-tab ' + active + '" data-switch-slug="' + WMD.esc(p.slug) + '">' + WMD.esc(shortDocName(p.name)) + ' • ~' + p.currentWaitMins + 'm</button>';
+            }).join('') + '</div>'
+          : '';
+        return (
+          '<div class="wmd-glass-card wmd-preview-card">' +
+            tabsHtml +
+            '<div class="wmd-preview-main">' +
+              '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">' +
+                '<img src="' + WMD.esc(d.photo) + '" alt="' + WMD.esc(d.name) + '" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0">' +
+                '<div style="min-width:0">' +
+                  '<div style="font-weight:800;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + WMD.esc(d.name) + '</div>' +
+                  '<div style="font-size:0.78rem;color:var(--ink-muted)">' + WMD.esc(d.specialty) + ' • ' + d.distanceKm + ' km (' + d.etaMins + 'm) • ~' + d.currentWaitMins + 'm wait • ₹' + d.consultationFee + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:6px;flex-shrink:0">' +
+                '<a href="/book/' + WMD.esc(d.slug) + '" class="btn btn-lime btn-sm">Quick Book</a>' +
+                '<a href="/doctor/' + WMD.esc(d.slug) + '" class="btn btn-outline btn-sm">View</a>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      previewEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-switch-slug]');
+        if (btn) selectDoctor(btn.dataset.switchSlug, false);
+      });
+
+      function highlightCard(slug, scroll) {
+        document.querySelectorAll('#explore-cards [data-doc-id]').forEach((el) => {
+          el.classList.toggle('wmd-card-selected', el.dataset.docId === slug);
+        });
+        if (scroll) {
+          const card = document.querySelector('#explore-cards [data-doc-id="' + CSS.escape(slug) + '"]');
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      function selectDoctor(slug, scrollCard = false) {
         selectedSlug = slug;
         const picked = lastDoctors.find((d) => d.slug === slug);
         if (!picked) return;
-        document.getElementById('radar-preview-overlay').innerHTML = renderPreviewCard(picked);
-        markerBySlug.forEach((m, s) => {
+        previewEl.innerHTML = renderPreviewCard(picked);
+        const activeCluster = clusterBySlug.get(slug);
+        markerByCluster.forEach((m, ck) => {
           const el = m.getElement()?.querySelector('.wmd-leaflet-pin');
-          if (el) el.classList.toggle('selected', s === slug);
-          m.setZIndexOffset(s === slug ? 600 : 100);
+          if (el) el.classList.toggle('selected', ck === activeCluster);
+          m.setZIndexOffset(ck === activeCluster ? 600 : 150);
         });
-        const card = document.querySelector(`[data-doc-id="${slug}"]`);
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        highlightCard(slug, scrollCard);
       }
 
       function renderLeafletPins(doctors) {
         markersGroup.clearLayers();
-        markerBySlug.clear();
+        markerByCluster.clear();
+        clusterBySlug.clear();
+        clusterDocsByKey = new Map();
         const loc = WMD.getLocation();
         const bounds = [[loc.lat, loc.lng]];
-        const seen = new Map();
+
         doctors.forEach((d) => {
-          let lat = Number(d.mapCoords?.lat ?? 28.9845);
-          let lng = Number(d.mapCoords?.lng ?? 77.7064);
-          const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-          const count = seen.get(key) || 0;
-          seen.set(key, count + 1);
-          if (count > 0) {
-            const angle = count * 2.09;
-            lat += Math.sin(angle) * 0.0014;
-            lng += Math.cos(angle) * 0.0016;
-          }
-          const pinCls = d.statusMode === 'closed' || d.statusMode === 'full' ? 'pin-closed' : (d.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
+          const lat = Number(d.mapCoords?.lat ?? 28.9845);
+          const lng = Number(d.mapCoords?.lng ?? 77.7064);
+          const ck = lat.toFixed(4) + ',' + lng.toFixed(4);
+          if (!clusterDocsByKey.has(ck)) clusterDocsByKey.set(ck, []);
+          clusterDocsByKey.get(ck).push(d);
+          clusterBySlug.set(d.slug, ck);
+        });
+
+        clusterDocsByKey.forEach((group, ck) => {
+          const lat = Number(group[0].mapCoords?.lat ?? 28.9845);
+          const lng = Number(group[0].mapCoords?.lng ?? 77.7064);
+          const openDocs = group.filter((d) => d.statusMode !== 'closed' && d.statusMode !== 'full');
+          const lead = (openDocs.length ? openDocs : group).reduce((best, cur) => (cur.currentWaitMins < best.currentWaitMins ? cur : best));
+          const pinCls = lead.statusMode === 'closed' || lead.statusMode === 'full' ? 'pin-closed' : (lead.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
+          const isSelected = group.some((d) => d.slug === selectedSlug);
+          const label = group.length > 1
+            ? '~' + lead.currentWaitMins + 'm • <span class="wmd-pin-count">' + group.length + '</span> docs'
+            : '~' + lead.currentWaitMins + 'm • ' + WMD.esc(shortDocName(lead.name));
+
           const marker = L.marker([lat, lng], {
-            zIndexOffset: d.slug === selectedSlug ? 600 : 100,
+            zIndexOffset: isSelected ? 600 : 150,
             icon: L.divIcon({
               className: 'wmd-div-icon',
-              html: `<div class="wmd-leaflet-pin ${pinCls} ${d.slug === selectedSlug ? 'selected' : ''}">~${d.currentWaitMins}m • ${WMD.esc(d.name.replace('Dr. ', '').split(' ')[0])}</div>`,
-              iconSize: null,
-              iconAnchor: [38, 16]
+              html: '<div class="wmd-leaflet-pin ' + pinCls + (isSelected ? ' selected' : '') + '">' + label + '</div>',
+              iconSize: [0, 0],
+              iconAnchor: [0, 0]
             })
           });
-          marker.on('click', () => selectDoctor(d.slug));
+          marker.on('click', () => {
+            const pick = group.find((d) => d.slug === selectedSlug) || lead;
+            selectDoctor(pick.slug, true);
+          });
           marker.addTo(markersGroup);
-          markerBySlug.set(d.slug, marker);
+          markerByCluster.set(ck, marker);
           bounds.push([lat, lng]);
         });
-        if (doctors.length && bounds.length > 1) map.fitBounds(bounds, { padding: [64, 96], maxZoom: 14 });
-        else map.setView([loc.lat, loc.lng], 13);
+
+        if (doctors.length && bounds.length > 1) {
+          map.fitBounds(bounds, { paddingTopLeft: [52, 48], paddingBottomRight: [52, 132], maxZoom: 14 });
+        } else {
+          map.setView([loc.lat, loc.lng], 13);
+        }
       }
 
       function renderFallbackPins(doctors) {
         const pinsEl = document.getElementById('radar-pins-layer');
         pinsEl.innerHTML = doctors.map((d) => {
           const pinCls = d.statusMode === 'closed' || d.statusMode === 'full' ? 'pin-closed' : (d.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
-          return `<button type="button" class="radar-pin ${pinCls} ${d.slug === selectedSlug ? 'selected' : ''}" style="left:${d.mapCoords?.x ?? 50}%;top:${d.mapCoords?.y ?? 50}%" data-pin-slug="${WMD.esc(d.slug)}">~${d.currentWaitMins}m • ${WMD.esc(d.name.replace('Dr. ', '').split(' ')[0])}</button>`;
+          return '<button type="button" class="radar-pin ' + pinCls + (d.slug === selectedSlug ? ' selected' : '') + '" style="left:' + (d.mapCoords?.x ?? 50) + '%;top:' + (d.mapCoords?.y ?? 50) + '%" data-pin-slug="' + WMD.esc(d.slug) + '">~' + d.currentWaitMins + 'm • ' + WMD.esc(shortDocName(d.name)) + '</button>';
         }).join('');
         pinsEl.querySelectorAll('.radar-pin').forEach((btn) => {
           btn.onclick = () => {
             selectedSlug = btn.dataset.pinSlug;
             pinsEl.querySelectorAll('.radar-pin').forEach((p) => p.classList.toggle('selected', p.dataset.pinSlug === selectedSlug));
-            document.getElementById('radar-preview-overlay').innerHTML = renderPreviewCard(doctors.find((d) => d.slug === selectedSlug));
+            previewEl.innerHTML = renderPreviewCard(doctors.find((d) => d.slug === selectedSlug));
+            highlightCard(selectedSlug, true);
           };
         });
       }
 
       async function fetchResults() {
+        const reqId = ++fetchSeq;
+        const loc = WMD.getLocation();
+        lastCoordsKey = coordsKey(loc);
         updateStatusPill();
         drawUserAndRings();
+
         const cardsEl = document.getElementById('explore-cards');
-        cardsEl.innerHTML = `<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+        cardsEl.innerHTML = '<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>';
 
         const qs = WMD.appendGeoParams(new URLSearchParams());
         if (qIn.value.trim()) qs.set('q', qIn.value.trim());
@@ -299,38 +377,55 @@
         if (femaleOnly) qs.set('gender', 'female');
         if (vibe) qs.set('vibe', vibe);
 
-        const loc = WMD.getLocation();
-        const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
-        lastDoctors = doctors;
-        document.getElementById('results-count').textContent = `${doctors.length} verified doctors live on radar`;
-        const distSrc = doctors[0]?.distanceSource;
-        document.getElementById('distance-source-note').textContent = distSrc === 'geoapify'
-          ? 'Road Distance & ETA • Geoapify'
-          : (distSrc === 'google-traffic'
-            ? 'Live Traffic ETA • Google Maps'
-            : (distSrc === 'google' ? 'Road Distance • Google Maps' : (loc.mode === 'gps' ? 'Distances from Live GPS' : `Distances from ${loc.city}`)));
+        try {
+          const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
+          if (reqId !== fetchSeq) return;
+          lastDoctors = Array.isArray(doctors) ? doctors : [];
+          document.getElementById('results-count').textContent = lastDoctors.length + ' verified doctors live on radar';
+          const distSrc = lastDoctors[0]?.distanceSource;
+          document.getElementById('distance-source-note').textContent = distSrc === 'geoapify'
+            ? 'Road Distance & ETA • Geoapify'
+            : (distSrc === 'google-traffic'
+              ? 'Live Traffic ETA • Google Maps'
+              : (distSrc === 'google' ? 'Road Distance • Google Maps' : (loc.mode === 'gps' ? 'Distances from Live GPS' : 'Distances from ' + loc.city)));
 
-        if (!doctors.length) {
-          if (map) { markersGroup.clearLayers(); markerBySlug.clear(); map.setView([loc.lat, loc.lng], 13); }
-          else document.getElementById('radar-pins-layer').innerHTML = '';
-          document.getElementById('radar-preview-overlay').innerHTML = '';
-          cardsEl.innerHTML = WMD.emptyState('📡', 'No clinics match those exact filters', 'Relax distance, fee, or specialty filters — or pick Meerut where seeded clinics are located.', 'View All Specialties', '/specialties', 'window.resetExploreFilters()');
-          return;
+          if (!lastDoctors.length) {
+            clusterBySlug.clear();
+            clusterDocsByKey = new Map();
+            if (map) { markersGroup.clearLayers(); markerByCluster.clear(); map.setView([loc.lat, loc.lng], 13); }
+            else document.getElementById('radar-pins-layer').innerHTML = '';
+            previewEl.innerHTML = '';
+            cardsEl.innerHTML = WMD.emptyState('📡', 'No clinics match those exact filters', 'Relax distance, fee, or specialty filters — or pick Meerut where seeded clinics are located.', 'View All Specialties', '/specialties', 'window.resetExploreFilters()');
+            return;
+          }
+          if (!selectedSlug || !lastDoctors.some((d) => d.slug === selectedSlug)) selectedSlug = lastDoctors[0].slug;
+          if (map) renderLeafletPins(lastDoctors);
+          else renderFallbackPins(lastDoctors);
+          cardsEl.innerHTML = lastDoctors.map((d) => WMD.renderDoctorCard(d)).join('');
+          previewEl.innerHTML = renderPreviewCard(lastDoctors.find((d) => d.slug === selectedSlug) || lastDoctors[0]);
+          highlightCard(selectedSlug, false);
+        } catch (err) {
+          if (reqId !== fetchSeq) return;
+          document.getElementById('results-count').textContent = 'Could not load doctors';
+          previewEl.innerHTML = '';
+          cardsEl.innerHTML = WMD.emptyState('⚠️', 'Unable to load nearby doctors', err.message || 'Check your connection and retry.', '', '', 'window.resetExploreFilters()');
         }
-        if (!selectedSlug || !doctors.some((d) => d.slug === selectedSlug)) selectedSlug = doctors[0].slug;
-        if (map) renderLeafletPins(doctors);
-        else renderFallbackPins(doctors);
-        document.getElementById('radar-preview-overlay').innerHTML = renderPreviewCard(doctors.find((d) => d.slug === selectedSlug) || doctors[0]);
-        cardsEl.innerHTML = doctors.map((d) => WMD.renderDoctorCard(d)).join('');
       }
 
       gpsBtn.onclick = () => {
         gpsBtn.disabled = true;
         gpsBtn.textContent = '📡 Locating…';
-        WMD.detectGpsLocation({ onDone: () => { gpsBtn.disabled = false; updateStatusPill(); }, onError: () => { gpsBtn.disabled = false; updateStatusPill(); } }).catch(() => {});
+        WMD.detectGpsLocation({
+          onDone: () => { gpsBtn.disabled = false; updateStatusPill(); },
+          onError: () => { gpsBtn.disabled = false; updateStatusPill(); }
+        }).catch(() => {});
       };
       recenterBtn.onclick = () => { const loc = WMD.getLocation(); if (map) map.setView([loc.lat, loc.lng], 13, { animate: true }); };
-      window.addEventListener('wmd:location-changed', fetchResults);
+      window.addEventListener('wmd:location-changed', () => {
+        const nextKey = coordsKey(WMD.getLocation());
+        updateStatusPill();
+        if (nextKey !== lastCoordsKey) fetchResults();
+      });
 
       document.getElementById('f-open-btn').onclick = (e) => { openOnly = !openOnly; e.currentTarget.classList.toggle('active', openOnly); fetchResults(); };
       document.getElementById('f-under500-btn').onclick = (e) => { under500 = !under500; e.currentTarget.classList.toggle('active', under500); fetchResults(); };
@@ -342,12 +437,28 @@
           fetchResults();
         };
       });
-      [qIn, specIn, radIn, sortIn, langIn].forEach((el) => el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', fetchResults));
+      qIn.addEventListener('input', () => {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(fetchResults, 220);
+      });
+      [specIn, radIn, sortIn, langIn].forEach((el) => el.addEventListener('change', fetchResults));
       document.getElementById('view-toggle-btn').onclick = () => {
         const rp = document.getElementById('radar-pane');
-        if (mobileMode === 'split' || mobileMode === 'map') { mobileMode = 'list'; rp.style.display = 'none'; document.getElementById('view-toggle-btn').textContent = 'Radar View'; }
-        else { mobileMode = 'map'; rp.style.display = ''; document.getElementById('view-toggle-btn').textContent = 'List View'; if (map) setTimeout(() => map.invalidateSize(), 60); }
+        if (mobileMode === 'split' || mobileMode === 'map') {
+          mobileMode = 'list';
+          rp.style.display = 'none';
+          document.getElementById('view-toggle-btn').textContent = 'Radar View';
+        } else {
+          mobileMode = 'map';
+          rp.style.display = '';
+          document.getElementById('view-toggle-btn').textContent = 'List View';
+          if (map) setTimeout(() => map.invalidateSize(), 60);
+        }
       };
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (map) map.invalidateSize(); }, 120);
+      });
 
       initMap();
       fetchResults();
