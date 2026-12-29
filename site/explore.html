@@ -303,7 +303,12 @@
         const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
         lastDoctors = doctors;
         document.getElementById('results-count').textContent = `${doctors.length} verified doctors live on radar`;
-        document.getElementById('distance-source-note').textContent = loc.mode === 'gps' ? 'Distances from Live GPS' : `Distances from ${loc.city}`;
+        const distSrc = doctors[0]?.distanceSource;
+        document.getElementById('distance-source-note').textContent = distSrc === 'geoapify'
+          ? 'Road Distance & ETA • Geoapify'
+          : (distSrc === 'google-traffic'
+            ? 'Live Traffic ETA • Google Maps'
+            : (distSrc === 'google' ? 'Road Distance • Google Maps' : (loc.mode === 'gps' ? 'Distances from Live GPS' : `Distances from ${loc.city}`)));
 
         if (!doctors.length) {
           if (map) { markersGroup.clearLayers(); markerBySlug.clear(); map.setView([loc.lat, loc.lng], 13); }

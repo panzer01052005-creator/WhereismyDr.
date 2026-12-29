@@ -193,6 +193,162 @@ function resolveEntityCoords(fac, meta) {
 
 const geocodeCache = global.__wmdGeocodeCache || new Map();
 global.__wmdGeocodeCache = geocodeCache;
+const distanceCache = global.__wmdDistanceCache || new Map();
+global.__wmdDistanceCache = distanceCache;
+
+function getGeoapifyKey() {
+  return String(process.env.GEOAPIFY_API_KEY || '').trim();
+}
+
+function getGoogleMapsKey() {
+  return String(process.env.GOOGLE_MAPS_API_KEY || '').trim();
+}
+
+async function applyGeoapifyRouteMatrix(userCoords, items, key) {
+  const uniqueKeys = [];
+  const keyToCoords = new Map();
+  for (const item of items) {
+    const lat = Number(item.mapCoords?.lat);
+    const lng = Number(item.mapCoords?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const destKey = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    if (!keyToCoords.has(destKey)) {
+      keyToCoords.set(destKey, [lng, lat]); // Geoapify uses [lon, lat]
+      uniqueKeys.push(destKey);
+    }
+  }
+  if (!uniqueKeys.length) return items;
+
+  const originKey = `g:${userCoords.lat.toFixed(3)},${userCoords.lng.toFixed(3)}`;
+  const results = new Map();
+  const missing = [];
+  const now = Date.now();
+  for (const dk of uniqueKeys) {
+    const cached = distanceCache.get(`${originKey}->${dk}`);
+    if (cached && cached.exp > now) results.set(dk, cached.val);
+    else missing.push(dk);
+  }
+
+  for (let i = 0; i < missing.length; i += 25) {
+    const batch = missing.slice(i, i + 25);
+    try {
+      const r = await fetch(`https://api.geoapify.com/v1/routematrix?apiKey=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'drive',
+          sources: [{ location: [userCoords.lng, userCoords.lat] }],
+          targets: batch.map((dk) => ({ location: keyToCoords.get(dk) }))
+        }),
+        signal: AbortSignal.timeout(6000)
+      });
+      if (!r.ok) continue;
+      const data = await r.json();
+      const row = data.sources_to_targets?.[0] || [];
+      row.forEach((cell, idx) => {
+        if (!cell) return;
+        const meters = Number(cell.distance);
+        const seconds = Number(cell.time);
+        if (!Number.isFinite(meters) || !Number.isFinite(seconds)) return;
+        const val = {
+          distanceKm: Math.round((meters / 1000) * 10) / 10,
+          etaMins: Math.max(1, Math.round(seconds / 60)),
+          distanceSource: 'geoapify'
+        };
+        const dk = batch[idx];
+        results.set(dk, val);
+        if (distanceCache.size > 1000) distanceCache.clear();
+        distanceCache.set(`${originKey}->${dk}`, { val, exp: now + 5 * 60 * 1000 });
+      });
+    } catch {
+      // Gracefully fall back to Haversine
+    }
+  }
+
+  return items.map((item) => {
+    const lat = Number(item.mapCoords?.lat);
+    const lng = Number(item.mapCoords?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return item;
+    const hit = results.get(`${lat.toFixed(5)},${lng.toFixed(5)}`);
+    return hit ? { ...item, ...hit } : item;
+  });
+}
+
+async function applyGoogleDistanceMatrix(userCoords, items) {
+  const geoKey = getGeoapifyKey();
+  if (geoKey && userCoords && Array.isArray(items) && items.length) {
+    return applyGeoapifyRouteMatrix(userCoords, items, geoKey);
+  }
+  const key = getGoogleMapsKey();
+  if (!key || !userCoords || !Array.isArray(items) || !items.length) return items;
+
+  const uniqueKeys = [];
+  const keyToIdx = new Map();
+  for (const item of items) {
+    const lat = Number(item.mapCoords?.lat);
+    const lng = Number(item.mapCoords?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const destKey = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    if (!keyToIdx.has(destKey)) {
+      keyToIdx.set(destKey, uniqueKeys.length);
+      uniqueKeys.push(destKey);
+    }
+  }
+  if (!uniqueKeys.length) return items;
+
+  const originKey = `${userCoords.lat.toFixed(3)},${userCoords.lng.toFixed(3)}`;
+  const results = new Map();
+  const missing = [];
+  const now = Date.now();
+  for (const dk of uniqueKeys) {
+    const ck = `${originKey}->${dk}`;
+    const cached = distanceCache.get(ck);
+    if (cached && cached.exp > now) results.set(dk, cached.val);
+    else missing.push(dk);
+  }
+
+  for (let i = 0; i < missing.length; i += 25) {
+    const batch = missing.slice(i, i + 25);
+    try {
+      const url =
+        `https://maps.googleapis.com/maps/api/distancematrix/json` +
+        `?origins=${encodeURIComponent(`${userCoords.lat},${userCoords.lng}`)}` +
+        `&destinations=${encodeURIComponent(batch.join('|'))}` +
+        `&mode=driving&departure_time=now&units=metric` +
+        `&key=${encodeURIComponent(key)}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) continue;
+      const data = await r.json();
+      if (data.status !== 'OK') continue;
+      const elements = data.rows?.[0]?.elements || [];
+      elements.forEach((el, idx) => {
+        if (!el || el.status !== 'OK') return;
+        const meters = Number(el.distance?.value);
+        const seconds = Number(el.duration_in_traffic?.value ?? el.duration?.value);
+        if (!Number.isFinite(meters) || !Number.isFinite(seconds)) return;
+        const val = {
+          distanceKm: Math.round((meters / 1000) * 10) / 10,
+          etaMins: Math.max(1, Math.round(seconds / 60)),
+          distanceSource: el.duration_in_traffic ? 'google-traffic' : 'google'
+        };
+        const dk = batch[idx];
+        results.set(dk, val);
+        if (distanceCache.size > 1000) distanceCache.clear();
+        distanceCache.set(`${originKey}->${dk}`, { val, exp: now + 5 * 60 * 1000 });
+      });
+    } catch {
+      // Gracefully keep Haversine distances if Google API times out or quota fails
+    }
+  }
+
+  return items.map((item) => {
+    const lat = Number(item.mapCoords?.lat);
+    const lng = Number(item.mapCoords?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return item;
+    const hit = results.get(`${lat.toFixed(5)},${lng.toFixed(5)}`);
+    return hit ? { ...item, ...hit } : item;
+  });
+}
 
 async function enrichDoctors(filter = {}) {
   const userCoords = parseUserCoords(filter);
@@ -304,6 +460,10 @@ async function enrichDoctors(filter = {}) {
       featured: Boolean(meta.featured)
     };
   });
+
+  if (userCoords) {
+    list = await applyGoogleDistanceMatrix(userCoords, list);
+  }
 
   if (filter.ids) {
     const set = new Set(String(filter.ids).split(',').map((s) => s.trim()).filter(Boolean));
@@ -450,13 +610,28 @@ router.get('/bootstrap', async (req, res) => {
   }
 });
 
-// 1b. REVERSE GEOCODING (OpenStreetMap Nominatim with in-memory cache)
+// 1b. MAPS CONFIG (never exposes server-side API keys)
+router.get('/maps/config', (_req, res) => {
+  const hasGeoapify = Boolean(getGeoapifyKey());
+  const hasGoogle = Boolean(getGoogleMapsKey());
+  res.json({
+    provider: hasGeoapify ? 'geoapify' : (hasGoogle ? 'google' : 'osm'),
+    geocoding: hasGeoapify ? 'geoapify' : (hasGoogle ? 'google' : 'nominatim'),
+    roadMatrixEta: hasGeoapify || hasGoogle,
+    trafficEta: !hasGeoapify && hasGoogle,
+    placesAutocomplete: hasGeoapify || hasGoogle
+  });
+});
+
+// 1c. REVERSE GEOCODING (Google Maps Geocoding API when key is set, else OpenStreetMap Nominatim)
 router.get('/geocode', async (req, res) => {
   const coords = parseUserCoords(req.query);
   if (!coords) {
     return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
   }
-  const cacheKey = `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
+  const geoKey = getGeoapifyKey();
+  const googleKey = getGoogleMapsKey();
+  const cacheKey = `${geoKey ? 'ga' : (googleKey ? 'g' : 'o')}:${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
   if (geocodeCache.has(cacheKey)) {
     return res.json(geocodeCache.get(cacheKey));
   }
@@ -467,6 +642,65 @@ router.get('/geocode', async (req, res) => {
     lng: coords.lng,
     source: 'coords'
   };
+
+  if (geoKey) {
+    try {
+      const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&format=json&apiKey=${encodeURIComponent(geoKey)}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) {
+        const data = await r.json();
+        const first = data.results?.[0];
+        if (first) {
+          const city = first.city || first.county || first.state_district || first.state || 'Nearby';
+          const area = first.suburb || first.neighbourhood || first.district || first.street || first.address_line1 || city;
+          const result = {
+            city: String(city),
+            area: String(area),
+            lat: coords.lat,
+            lng: coords.lng,
+            displayName: String(first.formatted || ''),
+            source: 'geoapify'
+          };
+          if (geocodeCache.size > 500) geocodeCache.clear();
+          geocodeCache.set(cacheKey, result);
+          return res.json(result);
+        }
+      }
+    } catch {
+      // Fall through to Google / Nominatim
+    }
+  }
+
+  if (googleKey) {
+    try {
+      const gUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(`${coords.lat},${coords.lng}`)}&key=${encodeURIComponent(googleKey)}`;
+      const gr = await fetch(gUrl, { signal: AbortSignal.timeout(5000) });
+      if (gr.ok) {
+        const gData = await gr.json();
+        const first = gData.status === 'OK' ? gData.results?.[0] : null;
+        if (first) {
+          const comps = first.address_components || [];
+          const pick = (types) => comps.find((c) => types.some((t) => (c.types || []).includes(t)))?.long_name || '';
+          const city = pick(['locality', 'administrative_area_level_2', 'administrative_area_level_1']) || 'Nearby';
+          const area = pick(['sublocality_level_1', 'sublocality', 'neighborhood', 'route']) || city;
+          const result = {
+            city: String(city),
+            area: String(area),
+            lat: coords.lat,
+            lng: coords.lng,
+            displayName: String(first.formatted_address || ''),
+            source: 'google'
+          };
+          if (geocodeCache.size > 500) geocodeCache.clear();
+          geocodeCache.set(cacheKey, result);
+          return res.json(result);
+        }
+      }
+    } catch {
+      // Fall through to Nominatim
+    }
+  }
+
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&zoom=14&addressdetails=1`;
     const r = await fetch(url, {
@@ -491,6 +725,54 @@ router.get('/geocode', async (req, res) => {
     res.json(result);
   } catch {
     res.json(fallback);
+  }
+});
+
+// 1d. PLACES AUTOCOMPLETE PROXY (Google Places API when GOOGLE_MAPS_API_KEY is configured)
+router.get('/places', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.json({ suggestions: [] });
+  const geoKey = getGeoapifyKey();
+  if (geoKey) {
+    try {
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&format=json&limit=6&apiKey=${encodeURIComponent(geoKey)}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (r.ok) {
+        const data = await r.json();
+        const suggestions = (data.results || []).map((p) => ({
+          name: p.name || p.address_line1 || p.suburb || p.city || q,
+          address: p.formatted || '',
+          lat: Number(p.lat),
+          lng: Number(p.lon)
+        })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+        return res.json({ source: 'geoapify', suggestions });
+      }
+    } catch {
+      return res.status(502).json({ error: 'Geoapify places lookup unavailable.', suggestions: [] });
+    }
+  }
+
+  const key = getGoogleMapsKey();
+  if (!key) {
+    return res.status(501).json({
+      error: 'GEOAPIFY_API_KEY (or GOOGLE_MAPS_API_KEY) is not configured yet.',
+      suggestions: []
+    });
+  }
+  try {
+    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return res.status(502).json({ error: 'Places lookup failed.', suggestions: [] });
+    const data = await r.json();
+    const suggestions = (data.results || []).slice(0, 6).map((p) => ({
+      name: p.name,
+      address: p.formatted_address,
+      lat: p.geometry?.location?.lat,
+      lng: p.geometry?.location?.lng
+    })).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    res.json({ source: 'google', suggestions });
+  } catch {
+    res.status(502).json({ error: 'Places lookup unavailable.', suggestions: [] });
   }
 });
 
@@ -762,6 +1044,9 @@ router.get('/facilities', async (req, res) => {
       );
     }
 
+    if (userCoords) {
+      list = await applyGoogleDistanceMatrix(userCoords, list);
+    }
     list.sort((a, b) => a.distanceKm - b.distanceKm);
     res.json({ facilities: list });
   } catch (err) {
@@ -834,7 +1119,9 @@ router.get('/pharmacies', async (req, res) => {
         const coords = resolveEntityCoords(null, p);
         const dist = haversineKm(userCoords.lat, userCoords.lng, coords.lat, coords.lng);
         return { ...p, distanceKm: dist, etaMins: estimateEtaMins(dist), distanceSource: 'gps', mapCoords: coords };
-      }).sort((a, b) => a.distanceKm - b.distanceKm);
+      });
+      list = await applyGoogleDistanceMatrix(userCoords, list);
+      list.sort((a, b) => a.distanceKm - b.distanceKm);
     }
     if (req.query.openNow === 'true') list = list.filter((p) => p.openNow);
     if (req.query.open24x7 === 'true') list = list.filter((p) => p.open24x7);
