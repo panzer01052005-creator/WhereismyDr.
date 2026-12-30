@@ -1,5 +1,12 @@
 const express = require('express');
 const crypto = require('crypto');
+const {
+  isValidIndianPincode,
+  lookupIndianPincode,
+  parseCoords,
+  reverseGeocodeCoords,
+  resolveRegistrationLocation
+} = require('../lib/pincode-lookup');
 
 const router = express.Router();
 
@@ -636,6 +643,7 @@ router.get('/auth/me', (req, res) => {
     email: u.email,
     phone: u.phone,
     city: u.city,
+    pincode: u.pincode || null,
     role: u.role,
     preferences: u.preferences || {},
     facilities: u.facilityId ? [s.facilities.find((f) => f.id === u.facilityId)].filter(Boolean) : [],
@@ -649,6 +657,7 @@ router.patch('/auth/me', (req, res) => {
   const u = resolvePreviewUser(req, s) || s.user;
   if (req.body?.name) u.name = String(req.body.name).trim();
   if (req.body?.city) u.city = String(req.body.city).trim();
+  if (req.body?.pincode && isValidIndianPincode(req.body.pincode)) u.pincode = String(req.body.pincode).trim();
   if (req.body?.preferences) u.preferences = { ...(u.preferences || {}), ...req.body.preferences };
   res.json({ ...u, user: u, previewMode: true });
 });
@@ -659,9 +668,13 @@ router.post('/auth/login', (_req, res) => {
   });
 });
 
-router.post('/auth/register', (req, res) => {
+router.post('/auth/register', async (req, res) => {
   const s = getStore();
-  const { name = 'New Patient', email, phone = '+91 98110 99999', city = 'Meerut' } = req.body || {};
+  const { name = 'New Patient', email, phone = '+91 98110 99999', city: rawCity, pincode: rawPincode } = req.body || {};
+  const loc = await resolveRegistrationLocation({ city: rawCity, pincode: rawPincode });
+  if (loc.error) {
+    return res.status(400).json({ message: loc.error, error: loc.error });
+  }
   const cleanEmail = String(email || `user_${Date.now()}@whereismydoc.test`).trim().toLowerCase();
   if (!s.registeredUsers) s.registeredUsers = {};
   const newUser = {
@@ -670,13 +683,14 @@ router.post('/auth/register', (req, res) => {
     email: cleanEmail,
     phone: String(phone).trim(),
     role: 'patient',
-    city,
+    city: loc.city,
+    ...(loc.pincode ? { pincode: loc.pincode } : {}),
     familyMembers: [],
     preferences: { theme: 'light', alertChannel: 'whatsapp' }
   };
   s.registeredUsers[cleanEmail] = newUser;
   setPreviewCookie(res, req, cleanEmail);
-  res.status(201).json({ user: newUser, previewMode: true });
+  res.status(201).json({ requiresOtp: false, role: newUser.role, user: newUser, previewMode: true });
 });
 
 router.post('/auth/otp/request', (_req, res) => {
@@ -711,6 +725,27 @@ router.get('/wmd/bootstrap', (req, res) => {
     activeQueue: active ? { bookingId: active.id, tokenNo: active.tokenNo, servingToken: doc.servingToken, doctorName: doc.name, facilityName: doc.facility.name, timeSlot: active.timeSlot, waitMins: doc.currentWaitMins } : null,
     cities: [{ name: 'Meerut' }, { name: 'Delhi NCR' }, { name: 'Bengaluru' }, { name: 'Mumbai' }]
   });
+});
+
+router.get('/wmd/geocode', async (req, res) => {
+  const coords = parseCoords(req.query);
+  if (!coords) {
+    return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+  }
+  const result = await reverseGeocodeCoords(coords);
+  res.json(result);
+});
+
+router.get('/wmd/pincode/:pincode', async (req, res) => {
+  const pin = String(req.params.pincode || '').trim();
+  if (!isValidIndianPincode(pin)) {
+    return res.status(400).json({ error: 'Enter a valid 6-digit Indian PIN code (e.g. 250001).' });
+  }
+  const result = await lookupIndianPincode(pin);
+  if (!result) {
+    return res.status(404).json({ error: 'Could not detect city for this PIN code. Check the digits or tap Auto-Detect.' });
+  }
+  res.json(result);
 });
 
 router.get('/wmd/doctors', (req, res) => {

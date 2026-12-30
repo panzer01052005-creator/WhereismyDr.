@@ -19,7 +19,7 @@ const {
   Counter
 } = require('./models');
 const { getJwtSecret } = require('./auth');
-const { isValidIndianPincode, lookupIndianPincode } = require('../lib/pincode-lookup');
+const { isValidIndianPincode, lookupIndianPincode, parseCoords, reverseGeocodeCoords } = require('../lib/pincode-lookup');
 const {
   DoctorLiveMeta,
   FacilityLiveMeta,
@@ -139,12 +139,7 @@ async function allocateNextToken(doctorFacilityId, appointmentDate, minStart = 1
 }
 
 function parseUserCoords(query = {}) {
-  const lat = Number(query.lat);
-  const lng = Number(query.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  if (lat === 0 && lng === 0) return null;
-  return { lat, lng };
+  return parseCoords(query);
 }
 
 function haversineKm(lat1, lng1, lat2, lng2) {
@@ -192,8 +187,6 @@ function resolveEntityCoords(fac, meta) {
   return { x: meta?.mapCoords?.x ?? 50, y: meta?.mapCoords?.y ?? 50, lat: 28.9845, lng: 77.7064 };
 }
 
-const geocodeCache = global.__wmdGeocodeCache || new Map();
-global.__wmdGeocodeCache = geocodeCache;
 const distanceCache = global.__wmdDistanceCache || new Map();
 global.__wmdDistanceCache = distanceCache;
 
@@ -624,112 +617,17 @@ router.get('/maps/config', (_req, res) => {
   });
 });
 
-// 1c. REVERSE GEOCODING (Google Maps Geocoding API when key is set, else OpenStreetMap Nominatim)
+// 1c. REVERSE GEOCODING (Geoapify / Google Maps when configured, else OpenStreetMap Nominatim)
 router.get('/geocode', async (req, res) => {
   const coords = parseUserCoords(req.query);
   if (!coords) {
     return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
   }
-  const geoKey = getGeoapifyKey();
-  const googleKey = getGoogleMapsKey();
-  const cacheKey = `${geoKey ? 'ga' : (googleKey ? 'g' : 'o')}:${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
-  if (geocodeCache.has(cacheKey)) {
-    return res.json(geocodeCache.get(cacheKey));
-  }
-  const fallback = {
-    city: 'Live GPS',
-    area: `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}`,
-    lat: coords.lat,
-    lng: coords.lng,
-    source: 'coords'
-  };
-
-  if (geoKey) {
-    try {
-      const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&format=json&apiKey=${encodeURIComponent(geoKey)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (r.ok) {
-        const data = await r.json();
-        const first = data.results?.[0];
-        if (first) {
-          const city = first.city || first.county || first.state_district || first.state || 'Nearby';
-          const area = first.suburb || first.neighbourhood || first.district || first.street || first.address_line1 || city;
-          const result = {
-            city: String(city),
-            area: String(area),
-            postcode: String(first.postcode || '').replace(/\D/g, '').slice(0, 6) || null,
-            lat: coords.lat,
-            lng: coords.lng,
-            displayName: String(first.formatted || ''),
-            source: 'geoapify'
-          };
-          if (geocodeCache.size > 500) geocodeCache.clear();
-          geocodeCache.set(cacheKey, result);
-          return res.json(result);
-        }
-      }
-    } catch {
-      // Fall through to Google / Nominatim
-    }
-  }
-
-  if (googleKey) {
-    try {
-      const gUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(`${coords.lat},${coords.lng}`)}&key=${encodeURIComponent(googleKey)}`;
-      const gr = await fetch(gUrl, { signal: AbortSignal.timeout(5000) });
-      if (gr.ok) {
-        const gData = await gr.json();
-        const first = gData.status === 'OK' ? gData.results?.[0] : null;
-        if (first) {
-          const comps = first.address_components || [];
-          const pick = (types) => comps.find((c) => types.some((t) => (c.types || []).includes(t)))?.long_name || '';
-          const city = pick(['locality', 'administrative_area_level_2', 'administrative_area_level_1']) || 'Nearby';
-          const area = pick(['sublocality_level_1', 'sublocality', 'neighborhood', 'route']) || city;
-          const result = {
-            city: String(city),
-            area: String(area),
-            postcode: String(pick(['postal_code']) || '').replace(/\D/g, '').slice(0, 6) || null,
-            lat: coords.lat,
-            lng: coords.lng,
-            displayName: String(first.formatted_address || ''),
-            source: 'google'
-          };
-          if (geocodeCache.size > 500) geocodeCache.clear();
-          geocodeCache.set(cacheKey, result);
-          return res.json(result);
-        }
-      }
-    } catch {
-      // Fall through to Nominatim
-    }
-  }
-
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&zoom=16&addressdetails=1`;
-    const r = await fetch(url, {
-      headers: { 'User-Agent': 'WhereismyDr/1.0 (https://whereismydr.vercel.app)' },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!r.ok) return res.json(fallback);
-    const data = await r.json();
-    const addr = data.address || {};
-    const city = addr.city || addr.town || addr.village || addr.state_district || addr.county || addr.state || 'Nearby';
-    const area = addr.suburb || addr.neighbourhood || addr.quarter || addr.road || addr.city_district || addr.town || 'Current Area';
-    const result = {
-      city: String(city),
-      area: String(area),
-      postcode: String(addr.postcode || '').replace(/\D/g, '').slice(0, 6) || null,
-      lat: coords.lat,
-      lng: coords.lng,
-      displayName: String(data.display_name || ''),
-      source: 'nominatim'
-    };
-    if (geocodeCache.size > 500) geocodeCache.clear();
-    geocodeCache.set(cacheKey, result);
-    res.json(result);
-  } catch {
-    res.json(fallback);
-  }
+  const result = await reverseGeocodeCoords(coords, {
+    geoKey: getGeoapifyKey(),
+    googleKey: getGoogleMapsKey()
+  });
+  res.json(result);
 });
 
 // 1c-2. INDIAN PIN CODE -> CITY DETECTOR
@@ -740,7 +638,7 @@ router.get('/pincode/:pincode', async (req, res) => {
   }
   const result = await lookupIndianPincode(pin);
   if (!result) {
-    return res.status(404).json({ error: 'Could not detect city for this PIN code. Enter your city manually.' });
+    return res.status(404).json({ error: 'Could not detect city for this PIN code. Check the digits or tap Auto-Detect.' });
   }
   res.json(result);
 });

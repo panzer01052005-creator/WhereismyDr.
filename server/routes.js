@@ -11,7 +11,7 @@ const {
   SlotHold, Review, Specialty, Symptom, City, Leave, Counter
 } = require('./models');
 const { authenticate, allow, signIn, facilityAccess } = require('./auth');
-const { isValidIndianPincode, lookupIndianPincode } = require('../lib/pincode-lookup');
+const { resolveRegistrationLocation } = require('../lib/pincode-lookup');
 
 const router = express.Router();
 const os = require('os');
@@ -91,19 +91,14 @@ router.post('/auth/register', authLimit, async (req, res, next) => {
     const rawPhone = String(req.body.phone || '').trim();
     const digits = rawPhone.replace(/\D/g, '');
     const password = String(req.body.password || '');
-    const rawPincode = String(req.body.pincode || '').trim();
-    let city = String(req.body.city || '').trim();
+    const loc = await resolveRegistrationLocation({
+      city: req.body.city,
+      pincode: req.body.pincode
+    });
+    if (loc.error) return fail(res, 400, loc.error);
+    const { city, pincode: rawPincode } = loc;
+
     const acceptedTerms = req.body.acceptedTerms === true;
-
-    if (rawPincode && !isValidIndianPincode(rawPincode)) {
-      return fail(res, 400, 'Enter a valid 6-digit Indian PIN code.');
-    }
-    if (!city && rawPincode) {
-      const resolvedPin = await lookupIndianPincode(rawPincode);
-      if (resolvedPin?.city) city = resolvedPin.city;
-    }
-    if (!city) city = 'Meerut';
-
     if (rawName.length < 2) return fail(res, 400, 'Enter your full name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) return fail(res, 400, 'Enter a valid email address.');
     if (digits.length < 10) return fail(res, 400, 'Enter a valid 10-digit mobile number.');

@@ -112,13 +112,19 @@ $('#autoDetectPin').addEventListener('click',()=>{
   try{
    const r=await fetch('/api/wmd/geocode?lat='+encodeURIComponent(pos.coords.latitude)+'&lng='+encodeURIComponent(pos.coords.longitude));
    const d=await r.json().catch(()=>({}));
-   if(d&&d.city){
+   const pc=String(d&&d.postcode||'').replace(/\D/g,'');
+   const hasPin=/^[1-9][0-9]{5}$/.test(pc);
+   const isRealCity=Boolean(d&&d.city&&d.city!=='Live GPS'&&d.city!=='GPS Live'&&d.city!=='Nearby');
+   if(hasPin){$('#pincode').value=pc;lastPin=pc;}
+   else{$('#pincode').value='';lastPin='';}
+   if(isRealCity){
     detectedCity=d.city;
-    const pc=String(d.postcode||'').replace(/\D/g,'');
-    if(/^[1-9][0-9]{5}$/.test(pc)){$('#pincode').value=pc;lastPin=pc;}
     setPinStatus(`✓ Auto-detected city: ${d.city}${d.area?' ('+d.area+')':''}`,'ok');
-   }else{setPinStatus('Could not auto-detect city. Please enter your 6-digit PIN.','err');}
-  }catch{setPinStatus('Auto-detect failed. Please enter your 6-digit PIN.','err');}
+   }else if(hasPin){
+    lastPin='';
+    await detectCityFromPin(pc);
+   }else{detectedCity='';setPinStatus('Could not auto-detect city. Please enter your 6-digit PIN.','err');}
+  }catch{detectedCity='';setPinStatus('Auto-detect failed. Please enter your 6-digit PIN.','err');}
   finally{btn.disabled=false;}
  },err=>{btn.disabled=false;setPinStatus(err&&err.code===1?'Location permission denied. Please enter your 6-digit PIN.':'Could not get GPS location. Please enter your 6-digit PIN.','err');},{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
 });

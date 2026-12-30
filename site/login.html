@@ -262,26 +262,34 @@
         pinStatus.style.color = 'var(--blue)';
         pinStatus.textContent = 'Detecting your city via GPS…';
         WMD.detectGpsLocation({
-          onDone: (loc) => {
+          silentToast: true,
+          unsupportedMessage: 'GPS is not supported in this browser — enter your 6-digit PIN code instead.',
+          fallbackHint: 'enter your 6-digit PIN code',
+          onDone: async (loc) => {
             autoDetectBtn.disabled = false;
             autoDetectBtn.textContent = '🎯 Auto-Detect';
-            if (loc && loc.postcode && /^[1-9][0-9]{5}$/.test(loc.postcode)) {
+            const hasValidPin = Boolean(loc && loc.postcode && /^[1-9][0-9]{5}$/.test(loc.postcode));
+            const isRealCity = Boolean(loc && loc.city && loc.city !== 'GPS Live' && loc.city !== 'Live GPS' && loc.city !== 'Nearby');
+            if (hasValidPin) {
               pinInput.value = loc.postcode;
               lastLookedUpPin = loc.postcode;
             } else {
               pinInput.value = '';
               lastLookedUpPin = '';
             }
-            if (loc && loc.city && loc.city !== 'GPS Live') {
+            if (isRealCity) {
               detectedCity = loc.city;
               detectedGeo = loc;
               pinStatus.style.color = '#15803D';
               pinStatus.textContent = '✓ Auto-Detected City: ' + loc.city + (loc.area ? ' (' + loc.area + ')' : '');
-            } else if (loc) {
-              detectedCity = 'Live GPS';
-              detectedGeo = loc;
-              pinStatus.style.color = '#15803D';
-              pinStatus.textContent = '✓ GPS Location Detected (' + loc.lat.toFixed(3) + ', ' + loc.lng.toFixed(3) + ')';
+            } else if (hasValidPin) {
+              lastLookedUpPin = '';
+              await detectCityFromPincode(loc.postcode);
+            } else {
+              detectedCity = '';
+              detectedGeo = null;
+              pinStatus.style.color = '#D97706';
+              pinStatus.textContent = 'GPS locked, but city name could not be resolved — enter your 6-digit PIN code.';
             }
           },
           onError: (err) => {
@@ -321,6 +329,11 @@
         }
         if (pin && !/^[1-9][0-9]{5}$/.test(pin)) {
           showErr('Enter a valid 6-digit Indian PIN code.');
+          pinInput.focus();
+          return;
+        }
+        if (pin.length === 6 && !detectedCity) {
+          showErr('Could not verify city for this PIN code. Check the digits or tap Auto-Detect.');
           pinInput.focus();
           return;
         }

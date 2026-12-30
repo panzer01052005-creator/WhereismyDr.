@@ -77,8 +77,8 @@
   WMD.detectGpsLocation = function (opts = {}) {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        const msg = 'GPS is not supported in this browser — choose a city manually.';
-        WMD.toast(msg);
+        const msg = opts.unsupportedMessage || 'GPS is not supported in this browser — choose a city manually.';
+        if (!opts.silentToast) WMD.toast(msg);
         if (typeof opts.onError === 'function') opts.onError(new Error(msg));
         return reject(new Error(msg));
       }
@@ -95,7 +95,7 @@
             accuracy,
             mode: 'gps'
           });
-          WMD.toast(accuracy ? `GPS locked (±${accuracy}m)` : 'Live GPS location locked');
+          if (!opts.silentToast) WMD.toast(accuracy ? `GPS locked (±${accuracy}m)` : 'Live GPS location locked');
           try {
             const geo = await WMD.api(`/api/wmd/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
             if (geo && geo.city) {
@@ -114,12 +114,13 @@
           resolve(loc);
         },
         (err) => {
+          const fallbackHint = opts.fallbackHint || 'pick a city manually';
           const msg = err && err.code === 1
-            ? 'Location permission denied — allow GPS or pick a city manually.'
+            ? `Location permission denied — allow GPS or ${fallbackHint}.`
             : (err && err.code === 3
-              ? 'GPS timed out — pick a city manually or retry.'
-              : 'Could not detect GPS location — pick a city manually.');
-          WMD.toast(msg);
+              ? `GPS timed out — ${fallbackHint} or retry.`
+              : `Could not detect GPS location — ${fallbackHint}.`);
+          if (!opts.silentToast) WMD.toast(msg);
           if (typeof opts.onError === 'function') opts.onError(new Error(msg));
           reject(new Error(msg));
         },
