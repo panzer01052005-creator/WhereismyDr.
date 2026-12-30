@@ -82,49 +82,61 @@
         if (typeof opts.onError === 'function') opts.onError(new Error(msg));
         return reject(new Error(msg));
       }
+      const onPosition = async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const accuracy = Math.round(pos.coords.accuracy || 0);
+        let loc = WMD.setLocation({
+          city: 'GPS Live',
+          area: `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+          lat,
+          lng,
+          accuracy,
+          mode: 'gps'
+        });
+        if (!opts.silentToast) WMD.toast(accuracy ? `GPS locked (±${accuracy}m)` : 'Live GPS location locked');
+        try {
+          const geo = await WMD.api(`/api/wmd/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+          if (geo && geo.city) {
+            loc = WMD.setLocation({
+              city: geo.city,
+              area: geo.area || 'Current Area',
+              postcode: geo.postcode || '',
+              lat,
+              lng,
+              accuracy,
+              mode: 'gps'
+            });
+          }
+        } catch {}
+        if (typeof opts.onDone === 'function') opts.onDone(loc);
+        resolve(loc);
+      };
+      const onFailure = (err) => {
+        const fallbackHint = opts.fallbackHint || 'pick a city manually';
+        const msg = err && err.code === 1
+          ? `Location permission denied — allow GPS or ${fallbackHint}.`
+          : (err && err.code === 3
+            ? `GPS timed out — ${fallbackHint} or retry.`
+            : `Could not detect GPS location — ${fallbackHint}.`);
+        if (!opts.silentToast) WMD.toast(msg);
+        if (typeof opts.onError === 'function') opts.onError(new Error(msg));
+        reject(new Error(msg));
+      };
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = Number(pos.coords.latitude.toFixed(6));
-          const lng = Number(pos.coords.longitude.toFixed(6));
-          const accuracy = Math.round(pos.coords.accuracy || 0);
-          let loc = WMD.setLocation({
-            city: 'GPS Live',
-            area: `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
-            lat,
-            lng,
-            accuracy,
-            mode: 'gps'
-          });
-          if (!opts.silentToast) WMD.toast(accuracy ? `GPS locked (±${accuracy}m)` : 'Live GPS location locked');
-          try {
-            const geo = await WMD.api(`/api/wmd/geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
-            if (geo && geo.city) {
-              loc = WMD.setLocation({
-                city: geo.city,
-                area: geo.area || 'Current Area',
-                postcode: geo.postcode || '',
-                lat,
-                lng,
-                accuracy,
-                mode: 'gps'
-              });
-            }
-          } catch {}
-          if (typeof opts.onDone === 'function') opts.onDone(loc);
-          resolve(loc);
-        },
+        onPosition,
         (err) => {
-          const fallbackHint = opts.fallbackHint || 'pick a city manually';
-          const msg = err && err.code === 1
-            ? `Location permission denied — allow GPS or ${fallbackHint}.`
-            : (err && err.code === 3
-              ? `GPS timed out — ${fallbackHint} or retry.`
-              : `Could not detect GPS location — ${fallbackHint}.`);
-          if (!opts.silentToast) WMD.toast(msg);
-          if (typeof opts.onError === 'function') opts.onError(new Error(msg));
-          reject(new Error(msg));
+          if (err && (err.code === 2 || err.code === 3)) {
+            navigator.geolocation.getCurrentPosition(
+              onPosition,
+              onFailure,
+              { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+            );
+            return;
+          }
+          onFailure(err);
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
       );
     });
   };
