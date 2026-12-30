@@ -85,12 +85,14 @@
             <span class="wmd-map-status" id="radar-gps-status">📍 Loading location…</span>
             <div class="wmd-map-btn-group">
               <button type="button" class="wmd-map-btn" id="radar-gps-btn">🎯 Use My GPS</button>
+              <button type="button" class="wmd-map-btn secondary" id="radar-setpin-btn" title="Tap anywhere on the radar map to set your location">📌 Set Pin</button>
               <button type="button" class="wmd-map-btn secondary" id="radar-recenter-btn" title="Recenter on your location">⊕ Center</button>
             </div>
           </div>
           <div class="wmd-map-viewport">
             <div id="radar-map" class="wmd-live-map" aria-label="Interactive OpenStreetMap Radar"></div>
             <div id="radar-tile-warn" class="wmd-tile-warn" style="display:none">Map tiles slow — pins remain live</div>
+            <div id="radar-pinmode-banner" class="wmd-pin-mode-banner" style="display:none">Tap anywhere on the map to set your location</div>
             <div class="radar-stage" id="radar-fallback" style="display:none;height:100%;border-radius:0;border:none">
               <div class="radar-grid-lines"></div>
               <div class="radar-ring" style="width:160px;height:160px"></div>
@@ -130,6 +132,8 @@
       const gpsStatusEl = document.getElementById('radar-gps-status');
       const gpsBtn = document.getElementById('radar-gps-btn');
       const recenterBtn = document.getElementById('radar-recenter-btn');
+      const setPinBtn = document.getElementById('radar-setpin-btn');
+      const pinModeBanner = document.getElementById('radar-pinmode-banner');
       const tileWarnEl = document.getElementById('radar-tile-warn');
       const previewEl = document.getElementById('radar-preview-overlay');
 
@@ -227,7 +231,8 @@
 
       let fetchSeq = 0, qTimer = null, resizeTimer = null, tileErrorCount = 0;
       const hasLeaflet = typeof window.L !== 'undefined';
-      let map = null, tileLayer = null, radarRingsGroup = null, userLayer = null, markersGroup = null;
+      let map = null, tileLayer = null, radarRingsGroup = null, distanceLineLayer = null, userLayer = null, markersGroup = null;
+      let pinMode = false;
       let userMarker = null;
       const markerByCluster = new Map();
       const clusterBySlug = new Map();
@@ -260,9 +265,92 @@
           }
         });
         radarRingsGroup = L.layerGroup().addTo(map);
+        distanceLineLayer = L.layerGroup().addTo(map);
         userLayer = L.layerGroup().addTo(map);
         markersGroup = L.layerGroup().addTo(map);
+        map.on('click', (e) => {
+          if (!pinMode) return;
+          setPinMode(false);
+          updateLocationFromMap(e.latlng.lat, e.latlng.lng);
+        });
         setTimeout(() => { if (map) map.invalidateSize(); }, 80);
+      }
+
+      function setPinMode(active) {
+        pinMode = Boolean(active);
+        setPinBtn.classList.toggle('pin-active', pinMode);
+        setPinBtn.textContent = pinMode ? '✕ Cancel Pin' : '📌 Set Pin';
+        pinModeBanner.style.display = pinMode ? '' : 'none';
+        const mapEl = document.getElementById('radar-map');
+        if (mapEl) mapEl.classList.toggle('pin-mode-cursor', pinMode);
+      }
+
+      async function updateLocationFromMap(latRaw, lngRaw) {
+        const lat = Number(latRaw.toFixed(6));
+        const lng = Number(lngRaw.toFixed(6));
+        WMD.setLocation({
+          city: 'Radar Pin',
+          area: lat.toFixed(3) + ', ' + lng.toFixed(3),
+          lat,
+          lng,
+          mode: 'pin'
+        });
+        WMD.toast('Location updated from radar map — recalculating distances');
+        try {
+          const geo = await WMD.api('/api/wmd/geocode?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+          if (geo && geo.city) {
+            const cur = WMD.getLocation();
+            if (cur.mode === 'pin' && coordsKey(cur) === coordsKey({ lat, lng })) {
+              WMD.setLocation({
+                city: geo.city,
+                area: geo.area || 'Pinned Area',
+                lat,
+                lng,
+                mode: 'pin'
+              });
+            }
+          }
+        } catch {}
+      }
+
+      function drawDistanceLine(doc) {
+        if (!map || !distanceLineLayer) return;
+        distanceLineLayer.clearLayers();
+        if (!doc) return;
+        const loc = WMD.getLocation();
+        const dLat = Number(doc.mapCoords?.lat);
+        const dLng = Number(doc.mapCoords?.lng);
+        if (!Number.isFinite(dLat) || !Number.isFinite(dLng)) return;
+
+        const distKm = Number(doc.distanceKm ?? 0);
+        const etaMins = Number(doc.etaMins ?? 0);
+        const distLabel = distKm > 0
+          ? '📍 ' + distKm + ' km' + (etaMins > 0 ? ' • ' + etaMins + 'm' : '')
+          : '📍 At your pin • 0 km';
+
+        const isSameSpot = Math.abs(loc.lat - dLat) < 0.0004 && Math.abs(loc.lng - dLng) < 0.0004;
+        if (!isSameSpot) {
+          L.polyline([[loc.lat, loc.lng], [dLat, dLng]], {
+            color: '#1D5BFF',
+            weight: 3,
+            dashArray: '7 7',
+            opacity: 0.9,
+            interactive: false
+          }).addTo(distanceLineLayer);
+
+          const midLat = (loc.lat + dLat) / 2;
+          const midLng = (loc.lng + dLng) / 2;
+          L.marker([midLat, midLng], {
+            interactive: false,
+            zIndexOffset: 420,
+            icon: L.divIcon({
+              className: 'wmd-div-icon',
+              html: '<div class="wmd-distance-label">' + WMD.esc(distLabel) + '</div>',
+              iconSize: [0, 0],
+              iconAnchor: [0, 0]
+            })
+          }).addTo(distanceLineLayer);
+        }
       }
 
       function updateStatusPill() {
@@ -270,12 +358,15 @@
         if (loc.mode === 'gps') {
           gpsStatusEl.textContent = '📡 GPS • ' + loc.city + (loc.area ? ' • ' + loc.area : '') + (loc.accuracy ? ' (±' + loc.accuracy + 'm)' : '');
           gpsBtn.textContent = '↻ Refresh GPS';
+        } else if (loc.mode === 'pin') {
+          gpsStatusEl.textContent = '📌 Pin • ' + loc.city + (loc.area ? ' • ' + loc.area : '');
+          gpsBtn.textContent = '🎯 Use My GPS';
         } else {
           gpsStatusEl.textContent = '📍 ' + loc.city + ' • ' + loc.area;
           gpsBtn.textContent = '🎯 Use My GPS';
         }
         if (userMarker) {
-          userMarker.setTooltipContent(loc.mode === 'gps' ? 'You are here (Live GPS)' : 'Selected hub: ' + loc.city);
+          userMarker.setTooltipContent(loc.mode === 'gps' ? 'You are here (Live GPS)' : (loc.mode === 'pin' ? 'Pinned location: ' + loc.city : 'Selected hub: ' + loc.city));
         }
       }
 
@@ -380,6 +471,7 @@
           if (el) el.classList.toggle('selected', ck === activeCluster);
           m.setZIndexOffset(ck === activeCluster ? 600 : 150);
         });
+        drawDistanceLine(picked);
         highlightCard(slug, scrollCard);
       }
 
@@ -407,9 +499,10 @@
           const lead = (openDocs.length ? openDocs : group).reduce((best, cur) => (cur.currentWaitMins < best.currentWaitMins ? cur : best));
           const pinCls = lead.statusMode === 'closed' || lead.statusMode === 'full' ? 'pin-closed' : (lead.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
           const isSelected = group.some((d) => d.slug === selectedSlug);
+          const distTxt = Number.isFinite(Number(lead.distanceKm)) ? lead.distanceKm + 'km' : '';
           const label = group.length > 1
-            ? '~' + lead.currentWaitMins + 'm • <span class="wmd-pin-count">' + group.length + '</span> docs'
-            : '~' + lead.currentWaitMins + 'm • ' + WMD.esc(shortDocName(lead.name));
+            ? '~' + lead.currentWaitMins + 'm' + (distTxt ? ' • ' + distTxt : '') + ' • <span class="wmd-pin-count">' + group.length + '</span> docs'
+            : '~' + lead.currentWaitMins + 'm' + (distTxt ? ' • ' + distTxt : '') + ' • ' + WMD.esc(shortDocName(lead.name));
 
           const marker = L.marker([lat, lng], {
             zIndexOffset: isSelected ? 600 : 150,
@@ -484,12 +577,12 @@
             ? 'Road Distance & ETA • Geoapify'
             : (distSrc === 'google-traffic'
               ? 'Live Traffic ETA • Google Maps'
-              : (distSrc === 'google' ? 'Road Distance • Google Maps' : (loc.mode === 'gps' ? 'Distances from Live GPS' : 'Distances from ' + loc.city)));
+              : (distSrc === 'google' ? 'Road Distance • Google Maps' : (loc.mode === 'gps' ? 'Distances from Live GPS' : (loc.mode === 'pin' ? 'Distances from Radar Pin' : 'Distances from ' + loc.city))));
 
           if (!lastDoctors.length) {
             clusterBySlug.clear();
             clusterDocsByKey = new Map();
-            if (map) { markersGroup.clearLayers(); markerByCluster.clear(); map.setView([loc.lat, loc.lng], 13); }
+            if (map) { markersGroup.clearLayers(); markerByCluster.clear(); if (distanceLineLayer) distanceLineLayer.clearLayers(); map.setView([loc.lat, loc.lng], 13); }
             else document.getElementById('radar-pins-layer').innerHTML = '';
             previewEl.innerHTML = '';
             cardsEl.innerHTML = WMD.emptyState('📡', 'No clinics match those exact filters', 'Relax distance, fee, or specialty filters — or pick Meerut where seeded clinics are located.', 'View All Specialties', '/specialties', 'window.resetExploreFilters()');
@@ -499,7 +592,9 @@
           if (map) renderLeafletPins(lastDoctors);
           else renderFallbackPins(lastDoctors);
           cardsEl.innerHTML = lastDoctors.map((d) => WMD.renderDoctorCard(d)).join('');
-          previewEl.innerHTML = renderPreviewCard(lastDoctors.find((d) => d.slug === selectedSlug) || lastDoctors[0]);
+          const activeDoc = lastDoctors.find((d) => d.slug === selectedSlug) || lastDoctors[0];
+          previewEl.innerHTML = renderPreviewCard(activeDoc);
+          drawDistanceLine(activeDoc);
           highlightCard(selectedSlug, false);
         } catch (err) {
           if (reqId !== fetchSeq) return;
@@ -518,6 +613,11 @@
         }).catch(() => {});
       };
       recenterBtn.onclick = () => { const loc = WMD.getLocation(); if (map) map.setView([loc.lat, loc.lng], 13, { animate: true }); };
+      setPinBtn.onclick = () => {
+        if (!map) { WMD.toast('Use the location selector above when map tiles are unavailable.'); return; }
+        setPinMode(!pinMode);
+        if (pinMode) WMD.toast('Tap anywhere on the radar map to set your location');
+      };
       window.addEventListener('wmd:location-changed', () => {
         const nextKey = coordsKey(WMD.getLocation());
         updateStatusPill();

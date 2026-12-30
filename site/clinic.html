@@ -27,7 +27,8 @@
       const idOrSlug = decodeURIComponent(parts[1] || 'city-care-hospital');
 
       try {
-        const { facility, doctors } = await WMD.api(`/api/wmd/facilities/${encodeURIComponent(idOrSlug)}`);
+        const facQs = WMD.appendGeoParams(new URLSearchParams());
+        const { facility, doctors } = await WMD.api(`/api/wmd/facilities/${encodeURIComponent(idOrSlug)}?${facQs.toString()}`);
         document.title = `${facility.name} — Live Doctors & Wait Times | WhereismyDr.`;
 
         root.innerHTML = `
@@ -40,7 +41,7 @@
                   <span class="badge badge-blue">✨ Cleanliness ${facility.cleanlinessRating}/5</span>
                 </div>
                 <h1 style="margin:0 0 6px;font-size:clamp(1.5rem,3vw,2.2rem)">${WMD.esc(facility.name)}</h1>
-                <p style="margin:0;color:var(--ink-muted)">📍 ${WMD.esc(facility.address)} (${facility.distanceKm} km away • ${facility.etaMins} min ETA)</p>
+                <p style="margin:0;color:var(--ink-muted)" id="clinic-dist-line">📍 ${WMD.esc(facility.address)} (${facility.distanceKm} km away • ${facility.etaMins} min ETA)</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a href="tel:${WMD.esc(facility.phone)}" class="btn btn-outline">📞 ${WMD.esc(facility.phone)}</a>
@@ -80,6 +81,16 @@
               </div>
             </div>
           </section>`;
+        window.addEventListener('wmd:location-changed', async () => {
+          try {
+            const qs = WMD.appendGeoParams(new URLSearchParams());
+            const fresh = await WMD.api(`/api/wmd/facilities/${encodeURIComponent(idOrSlug)}?${qs.toString()}`);
+            const line = document.getElementById('clinic-dist-line');
+            if (line && fresh?.facility) {
+              line.textContent = `📍 ${fresh.facility.address} (${fresh.facility.distanceKm} km away • ${fresh.facility.etaMins} min ETA)`;
+            }
+          } catch {}
+        });
       } catch (err) {
         root.innerHTML = WMD.emptyState('🏥', 'Clinic not found', err.message, 'Browse Clinics', '/clinics');
       }

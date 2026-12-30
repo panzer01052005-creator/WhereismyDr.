@@ -32,7 +32,8 @@
 
       try {
         if (slug) {
-          const { specialty, doctors } = await WMD.api(`/api/wmd/specialties/${encodeURIComponent(slug)}`);
+          const spQs = WMD.appendGeoParams(new URLSearchParams());
+          const { specialty, doctors } = await WMD.api(`/api/wmd/specialties/${encodeURIComponent(slug)}?${spQs.toString()}`);
           document.title = `${specialty.name} Near You — WhereismyDr.`;
           root.innerHTML = `
             <div style="margin-bottom:14px"><a href="/specialties" class="btn btn-outline btn-sm">← All Specialties</a></div>
@@ -52,10 +53,20 @@
               <div class="wmd-sec-head">
                 <div><h2>Top-Rated &amp; Open ${WMD.esc(specialty.name)}s</h2><p>Compare live waits or grab an instant clinic/video token.</p></div>
               </div>
-              ${doctors.length
+              <div id="spec-docs-wrap">${doctors.length
                 ? `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d)).join('')}</div>`
-                : WMD.emptyState('🩺', 'No open doctors in this specialty right now', 'Try exploring another specialty or check instant Telehealth doctors.', 'Open Telehealth', '/telehealth')}
+                : WMD.emptyState('🩺', 'No open doctors in this specialty right now', 'Try exploring another specialty or check instant Telehealth doctors.', 'Open Telehealth', '/telehealth')}</div>
             </section>`;
+          window.addEventListener('wmd:location-changed', async () => {
+            try {
+              const qs = WMD.appendGeoParams(new URLSearchParams());
+              const fresh = await WMD.api(`/api/wmd/specialties/${encodeURIComponent(slug)}?${qs.toString()}`);
+              const wrap = document.getElementById('spec-docs-wrap');
+              if (wrap && Array.isArray(fresh?.doctors) && fresh.doctors.length) {
+                wrap.innerHTML = `<div class="grid-3">${fresh.doctors.map((d) => WMD.renderDoctorCard(d)).join('')}</div>`;
+              }
+            } catch {}
+          });
         } else {
           const { specialties } = await WMD.api('/api/wmd/specialties');
           const groups = ['Everyday Care', 'Mind & Lifestyle', 'Dental & Vision', 'Specialists'];

@@ -32,7 +32,13 @@
       WMD.renderShell();
       const root = document.getElementById('cmp-root');
       const sel = document.getElementById('cmp-add-select');
-      const { doctors: allDocs } = await WMD.api('/api/wmd/doctors');
+      let allDocs = [];
+      async function fetchDocs() {
+        const qs = WMD.appendGeoParams(new URLSearchParams());
+        const res = await WMD.api('/api/wmd/doctors?' + qs.toString());
+        allDocs = res.doctors || [];
+      }
+      await fetchDocs();
 
       sel.innerHTML = `<option value="">+ Add doctor to compare...</option>` +
         allDocs.map((d) => `<option value="${WMD.esc(d.slug)}">${WMD.esc(d.name)} (${WMD.esc(d.specialty)})</option>`).join('');
@@ -131,6 +137,7 @@
         render();
       };
 
+      window.addEventListener('wmd:location-changed', async () => { await fetchDocs(); render(); });
       render();
     })();
   </script>

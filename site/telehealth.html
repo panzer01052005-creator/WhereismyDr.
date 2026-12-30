@@ -57,7 +57,7 @@
 
       async function load() {
         grid.innerHTML = WMD.skeletonCards(3);
-        const qs = new URLSearchParams({ telehealth: 'true' });
+        const qs = WMD.appendGeoParams(new URLSearchParams({ telehealth: 'true' }));
         if (openNow) qs.set('openNow', 'true');
         if (under300) qs.set('under300', 'true');
         if (followUp) qs.set('followUpIncluded', 'true');
@@ -75,6 +75,7 @@
       document.getElementById('t-u300').onclick = (e) => { under300 = !under300; e.currentTarget.classList.toggle('active', under300); load(); };
       document.getElementById('t-followup').onclick = (e) => { followUp = !followUp; e.currentTarget.classList.toggle('active', followUp); load(); };
       langSel.onchange = load;
+      window.addEventListener('wmd:location-changed', load);
       load();
     })();
   </script>

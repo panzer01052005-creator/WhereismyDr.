@@ -40,7 +40,7 @@
 
       async function load() {
         wrap.innerHTML = WMD.skeletonCards(3);
-        const qs = new URLSearchParams();
+        const qs = WMD.appendGeoParams(new URLSearchParams());
         if (category !== 'all') qs.set('category', category);
         if (homeCol) qs.set('homeCollection', 'true');
         const { facilities } = await WMD.api('/api/wmd/facilities?' + qs.toString());
@@ -86,6 +86,7 @@
         load();
       };
 
+      window.addEventListener('wmd:location-changed', load);
       load();
     })();
   </script>

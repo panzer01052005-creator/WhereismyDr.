@@ -1680,3 +1680,47 @@ img {
 @media (max-width: 640px) {
   .wmd-explore-search-row { grid-column: span 1; }
 }
+
+/* Radar Distance Line & Pin Placement Mode */
+.wmd-distance-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #0B1D3A;
+  color: #FFFFFF;
+  border: 2px solid #00C2D1;
+  box-shadow: 0 6px 18px rgba(11, 29, 58, 0.35);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wmd-map-btn.pin-active {
+  background: var(--lime);
+  color: var(--lime-ink);
+  border-color: var(--lime);
+}
+.wmd-live-map.pin-mode-cursor {
+  cursor: crosshair !important;
+}
+.wmd-pin-mode-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 520;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: #0B1D3A;
+  color: #FFFFFF;
+  border: 2px solid var(--lime);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  pointer-events: none;
+}

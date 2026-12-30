@@ -27,7 +27,8 @@
       const idOrSlug = decodeURIComponent(parts[1] || 'dr-aanya-mehta');
 
       try {
-        const data = await WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}`);
+        const docQs = WMD.appendGeoParams(new URLSearchParams());
+        const data = await WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}?${docQs.toString()}`);
         const d = data.doctor;
         const slots = data.slots;
         let reviews = data.reviews || [];
@@ -82,7 +83,7 @@
             <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">CONSULT FEE</div><div style="font-size:1.35rem;font-weight:800;color:var(--blue)">₹${d.consultationFee} <span style="font-size:0.8rem;color:var(--ink-muted)">/ Video ₹${d.telehealthFee}</span></div></div>
             <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">AVG WAIT TIME</div><div style="font-size:1.35rem;font-weight:800;color:var(--cyan)">~${d.avgWaitMins} mins</div></div>
             <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">PATIENT RATING</div><div style="font-size:1.35rem;font-weight:800">⭐ ${WMD.esc(d.ratingAverage)} <span style="font-size:0.82rem;color:var(--ink-muted)">(${d.ratingCount})</span></div></div>
-            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700">DISTANCE</div><div style="font-size:1.35rem;font-weight:800">${d.distanceKm} km <span style="font-size:0.82rem;color:var(--ink-muted)">(${d.etaMins} min)</span></div></div>
+            <div class="wmd-card" style="padding:14px"><div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700" id="doc-dist-label">${(() => { const l = WMD.getLocation(); return l.mode === 'pin' ? 'DISTANCE (RADAR PIN)' : (l.mode === 'gps' ? 'DISTANCE (LIVE GPS)' : `DISTANCE (${l.city.toUpperCase()})`); })()}</div><div style="font-size:1.35rem;font-weight:800" id="doc-dist-val">${d.distanceKm} km <span style="font-size:0.82rem;color:var(--ink-muted)">(${d.etaMins} min)</span></div></div>
           </section>
 
           <div class="explore-split" style="align-items:start">
@@ -180,6 +181,21 @@
           document.querySelectorAll('#rev-filter-pills button').forEach((x) => x.classList.toggle('active', x === b));
           document.getElementById('rev-list').innerHTML = renderReviews();
         });
+
+        async function refreshDocDistance() {
+          try {
+            const loc = WMD.getLocation();
+            const qs = WMD.appendGeoParams(new URLSearchParams());
+            const fresh = await WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}?${qs.toString()}`);
+            if (fresh && fresh.doctor) {
+              const el = document.getElementById('doc-dist-val');
+              const lbl = document.getElementById('doc-dist-label');
+              if (el) el.innerHTML = `${fresh.doctor.distanceKm} km <span style="font-size:0.82rem;color:var(--ink-muted)">(${fresh.doctor.etaMins} min)</span>`;
+              if (lbl) lbl.textContent = loc.mode === 'pin' ? 'DISTANCE (RADAR PIN)' : (loc.mode === 'gps' ? 'DISTANCE (LIVE GPS)' : `DISTANCE (${loc.city.toUpperCase()})`);
+            }
+          } catch {}
+        }
+        window.addEventListener('wmd:location-changed', refreshDocDistance);
       } catch (err) {
         root.innerHTML = WMD.emptyState('⚠️', 'Doctor profile not found', err.message, 'Explore All Doctors', '/explore');
       }

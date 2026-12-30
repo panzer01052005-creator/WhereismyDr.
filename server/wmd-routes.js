@@ -524,7 +524,7 @@ async function enrichDoctors(filter = {}) {
   return list;
 }
 
-async function resolveDoctorRecord(idOrSlug) {
+async function resolveDoctorRecord(idOrSlug, geoFilter = {}) {
   let meta = null;
   let doc = null;
   if (mongoose.isValidObjectId(idOrSlug)) {
@@ -536,7 +536,7 @@ async function resolveDoctorRecord(idOrSlug) {
     if (meta) doc = await Doctor.findById(meta.doctorId).lean();
   }
   if (!doc) return null;
-  const all = await enrichDoctors({});
+  const all = await enrichDoctors(geoFilter);
   return all.find((d) => d.id === String(doc._id)) || null;
 }
 
@@ -788,7 +788,7 @@ router.get('/doctors', async (req, res) => {
 
 router.get('/doctors/:idOrSlug', async (req, res) => {
   try {
-    const doctor = await resolveDoctorRecord(req.params.idOrSlug);
+    const doctor = await resolveDoctorRecord(req.params.idOrSlug, { lat: req.query.lat, lng: req.query.lng });
     if (!doctor) return res.status(404).json({ error: 'Doctor not found' });
 
     const user = await resolveCurrentUser(req);
@@ -892,7 +892,7 @@ router.get('/specialties/:slug', async (req, res) => {
   try {
     const spec = await Specialty.findOne({ slug: req.params.slug }).lean();
     if (!spec) return res.status(404).json({ error: 'Specialty not found' });
-    const doctors = await enrichDoctors({ specialty: spec.slug, sort: req.query.sort || 'wait' });
+    const doctors = await enrichDoctors({ specialty: spec.slug, sort: req.query.sort || 'wait', lat: req.query.lat, lng: req.query.lng });
     const avgFee = doctors.length
       ? Math.round(doctors.reduce((s, d) => s + d.consultationFee, 0) / doctors.length)
       : 500;
@@ -1068,7 +1068,8 @@ router.get('/facilities/:idOrSlug', async (req, res) => {
     }
     if (!fac) return res.status(404).json({ error: 'Clinic or hospital not found' });
 
-    const allDocs = await enrichDoctors({});
+    const userCoords = parseUserCoords(req.query);
+    const allDocs = await enrichDoctors({ lat: req.query.lat, lng: req.query.lng });
     const doctors = allDocs.filter((d) =>
       (d.facility && d.facility.id === String(fac._id)) ||
       (d.allFacilities || []).some((af) => af.facilityId === String(fac._id))
@@ -1098,8 +1099,30 @@ router.get('/facilities/:idOrSlug', async (req, res) => {
         emergencyWaitMins: meta?.emergencyWaitMins ?? 5,
         erBedsAvailable: meta?.erBedsAvailable ?? 6,
         doctorsOnDutyCount: doctors.length || meta?.doctorsOnDutyCount || 3,
-        distanceKm: meta?.distanceKm ?? 1.4,
-        etaMins: meta?.etaMins ?? 6,
+        ...(await (async () => {
+          const resolvedCoords = resolveEntityCoords(fac, meta);
+          if (userCoords) {
+            const baseDist = haversineKm(userCoords.lat, userCoords.lng, resolvedCoords.lat, resolvedCoords.lng);
+            const [routed] = await applyGoogleDistanceMatrix(userCoords, [{
+              distanceKm: baseDist,
+              etaMins: estimateEtaMins(baseDist),
+              distanceSource: 'gps',
+              mapCoords: resolvedCoords
+            }]);
+            return {
+              distanceKm: routed.distanceKm,
+              etaMins: routed.etaMins,
+              distanceSource: routed.distanceSource,
+              mapCoords: resolvedCoords
+            };
+          }
+          return {
+            distanceKm: meta?.distanceKm ?? 1.4,
+            etaMins: meta?.etaMins ?? 6,
+            distanceSource: 'default',
+            mapCoords: resolvedCoords
+          };
+        })()),
         testsOffered: meta?.testsOffered || []
       },
       doctors
