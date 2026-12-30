@@ -58,6 +58,8 @@ app.use(express.static(path.join(root, 'public'), { dotfiles: 'ignore' }));
 app.use('/assets', express.static(path.join(root, 'assets'), { dotfiles: 'ignore' }));
 app.use('/uploads', express.static(uploadStaticDir));
 
+app.use('/api/ai', require('./ai-routes'));
+
 // Ensure MongoDB connection is ready for API calls; serve interactive preview store on Vercel if MONGODB_URI is unset
 app.use('/api', async (req, res, next) => {
   if (process.env.VERCEL && !process.env.MONGODB_URI) {

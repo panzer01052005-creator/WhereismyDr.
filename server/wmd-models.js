@@ -84,7 +84,7 @@ const healthRecordSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
   guestKey: { type: String, index: true },
   title: { type: String, required: true },
-  category: { type: String, enum: ['prescription', 'lab_report', 'bill'], default: 'prescription', index: true },
+  category: { type: String, enum: ['prescription', 'lab_report', 'bill', 'other'], default: 'prescription', index: true },
   doctorName: { type: String, default: 'Dr. Aanya Mehta' },
   facilityName: { type: String, default: 'City Care Hospital' },
   recordDate: { type: String, required: true },

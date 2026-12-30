@@ -24,8 +24,12 @@
     </div>
 
     <section class="wmd-card" style="margin-bottom:20px;padding:16px">
-      <div class="grid-4" style="gap:10px;margin-bottom:12px">
-        <input id="f-q" class="wmd-input" type="search" placeholder="Search doctor, symptom or clinic...">
+      <form id="explore-search-form" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <input id="f-q" class="wmd-input" style="flex:1;min-width:200px" type="search" placeholder="Try: 'female skin doc open now under 500' or 'daant mein dard'..." aria-label="Search doctors in plain English or Hinglish">
+          <button type="submit" class="btn btn-primary btn-sm" id="ai-parse-btn" style="flex-shrink:0">✨ AI Filter</button>
+        </div>
+        <div class="grid-3" style="gap:10px">
         <select id="f-spec" class="wmd-select" aria-label="Filter by Specialty">
           <option value="all">All Specialties</option>
           <option value="general-medicine">General Physician</option>
@@ -36,6 +40,8 @@
           <option value="gynecology">Women's Health (OB-GYN)</option>
           <option value="orthopedics">Orthopedic &amp; Sports</option>
           <option value="ent">ENT Specialist</option>
+          <option value="cardiology">Cardiologist</option>
+          <option value="pediatrics">Pediatrician</option>
         </select>
         <select id="f-radius" class="wmd-select" aria-label="Distance Radius">
           <option value="">Any Distance</option>
@@ -50,11 +56,13 @@
           <option value="fee">Lowest Fee First</option>
           <option value="rating">Highest Rated</option>
         </select>
-      </div>
+        </div>
+      </form>
       <div class="wmd-pills" id="explore-vibe-filters">
         <button type="button" class="wmd-pill" id="f-open-btn">🟢 Open Now</button>
         <button type="button" class="wmd-pill" id="f-under500-btn">💸 ≤ ₹500</button>
         <button type="button" class="wmd-pill" id="f-female-btn">👩‍⚕️ Female Doc</button>
+        <button type="button" class="wmd-pill" id="f-video-btn">📹 Video</button>
         <button type="button" class="wmd-pill" data-vibe="Judgment-Free">🧠 Judgment-Free</button>
         <button type="button" class="wmd-pill" data-vibe="No Pushy Upsells">🫶 No Pushy Upsells</button>
         <button type="button" class="wmd-pill" data-vibe="On-Time">⏱️ On-Time</button>
@@ -67,6 +75,7 @@
         </select>
         <button type="button" class="wmd-pill" onclick="window.resetExploreFilters()">↺ Reset</button>
       </div>
+      <div id="explore-ai-strip" class="wmd-ai-strip" style="display:none"></div>
     </section>
 
     <div class="explore-split" id="explore-layout">
@@ -124,12 +133,98 @@
       const tileWarnEl = document.getElementById('radar-tile-warn');
       const previewEl = document.getElementById('radar-preview-overlay');
 
-      if (params.get('q')) qIn.value = params.get('q');
-      if (params.get('specialty')) specIn.value = params.get('specialty');
-      if (params.get('sort')) sortIn.value = params.get('sort');
+      let openOnly = false, maxFeeFilter = '', femaleOnly = false, videoOnly = false, vibe = '', aiLabels = [];
+      const aiStripEl = document.getElementById('explore-ai-strip');
+      const under500Btn = document.getElementById('f-under500-btn');
+      const videoBtn = document.getElementById('f-video-btn');
+      const openBtn = document.getElementById('f-open-btn');
+      const femaleBtn = document.getElementById('f-female-btn');
 
-      let openOnly = false, under500 = false, femaleOnly = false, vibe = '';
+      function renderAiStrip() {
+        if (!aiLabels.length) {
+          aiStripEl.style.display = 'none';
+          aiStripEl.innerHTML = '';
+          return;
+        }
+        aiStripEl.style.display = 'flex';
+        aiStripEl.innerHTML = '<span class="wmd-ai-badge">✨ AI Filters</span>' +
+          aiLabels.map((lbl) => '<span class="wmd-ai-chip">' + WMD.esc(lbl) + '</span>').join('') +
+          '<button type="button" class="wmd-pill" style="padding:3px 10px;font-size:0.74rem;margin-left:auto" onclick="window.resetExploreFilters()">Clear</button>';
+      }
+
+      function applyParsedFilters(filters, dbSlug, vibeLabel, rawQuery) {
+        aiLabels = [];
+        if (dbSlug && [...specIn.options].some((o) => o.value === dbSlug)) {
+          specIn.value = dbSlug;
+          aiLabels.push(specIn.options[specIn.selectedIndex].text);
+        }
+        if (filters.open_now) {
+          openOnly = true;
+          openBtn.classList.add('active');
+          aiLabels.push('Open Now');
+        }
+        if (filters.max_fee_inr) {
+          maxFeeFilter = String(filters.max_fee_inr);
+          under500Btn.classList.toggle('active', Number(maxFeeFilter) <= 500);
+          aiLabels.push('≤ ₹' + maxFeeFilter);
+        }
+        if (filters.gender === 'female') {
+          femaleOnly = true;
+          femaleBtn.classList.add('active');
+          aiLabels.push('Female Doc');
+        } else if (filters.gender === 'male') {
+          aiLabels.push('Male Doc (hint)');
+        }
+        if (filters.mode === 'video') {
+          videoOnly = true;
+          videoBtn.classList.add('active');
+          aiLabels.push('Video Consult');
+        }
+        if (vibeLabel) {
+          vibe = vibeLabel;
+          document.querySelectorAll('[data-vibe]').forEach((x) => x.classList.toggle('active', x.dataset.vibe === vibe));
+          aiLabels.push(vibeLabel);
+        }
+        if (filters.language) {
+          const matchOpt = [...langIn.options].find((o) => o.value.toLowerCase() === String(filters.language).toLowerCase());
+          if (matchOpt) {
+            langIn.value = matchOpt.value;
+            aiLabels.push(matchOpt.value);
+          }
+        }
+        if (rawQuery) qIn.value = '';
+        renderAiStrip();
+      }
       let selectedSlug = '', mobileMode = 'split', lastDoctors = [], lastCoordsKey = '';
+
+      if (params.get('q')) qIn.value = params.get('q');
+      if (params.get('specialty') && [...specIn.options].some((o) => o.value === params.get('specialty'))) specIn.value = params.get('specialty');
+      if (params.get('sort')) sortIn.value = params.get('sort');
+      if (params.get('openNow') === 'true') { openOnly = true; openBtn.classList.add('active'); }
+      if (params.get('maxFee')) { maxFeeFilter = params.get('maxFee'); under500Btn.classList.toggle('active', Number(maxFeeFilter) <= 500); }
+      if (params.get('gender') === 'female') { femaleOnly = true; femaleBtn.classList.add('active'); }
+      if (params.get('telehealth') === 'true') { videoOnly = true; videoBtn.classList.add('active'); }
+      if (params.get('vibe')) {
+        vibe = params.get('vibe');
+        document.querySelectorAll('[data-vibe]').forEach((x) => x.classList.toggle('active', x.dataset.vibe === vibe));
+      }
+      if (params.get('language')) {
+        const lm = [...langIn.options].find((o) => o.value.toLowerCase() === params.get('language').toLowerCase());
+        if (lm) langIn.value = lm.value;
+      }
+      if (params.get('aiQuery')) {
+        aiLabels = [];
+        if (specIn.value !== 'all') aiLabels.push(specIn.options[specIn.selectedIndex].text);
+        if (openOnly) aiLabels.push('Open Now');
+        if (maxFeeFilter) aiLabels.push('≤ ₹' + maxFeeFilter);
+        if (femaleOnly) aiLabels.push('Female Doc');
+        if (videoOnly) aiLabels.push('Video Consult');
+        if (vibe) aiLabels.push(vibe);
+        if (langIn.value !== 'any') aiLabels.push(langIn.value);
+        if (!aiLabels.length) aiLabels.push(params.get('aiQuery'));
+        renderAiStrip();
+      }
+
       let fetchSeq = 0, qTimer = null, resizeTimer = null, tileErrorCount = 0;
       const hasLeaflet = typeof window.L !== 'undefined';
       let map = null, tileLayer = null, radarRingsGroup = null, userLayer = null, markersGroup = null;
@@ -219,8 +314,9 @@
 
       window.resetExploreFilters = function () {
         qIn.value = ''; specIn.value = 'all'; radIn.value = ''; sortIn.value = 'wait'; langIn.value = 'any';
-        openOnly = false; under500 = false; femaleOnly = false; vibe = '';
+        openOnly = false; maxFeeFilter = ''; femaleOnly = false; videoOnly = false; vibe = ''; aiLabels = [];
         document.querySelectorAll('#explore-vibe-filters .wmd-pill').forEach((b) => b.classList.remove('active'));
+        renderAiStrip();
         fetchResults();
       };
 
@@ -373,8 +469,9 @@
         if (sortIn.value) qs.set('sort', sortIn.value);
         if (langIn.value !== 'any') qs.set('language', langIn.value);
         if (openOnly) qs.set('openNow', 'true');
-        if (under500) qs.set('maxFee', '500');
+        if (maxFeeFilter) qs.set('maxFee', maxFeeFilter);
         if (femaleOnly) qs.set('gender', 'female');
+        if (videoOnly) qs.set('telehealth', 'true');
         if (vibe) qs.set('vibe', vibe);
 
         try {
@@ -428,8 +525,41 @@
       });
 
       document.getElementById('f-open-btn').onclick = (e) => { openOnly = !openOnly; e.currentTarget.classList.toggle('active', openOnly); fetchResults(); };
-      document.getElementById('f-under500-btn').onclick = (e) => { under500 = !under500; e.currentTarget.classList.toggle('active', under500); fetchResults(); };
-      document.getElementById('f-female-btn').onclick = (e) => { femaleOnly = !femaleOnly; e.currentTarget.classList.toggle('active', femaleOnly); fetchResults(); };
+      under500Btn.onclick = (e) => {
+        maxFeeFilter = maxFeeFilter === '500' ? '' : '500';
+        e.currentTarget.classList.toggle('active', maxFeeFilter === '500');
+        fetchResults();
+      };
+      femaleBtn.onclick = (e) => { femaleOnly = !femaleOnly; e.currentTarget.classList.toggle('active', femaleOnly); fetchResults(); };
+      videoBtn.onclick = (e) => { videoOnly = !videoOnly; e.currentTarget.classList.toggle('active', videoOnly); fetchResults(); };
+      document.getElementById('explore-search-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const raw = qIn.value.trim();
+        if (!raw) { fetchResults(); return; }
+        const btn = document.getElementById('ai-parse-btn');
+        btn.disabled = true;
+        btn.textContent = 'Parsing…';
+        document.getElementById('explore-cards').innerHTML = '<div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>';
+        try {
+          const parsed = await WMD.api('/api/ai/search-parse', {
+            method: 'POST',
+            body: { query: raw }
+          });
+          if (parsed && parsed.filters) {
+            applyParsedFilters(parsed.filters, parsed.db_specialty_slug, parsed.vibe_label, raw);
+          } else {
+            aiLabels = [];
+            renderAiStrip();
+          }
+        } catch {
+          aiLabels = [];
+          renderAiStrip();
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✨ AI Filter';
+          fetchResults();
+        }
+      });
       document.querySelectorAll('[data-vibe]').forEach((b) => {
         b.onclick = () => {
           vibe = vibe === b.dataset.vibe ? '' : b.dataset.vibe;

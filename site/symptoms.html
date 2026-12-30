@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Symptom Checker & Matcher — WhereismyDr.</title>
-  <meta name="description" content="Describe symptoms in plain English to get an instant specialist recommendation, red-flag emergency safety check, and live nearby matches.">
+  <title>Smart Symptom Checker &amp; Matcher — WhereismyDr.</title>
+  <meta name="description" content="Describe symptoms in English or Hinglish to get an instant specialist recommendation, zero-latency emergency safety check, and live nearby matches.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
@@ -13,56 +13,50 @@
   <main class="wmd-main" id="main-content">
     <section class="wmd-hero" style="padding:32px">
       <div class="wmd-hero-content">
-        <span class="wmd-eyebrow">🩺 PLAIN-ENGLISH TRIAGE</span>
+        <span class="wmd-eyebrow">🩺 AI-ASSISTED ENGLISH &amp; HINGLISH TRIAGE</span>
         <h1>Not sure which doctor you need? Describe how you feel.</h1>
-        <p class="lead">Type anything like "throbbing headache behind eyes", "acne flare-up", or "wisdom tooth pain" and answer 2 quick triage checks.</p>
+        <p class="lead">Type in plain English or Hinglish (like "acne flare-up", "daant mein dard", or "bukhar since 2 days") for instant routing — no diagnosis, zero form fatigue.</p>
       </div>
     </section>
 
     <section class="wmd-section grid-2" style="align-items:start">
       <form class="wmd-card" id="symptom-form">
-        <h2 style="margin:0 0 14px;font-size:1.2rem">1. Tell us your main symptom</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <h2 style="margin:0;font-size:1.2rem">Describe your symptom</h2>
+          <span class="wmd-ai-badge">✨ Instant Safety Guard</span>
+        </div>
         <div class="wmd-field" style="margin-bottom:14px">
           <label for="sym-query">Symptom in your own words</label>
-          <input id="sym-query" class="wmd-input" type="text" placeholder="e.g. throbbing sinus headache, sudden acne breakout, anxiety..." required>
+          <input id="sym-query" class="wmd-input" type="text" placeholder="e.g. acne flare-up, daant mein dard, anxiety &amp; poor sleep..." required maxlength="600">
         </div>
 
         <div class="wmd-pills" style="margin-bottom:16px" id="sym-presets">
-          <button type="button" class="wmd-pill" data-q="throbbing headache and sinus pressure">🤕 Throbbing headache</button>
           <button type="button" class="wmd-pill" data-q="sudden acne flare-up on cheeks">✨ Acne flare-up</button>
-          <button type="button" class="wmd-pill" data-q="wisdom tooth pain and swollen gum">🦷 Wisdom tooth pain</button>
-          <button type="button" class="wmd-pill" data-q="burnout anxiety and trouble sleeping">🧠 Anxiety &amp; insomnia</button>
-          <button type="button" class="wmd-pill" data-q="high fever and sore throat since morning">🌡️ Fever &amp; sore throat</button>
-          <button type="button" class="wmd-pill" data-q="chest pain and difficulty breathing">🚨 Chest pain (Emergency test)</button>
+          <button type="button" class="wmd-pill" data-q="daant mein dard and swollen gum">🦷 Daant mein dard</button>
+          <button type="button" class="wmd-pill" data-q="throbbing sinus headache and blocked nose">🤕 Sinus headache</button>
+          <button type="button" class="wmd-pill" data-q="burnout anxiety and trouble sleeping">🧠 Anxiety &amp; sleep</button>
+          <button type="button" class="wmd-pill" data-q="high fever and sore throat since morning">🌡️ Fever &amp; throat</button>
+          <button type="button" class="wmd-pill" data-q="knee pain after gym workout">🦴 Knee pain</button>
+          <button type="button" class="wmd-pill" data-q="mild pain not feeling well">🤔 Vague symptom check</button>
+          <button type="button" class="wmd-pill" data-q="seene mein dard aur saans nahi aa rahi">🚨 Chest pain (Emergency)</button>
         </div>
 
-        <div class="grid-2" style="gap:12px;margin-bottom:16px">
-          <div class="wmd-field">
-            <label for="sym-duration">2. How long has it lasted?</label>
-            <select id="sym-duration" class="wmd-select">
-              <option value="today">Just started today</option>
-              <option value="1-3 days" selected>1–3 days</option>
-              <option value="1-2 weeks">1–2 weeks</option>
-              <option value="chronic">Over a month</option>
-            </select>
-          </div>
-          <div class="wmd-field">
-            <label for="sym-severity">3. Current intensity</label>
-            <select id="sym-severity" class="wmd-select">
-              <option value="mild">Mild — annoying but manageable</option>
-              <option value="moderate" selected>Moderate — affecting my day</option>
-              <option value="severe">Severe / Unbearable</option>
-            </select>
-          </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary btn-lg" id="sym-submit-btn" style="flex:1">Match My Specialist →</button>
+          <button type="button" class="btn btn-outline" id="sym-reset-btn">↺ Clear</button>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg" style="width:100%">Match My Specialist →</button>
+        <div class="wmd-disclaimer">Informational routing only — not a medical diagnosis or prescription. For severe or sudden emergencies, call <strong>112</strong> or visit a 24/7 ER immediately.</div>
       </form>
 
-      <div id="symptom-result-box">
+      <div id="symptom-result-box" aria-live="polite">
         <div class="wmd-card" style="background:var(--bg-muted);border-style:dashed">
-          <h2 style="margin:0 0 8px;font-size:1.15rem">Instant Specialist Match</h2>
-          <p style="margin:0;color:var(--ink-muted)">Enter your symptom on the left (or tap a quick preset) to get a specialist recommendation, red-flag safety warning if urgent, and one-tap live clinic matches.</p>
+          <h2 style="margin:0 0 8px;font-size:1.15rem">Instant Specialist Recommendation</h2>
+          <p style="margin:0 0 14px;color:var(--ink-muted)">Enter your symptom on the left (or tap any pill) to run our instant safety check, answer quick tapable follow-ups if needed, and jump directly to matching verified doctors.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="/specialties" class="btn btn-outline btn-sm">Browse All Specialties</a>
+            <a href="/emergency" class="btn btn-outline btn-sm">🚨 24/7 Emergency</a>
+          </div>
         </div>
       </div>
     </section>
@@ -73,7 +67,7 @@
           <h2 id="matched-docs-title">Open Specialists Nearby</h2>
           <p>Sorted by shortest live clinic waiting time.</p>
         </div>
-        <a id="matched-explore-link" href="/explore" class="btn btn-outline btn-sm">See All Matches →</a>
+        <a id="matched-explore-link" href="/explore" class="btn btn-outline btn-sm">See All on Radar →</a>
       </div>
       <div class="grid-3" id="matched-doctors-grid"></div>
     </section>
@@ -86,57 +80,152 @@
       WMD.renderShell('symptoms');
       const form = document.getElementById('symptom-form');
       const qInput = document.getElementById('sym-query');
-      const durInput = document.getElementById('sym-duration');
-      const sevInput = document.getElementById('sym-severity');
+      const submitBtn = document.getElementById('sym-submit-btn');
+      const resetBtn = document.getElementById('sym-reset-btn');
       const resBox = document.getElementById('symptom-result-box');
       const docsSec = document.getElementById('matched-doctors-section');
       const docsGrid = document.getElementById('matched-doctors-grid');
 
-      async function runMatch(queryText) {
-        resBox.innerHTML = `<div class="skeleton skeleton-card"></div>`;
-        docsSec.style.display = 'none';
+      let currentSymptom = '';
+      let currentAnswers = [];
+      let pendingQuestions = [];
+
+      function showSkeleton() {
+        resBox.innerHTML =
+          '<div class="wmd-card">' +
+            '<div class="skeleton wmd-skeleton-line" style="width:38%"></div>' +
+            '<div class="skeleton wmd-skeleton-line" style="width:76%;height:24px"></div>' +
+            '<div class="skeleton wmd-skeleton-line" style="width:100%"></div>' +
+            '<div class="skeleton wmd-skeleton-line" style="width:88%"></div>' +
+            '<div class="skeleton" style="height:44px;width:220px;margin-top:12px"></div>' +
+          '</div>';
+      }
+
+      async function loadMatchingDoctors(dbSlug, label) {
+        if (!dbSlug) return;
         try {
-          const data = await WMD.api('/api/wmd/symptoms/match', {
+          const qs = WMD.appendGeoParams(new URLSearchParams({ specialty: dbSlug, sort: 'wait' }));
+          const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
+          if (!doctors || !doctors.length) { docsSec.style.display = 'none'; return; }
+          docsSec.style.display = 'block';
+          document.getElementById('matched-docs-title').textContent = 'Top ' + label + 's Open Nearby';
+          document.getElementById('matched-explore-link').href = '/explore?specialty=' + encodeURIComponent(dbSlug);
+          docsGrid.innerHTML = doctors.slice(0, 3).map((d) => WMD.renderDoctorCard(d)).join('');
+        } catch {
+          docsSec.style.display = 'none';
+        }
+      }
+
+      function renderClarification(questions) {
+        pendingQuestions = questions;
+        const selectedByIdx = new Map();
+        resBox.innerHTML =
+          '<div class="wmd-card" style="border-color:var(--cyan)">' +
+            '<span class="wmd-ai-badge" style="margin-bottom:10px">✨ Quick Clarification (Zero Typing)</span>' +
+            '<h2 style="margin:0 0 10px;font-size:1.22rem">Tap an option so we match the right specialist</h2>' +
+            questions.map((q, idx) =>
+              '<div class="wmd-triage-q" data-q-idx="' + idx + '">' +
+                '<p>' + (idx + 1) + '. ' + WMD.esc(q.question) + '</p>' +
+                '<div class="wmd-pills">' +
+                  q.quick_options.map((opt) =>
+                    '<button type="button" class="wmd-pill" data-opt-q="' + idx + '" data-opt-val="' + WMD.esc(opt) + '">' + WMD.esc(opt) + '</button>'
+                  ).join('') +
+                '</div>' +
+              '</div>'
+            ).join('') +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-primary btn-sm" id="triage-continue-btn" disabled>Show My Match →</button>' +
+              '<a href="/specialties" class="btn btn-outline btn-sm">Browse All Specialties</a>' +
+            '</div>' +
+          '</div>';
+
+        const contBtn = document.getElementById('triage-continue-btn');
+        resBox.querySelectorAll('[data-opt-q]').forEach((btn) => {
+          btn.onclick = () => {
+            const qi = Number(btn.dataset.optQ);
+            selectedByIdx.set(qi, btn.dataset.optVal);
+            resBox.querySelectorAll('[data-opt-q="' + qi + '"]').forEach((x) => x.classList.toggle('active', x === btn));
+            contBtn.disabled = selectedByIdx.size === 0;
+            if (selectedByIdx.size === pendingQuestions.length) {
+              currentAnswers = pendingQuestions.map((q, i) => ({ question: q.question, answer: selectedByIdx.get(i) })).filter((a) => a.answer);
+              runTriage(currentSymptom, currentAnswers);
+            }
+          };
+        });
+        contBtn.onclick = () => {
+          currentAnswers = pendingQuestions.map((q, i) => ({ question: q.question, answer: selectedByIdx.get(i) })).filter((a) => a.answer);
+          runTriage(currentSymptom, currentAnswers);
+        };
+      }
+
+      async function runTriage(symptomText, answers) {
+        currentSymptom = symptomText;
+        currentAnswers = answers || [];
+        submitBtn.disabled = true;
+        docsSec.style.display = 'none';
+        showSkeleton();
+        try {
+          const data = await WMD.api('/api/ai/triage', {
             method: 'POST',
-            body: { query: queryText, duration: durInput.value, severity: sevInput.value }
+            body: { symptomInput: symptomText, answers: currentAnswers }
           });
 
-          if (data.emergencyAlert) {
-            resBox.innerHTML = `
-              <div class="wmd-card" style="border:2px solid #EF4444;background:rgba(239,68,68,0.08)">
-                <span class="badge" style="background:#DC2626;color:#fff;margin-bottom:10px">🚨 RED-FLAG SAFETY CHECK</span>
-                <h2 style="margin:0 0 8px;font-size:1.3rem;color:#DC2626">${WMD.esc(data.headline)}</h2>
-                <p style="margin:0 0 16px">${WMD.esc(data.guidance)}</p>
-                <div style="display:flex;gap:10px;flex-wrap:wrap">
-                  <a href="/emergency" class="btn btn-danger">Open 24/7 Emergency ER List →</a>
-                  <a href="tel:112" class="btn btn-outline">📞 Call 112 Now</a>
-                </div>
-              </div>`;
+          if (data.status === 'emergency') {
+            resBox.innerHTML =
+              '<div class="wmd-card wmd-emergency-card" role="alert">' +
+                '<span class="badge" style="background:#DC2626;color:#FFFFFF;margin-bottom:10px">🚨 EMERGENCY RED-FLAG ALERT</span>' +
+                '<h2 style="margin:0 0 8px;font-size:1.3rem">' + WMD.esc(data.headline || 'Immediate Emergency Care Needed') + '</h2>' +
+                '<p style="margin:0 0 10px;font-weight:600">' + WMD.esc(data.plain_english_reason) + '</p>' +
+                '<p style="margin:0 0 16px">' + WMD.esc(data.red_flag_warning) + '</p>' +
+                '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+                  '<a href="/emergency" class="btn btn-danger">Open 24/7 Emergency Care →</a>' +
+                  '<a href="tel:112" class="btn btn-outline">📞 Call 112 Now</a>' +
+                '</div>' +
+                '<div class="wmd-disclaimer">' + WMD.esc(data.disclaimer || '') + '</div>' +
+              '</div>';
             return;
           }
 
-          resBox.innerHTML = `
-            <div class="wmd-card" style="border-color:var(--cyan)">
-              <span class="badge badge-live" style="margin-bottom:10px">✓ MATCHED SPECIALIST</span>
-              <h2 style="margin:0 0 8px;font-size:1.35rem">${WMD.esc(data.headline)}</h2>
-              <p style="margin:0 0 12px;color:var(--ink-secondary)">${WMD.esc(data.reason)}</p>
-              <ul style="margin:0 0 16px;padding-left:18px;color:var(--ink-muted);font-size:0.9rem">
-                ${(data.careTips || []).map((t) => `<li>${WMD.esc(t)}</li>`).join('')}
-              </ul>
-              <div style="display:flex;gap:10px;flex-wrap:wrap">
-                <a href="/specialties/${WMD.esc(data.recommendedSpecialtySlug)}" class="btn btn-primary btn-sm">Explore ${WMD.esc(data.recommendedTitle)}</a>
-                <a href="/telehealth" class="btn btn-outline btn-sm">Or Start Instant Video Consult</a>
-              </div>
-            </div>`;
-
-          if (data.doctors && data.doctors.length) {
-            docsSec.style.display = 'block';
-            document.getElementById('matched-docs-title').textContent = `Top ${data.recommendedTitle}s Open Now`;
-            document.getElementById('matched-explore-link').href = `/explore?specialty=${encodeURIComponent(data.recommendedSpecialtySlug)}`;
-            docsGrid.innerHTML = data.doctors.map((d) => WMD.renderDoctorCard(d)).join('');
+          if (data.status === 'needs_clarification' && Array.isArray(data.follow_up_questions) && data.follow_up_questions.length) {
+            renderClarification(data.follow_up_questions);
+            return;
           }
+
+          const dbSlug = data.db_specialty_slug || 'general-medicine';
+          const label = data.recommended_specialty_label || 'General Physician';
+          const route = data.redirect_route || ('/specialties/' + dbSlug);
+          const urgencyBadge = data.urgency_level === 'same_day'
+            ? '<span class="badge badge-amber">⚡ Same-Day Recommended</span>'
+            : '<span class="badge badge-live">✓ Matched Specialist</span>';
+
+          resBox.innerHTML =
+            '<div class="wmd-card" style="border:2px solid var(--blue)">' +
+              '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">' +
+                urgencyBadge +
+                (data.source === 'gemini' ? '<span class="wmd-ai-badge">✨ AI Matched</span>' : '<span class="badge badge-cyan">Quick Match</span>') +
+              '</div>' +
+              '<h2 style="margin:0 0 8px;font-size:1.35rem">' + WMD.esc(label) + '</h2>' +
+              '<p style="margin:0 0 12px;color:var(--ink-secondary)">' + WMD.esc(data.plain_english_reason) + '</p>' +
+              (data.red_flag_warning ? '<div class="wmd-triage-warn">⚠️ Watch out: ' + WMD.esc(data.red_flag_warning) + '</div>' : '') +
+              '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
+                '<a href="' + WMD.esc(route) + '" class="btn btn-primary">Find ' + WMD.esc(label) + ' →</a>' +
+                '<a href="/explore?specialty=' + encodeURIComponent(dbSlug) + '" class="btn btn-outline">Open on Radar Map</a>' +
+                '<a href="/telehealth" class="btn btn-outline">Video Consult</a>' +
+              '</div>' +
+              '<div class="wmd-disclaimer">' + WMD.esc(data.disclaimer || '') + '</div>' +
+            '</div>';
+
+          loadMatchingDoctors(dbSlug, label);
         } catch (err) {
-          resBox.innerHTML = WMD.emptyState('⚠️', 'Could not analyze symptom', err.message);
+          resBox.innerHTML = WMD.emptyState(
+            '⚠️',
+            'Could not complete symptom check',
+            err.message || 'Browse specialties directly or check 24/7 emergency care if symptoms are severe.',
+            'Browse All Specialties',
+            '/specialties'
+          );
+        } finally {
+          submitBtn.disabled = false;
         }
       }
 
@@ -144,12 +233,28 @@
         const b = e.target.closest('button[data-q]');
         if (!b) return;
         qInput.value = b.dataset.q;
-        runMatch(b.dataset.q);
+        runTriage(b.dataset.q, []);
       });
+
+      resetBtn.onclick = () => {
+        qInput.value = '';
+        currentSymptom = '';
+        currentAnswers = [];
+        pendingQuestions = [];
+        docsSec.style.display = 'none';
+        resBox.innerHTML =
+          '<div class="wmd-card" style="background:var(--bg-muted);border-style:dashed">' +
+            '<h2 style="margin:0 0 8px;font-size:1.15rem">Instant Specialist Recommendation</h2>' +
+            '<p style="margin:0 0 14px;color:var(--ink-muted)">Enter your symptom on the left (or tap any pill) to get routed safely.</p>' +
+            '<a href="/specialties" class="btn btn-outline btn-sm">Browse All Specialties</a>' +
+          '</div>';
+      };
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        runMatch(qInput.value.trim());
+        const txt = qInput.value.trim();
+        if (!txt) return;
+        runTriage(txt, []);
       });
     })();
   </script>

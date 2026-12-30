@@ -19,10 +19,11 @@
 
         <form class="wmd-search-shell" id="home-search-form" role="search">
           <span aria-hidden="true">🔍</span>
-          <input id="home-search-q" type="search" placeholder="Search symptoms ('acne flare-up', 'wisdom tooth'), doctor or clinic..." aria-label="Search symptoms, doctors, or clinics">
+          <input id="home-search-q" type="search" placeholder="Try: 'female skin doc open now under 500' or 'daant mein dard'..." aria-label="Search symptoms, doctors, or clinics">
           <button type="button" class="btn btn-outline btn-sm" onclick="WMD.openLocationModal()">📍 Near Me</button>
           <button type="submit" class="btn btn-primary">Find Docs</button>
         </form>
+        <div id="home-ai-status" aria-live="polite"></div>
 
         <div class="wmd-pills" style="margin-top:16px" id="home-quick-pills">
           <button type="button" class="wmd-pill active" data-pill="open">🟢 Open Now</button>
@@ -148,20 +149,46 @@
         }
       }
 
+      window.addEventListener('wmd:location-changed', loadDoctors);
+
       document.getElementById('home-quick-pills').addEventListener('click', (e) => {
         const pill = e.target.closest('button[data-pill]');
         if (!pill) return;
         document.querySelectorAll('#home-quick-pills button[data-pill]').forEach((b) => b.classList.remove('active'));
         pill.classList.add('active');
         activeMode = pill.dataset.pill;
-        window.addEventListener('wmd:location-changed', loadDoctors);
-      loadDoctors();
+        loadDoctors();
       });
 
-      document.getElementById('home-search-form').addEventListener('submit', (e) => {
+      document.getElementById('home-search-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const q = document.getElementById('home-search-q').value.trim();
-        window.location.href = q ? `/explore?q=${encodeURIComponent(q)}` : '/explore';
+        if (!q) { window.location.href = '/explore'; return; }
+        const statusEl = document.getElementById('home-ai-status');
+        statusEl.innerHTML = '<div class="wmd-ai-loading"><span class="skeleton" style="width:14px;height:14px;border-radius:50%;display:inline-block"></span> Parsing your search filters…</div>';
+        try {
+          const parsed = await WMD.api('/api/ai/search-parse', {
+            method: 'POST',
+            body: { query: q }
+          });
+          const qs = new URLSearchParams();
+          const f = parsed && parsed.filters;
+          if (f) {
+            if (parsed.db_specialty_slug) qs.set('specialty', parsed.db_specialty_slug);
+            if (f.max_fee_inr) qs.set('maxFee', String(f.max_fee_inr));
+            if (f.gender) qs.set('gender', f.gender);
+            if (f.open_now) qs.set('openNow', 'true');
+            if (f.mode === 'video') qs.set('telehealth', 'true');
+            if (parsed.vibe_label) qs.set('vibe', parsed.vibe_label);
+            if (f.language) qs.set('language', f.language);
+            qs.set('aiQuery', q);
+          } else {
+            qs.set('q', q);
+          }
+          window.location.href = '/explore?' + qs.toString();
+        } catch {
+          window.location.href = '/explore?q=' + encodeURIComponent(q);
+        }
       });
 
       loadDoctors();

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Digital Health Vault — Prescriptions, Lab Reports &amp; Bills | WhereismyDr.</title>
-  <meta name="description" content="Encrypted chronological vault for prescriptions, pathology reports, and clinic bills with one-tap secure share links.">
+  <meta name="description" content="Encrypted chronological vault for prescriptions, pathology reports, and clinic bills with AI scanning and one-tap secure share links.">
   <link rel="icon" href="/assets/whereismydr-mark.png">
   <link rel="stylesheet" href="/assets/css/wmd.css">
 </head>
@@ -14,10 +14,10 @@
     <div class="wmd-sec-head" style="margin-bottom:16px">
       <div>
         <h1 style="margin:0;font-size:clamp(1.5rem,3vw,2.1rem)">🔐 Digital Health Vault</h1>
-        <p style="margin:4px 0 0;color:var(--ink-muted)">Never lose a prescription or lab report again. Share temporary 24-hr read-only links with your doctor.</p>
+        <p style="margin:4px 0 0;color:var(--ink-muted)">Snap a prescription or lab report to auto-fill cleanly with AI, or enter manually anytime.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="open-upload-btn">+ Upload / Add Record</button>
+        <button type="button" class="btn btn-primary" id="open-upload-btn">+ Scan / Add Record</button>
       </div>
     </div>
 
@@ -26,24 +26,68 @@
       <button type="button" class="wmd-pill" data-cat="prescription">📄 Prescriptions</button>
       <button type="button" class="wmd-pill" data-cat="lab_report">🧪 Lab Reports</button>
       <button type="button" class="wmd-pill" data-cat="bill">🧾 Clinic Bills</button>
+      <button type="button" class="wmd-pill" data-cat="other">📁 Other</button>
     </div>
 
     <div id="rec-list"><div class="skeleton skeleton-card"></div></div>
 
-    <!-- Upload Form Modal (hidden initially) -->
-    <div id="rec-modal" class="wmd-modal-backdrop" style="display:none">
-      <form class="wmd-modal" id="rec-form">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h2 style="margin:0;font-size:1.2rem">Add Document to Vault</h2>
-          <button type="button" class="wmd-icon-btn" onclick="document.getElementById('rec-modal').style.display='none'">✕</button>
+    <div id="rec-modal" class="wmd-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="rec-modal-title">
+      <form class="wmd-modal" id="rec-form" style="max-width:600px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 id="rec-modal-title" style="margin:0;font-size:1.2rem">Add Document to Vault</h2>
+            <span class="wmd-ai-badge">✨ AI Auto-Scan</span>
+          </div>
+          <button type="button" class="wmd-icon-btn" id="close-rec-modal" aria-label="Close">✕</button>
         </div>
+
         <div style="display:flex;flex-direction:column;gap:12px">
+          <label class="wmd-dropzone" id="scan-dropzone" for="r-file">
+            <input id="r-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+            <div style="font-size:1.6rem;margin-bottom:4px">📸</div>
+            <strong style="display:block;font-size:0.94rem">Tap to snap photo or drop PDF / Image</strong>
+            <span id="scan-file-label" style="font-size:0.78rem;color:var(--ink-muted)">JPG, PNG, WEBP, or PDF • Max 10 MB for AI Scan • PII is omitted from extraction</span>
+          </label>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-outline btn-sm" id="scan-ai-btn" disabled>✨ Scan with AI</button>
+            <span style="font-size:0.78rem;color:var(--ink-muted)">Or skip scanning and fill in fields manually below.</span>
+          </div>
+
+          <div id="scan-feedback" aria-live="polite"></div>
+
           <div class="wmd-field"><label for="r-title">Document Title</label><input id="r-title" class="wmd-input" required placeholder="e.g. Thyroid Profile + CBC"></div>
-          <div class="wmd-field"><label for="r-cat">Category</label><select id="r-cat" class="wmd-select"><option value="prescription">Prescription</option><option value="lab_report">Lab Report</option><option value="bill">Clinic Bill</option></select></div>
-          <div class="grid-2"><div class="wmd-field"><label for="r-doc">Doctor / Lab Name</label><input id="r-doc" class="wmd-input" placeholder="Dr. Aanya Mehta"></div><div class="wmd-field"><label for="r-date">Date</label><input id="r-date" type="date" class="wmd-input"></div></div>
-          <div class="wmd-field"><label for="r-notes">Notes / Summary</label><textarea id="r-notes" class="wmd-textarea" rows="2" placeholder="Key takeaway or dosage note..."></textarea></div>
-          <div class="wmd-field"><label for="r-file">Attach Photo or PDF (Optional)</label><input id="r-file" type="file" class="wmd-input" accept="image/*,.pdf"></div>
-          <button type="submit" class="btn btn-primary">Save to Encrypted Vault</button>
+          <div class="grid-2" style="gap:10px">
+            <div class="wmd-field">
+              <label for="r-cat">Category</label>
+              <select id="r-cat" class="wmd-select">
+                <option value="prescription">Prescription</option>
+                <option value="lab_report">Lab Report</option>
+                <option value="bill">Clinic Bill</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="wmd-field"><label for="r-date">Date</label><input id="r-date" type="date" class="wmd-input"></div>
+          </div>
+          <div class="wmd-field"><label for="r-doc">Doctor / Lab Name</label><input id="r-doc" class="wmd-input" placeholder="Dr. Aanya Mehta / Lab Name"></div>
+
+          <div id="ai-meds-section" style="display:none">
+            <strong style="display:block;font-size:0.84rem;margin-bottom:6px">Extracted Medicines (Editable — Amber = verify against original)</strong>
+            <div id="ai-meds-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+
+          <div id="ai-labs-section" style="display:none">
+            <strong style="display:block;font-size:0.84rem;margin-bottom:6px">Lab Highlights (Informational Only)</strong>
+            <div id="ai-labs-list" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+
+          <div id="ai-followup-wrap" style="display:none">
+            <button type="button" id="ai-followup-btn" class="wmd-followup-badge">📅 Set Follow-Up Reminder</button>
+          </div>
+
+          <div class="wmd-field"><label for="r-notes">Notes / Summary</label><textarea id="r-notes" class="wmd-textarea" rows="3" placeholder="Key takeaway or dosage note..."></textarea></div>
+          <button type="submit" class="btn btn-primary" id="save-rec-btn">Save to Encrypted Vault</button>
+          <div class="wmd-disclaimer" style="margin-top:0">AI extraction is informational only and never diagnoses or alters prescriptions. Always confirm dosages with your doctor or pharmacist.</div>
         </div>
       </form>
     </div>
@@ -55,11 +99,42 @@
     (async function () {
       WMD.renderShell();
       const wrap = document.getElementById('rec-list');
+      const modal = document.getElementById('rec-modal');
+      const dropzone = document.getElementById('scan-dropzone');
+      const fileInput = document.getElementById('r-file');
+      const fileLabel = document.getElementById('scan-file-label');
+      const scanBtn = document.getElementById('scan-ai-btn');
+      const scanFb = document.getElementById('scan-feedback');
+      const medsSec = document.getElementById('ai-meds-section');
+      const medsList = document.getElementById('ai-meds-list');
+      const labsSec = document.getElementById('ai-labs-section');
+      const labsList = document.getElementById('ai-labs-list');
+      const followupWrap = document.getElementById('ai-followup-wrap');
+      const followupBtn = document.getElementById('ai-followup-btn');
+
       let cat = 'all';
+      let lastLabs = [];
+      let followupDays = null;
+      let followupEnabled = false;
       document.getElementById('r-date').value = new Date().toISOString().slice(0, 10);
 
+      function resetScanState() {
+        scanFb.innerHTML = '';
+        medsSec.style.display = 'none';
+        medsList.innerHTML = '';
+        labsSec.style.display = 'none';
+        labsList.innerHTML = '';
+        followupWrap.style.display = 'none';
+        followupBtn.classList.remove('active');
+        lastLabs = [];
+        followupDays = null;
+        followupEnabled = false;
+        fileLabel.textContent = 'JPG, PNG, WEBP, or PDF • Max 10 MB for AI Scan • PII is omitted from extraction';
+        scanBtn.disabled = !fileInput.files.length;
+      }
+
       async function load() {
-        const qs = cat === 'all' ? '' : `?category=${encodeURIComponent(cat)}`;
+        const qs = cat === 'all' ? '' : '?category=' + encodeURIComponent(cat);
         let records = [];
         try {
           const res = await WMD.api('/api/wmd/records' + qs);
@@ -69,58 +144,220 @@
           return;
         }
         if (!records.length) {
-          wrap.innerHTML = WMD.emptyState('🔐', 'Your Health Vault is clean & empty', 'Tap + Upload / Add Record to store prescriptions, lab reports, or medical bills.', 'Add First Record', '#');
+          wrap.innerHTML = WMD.emptyState('🔐', 'Your Health Vault is clean & empty', 'Tap + Scan / Add Record to store prescriptions, lab reports, or medical bills.', '', '');
           return;
         }
-        wrap.innerHTML = `<div class="grid-2">${records.map((r) => `
-          <article class="wmd-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span class="badge badge-cyan">${WMD.esc(r.category.replace('_', ' ').toUpperCase())} • ${WMD.esc(r.fileType || 'PDF')}</span>
-              <span style="font-size:0.82rem;color:var(--ink-muted)">${WMD.esc(r.recordDate)}</span>
-            </div>
-            <h2 style="margin:0 0 4px;font-size:1.12rem">${WMD.esc(r.title)}</h2>
-            <div style="font-size:0.86rem;color:var(--blue);font-weight:700;margin-bottom:8px">${WMD.esc(r.doctorName)} • ${WMD.esc(r.facilityName)}</div>
-            <p style="margin:0 0 14px;color:var(--ink-muted);font-size:0.88rem">${WMD.esc(r.notes || 'Stored securely in your encrypted vault.')}</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.shareRec('${WMD.esc(r._id)}')">🔗 One-Tap Share (24h Link)</button>
-              ${r.fileUrl ? `<a href="${WMD.esc(r.fileUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">View File</a>` : ''}
-              <button type="button" class="btn btn-outline btn-sm" onclick="window.delRec('${WMD.esc(r._id)}')">Delete</button>
-            </div>
-          </article>`).join('')}</div>`;
+        wrap.innerHTML = '<div class="grid-2">' + records.map((r) =>
+          '<article class="wmd-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">' +
+              '<span class="badge badge-cyan">' + WMD.esc(String(r.category || 'prescription').replace('_', ' ').toUpperCase()) + ' • ' + WMD.esc(r.fileType || 'PDF') + '</span>' +
+              '<span style="font-size:0.82rem;color:var(--ink-muted)">' + WMD.esc(r.recordDate) + '</span>' +
+            '</div>' +
+            '<h2 style="margin:0 0 4px;font-size:1.12rem">' + WMD.esc(r.title) + '</h2>' +
+            '<div style="font-size:0.86rem;color:var(--blue);font-weight:700;margin-bottom:8px">' + WMD.esc(r.doctorName) + ' • ' + WMD.esc(r.facilityName) + '</div>' +
+            '<p style="margin:0 0 14px;color:var(--ink-muted);font-size:0.88rem;white-space:pre-line">' + WMD.esc(r.notes || 'Stored securely in your encrypted vault.') + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-share-id="' + WMD.esc(r._id) + '">🔗 One-Tap Share (24h Link)</button>' +
+              (r.fileUrl ? '<a href="' + WMD.esc(r.fileUrl) + '" target="_blank" rel="noopener" class="btn btn-outline btn-sm">View File</a>' : '') +
+              '<button type="button" class="btn btn-outline btn-sm" data-del-id="' + WMD.esc(r._id) + '">Delete</button>' +
+            '</div>' +
+          '</article>'
+        ).join('') + '</div>';
       }
 
+      function renderExtractedMeds(meds) {
+        if (!Array.isArray(meds) || !meds.length) {
+          medsSec.style.display = 'none';
+          medsList.innerHTML = '';
+          return;
+        }
+        medsSec.style.display = 'block';
+        medsList.innerHTML = meds.map((m, i) => {
+          const isLow = m.confidence === 'medium' || m.confidence === 'low';
+          const badge = isLow
+            ? '<span class="badge badge-amber">⚠️ ' + WMD.esc(m.confidence.toUpperCase()) + ' — verify</span>'
+            : '<span class="badge badge-live">HIGH</span>';
+          return (
+            '<div class="wmd-med-item ' + (isLow ? 'conf-amber' : '') + '" data-med-idx="' + i + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+                '<strong style="font-size:0.82rem">Medicine #' + (i + 1) + '</strong>' + badge +
+              '</div>' +
+              '<div class="grid-2" style="gap:6px">' +
+                '<input class="wmd-input" data-med-field="name" value="' + WMD.esc(m.name || '') + '" placeholder="Medicine name">' +
+                '<input class="wmd-input" data-med-field="dosage" value="' + WMD.esc(m.dosage || '') + '" placeholder="Dosage (e.g. 500mg)">' +
+                '<input class="wmd-input" data-med-field="frequency" value="' + WMD.esc(m.frequency || '') + '" placeholder="Frequency (e.g. Twice daily)">' +
+                '<input class="wmd-input" data-med-field="duration" value="' + WMD.esc(m.duration || '') + '" placeholder="Duration (e.g. 5 days)">' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderExtractedLabs(labs) {
+        lastLabs = Array.isArray(labs) ? labs : [];
+        if (!lastLabs.length) {
+          labsSec.style.display = 'none';
+          labsList.innerHTML = '';
+          return;
+        }
+        labsSec.style.display = 'block';
+        labsList.innerHTML = lastLabs.map((l) => {
+          const stCls = (l.status === 'high' || l.status === 'low' || l.status === 'borderline') ? 'badge-amber' : (l.status === 'normal' ? 'badge-live' : 'badge-closed');
+          return (
+            '<div class="wmd-lab-row">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">' +
+                '<strong>' + WMD.esc(l.marker) + ': ' + WMD.esc(l.value) + '</strong>' +
+                '<span class="badge ' + stCls + '">' + WMD.esc(String(l.status || 'unknown').toUpperCase()) + '</span>' +
+              '</div>' +
+              '<div style="color:var(--ink-muted);font-size:0.78rem">' + (l.reference_range ? 'Ref: ' + WMD.esc(l.reference_range) + ' • ' : '') + WMD.esc(l.note || '') + '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      async function scanFileWithAi() {
+        const f = fileInput.files[0];
+        if (!f) return;
+        if (f.size > 10 * 1024 * 1024) {
+          scanFb.innerHTML = '<div class="wmd-verify-banner">File exceeds 10 MB limit. You can still enter record details manually below.</div>';
+          return;
+        }
+        scanBtn.disabled = true;
+        scanFb.innerHTML =
+          '<div class="wmd-card" style="padding:12px;background:var(--bg-muted)">' +
+            '<div class="skeleton wmd-skeleton-line" style="width:45%"></div>' +
+            '<div class="skeleton wmd-skeleton-line" style="width:82%"></div>' +
+            '<div class="skeleton wmd-skeleton-line" style="width:65%;margin-bottom:0"></div>' +
+          '</div>';
+        try {
+          const fd = new FormData();
+          fd.append('file', f);
+          const res = await WMD.api('/api/ai/vault/scan', { method: 'POST', body: fd });
+          const scan = res.scan || {};
+          if (scan.summary_title) document.getElementById('r-title').value = scan.summary_title;
+          if (scan.document_category) document.getElementById('r-cat').value = scan.document_category;
+          if (scan.doctor_or_lab_name) document.getElementById('r-doc').value = scan.doctor_or_lab_name;
+          if (scan.document_date && /^\d{4}-\d{2}-\d{2}$/.test(scan.document_date)) {
+            document.getElementById('r-date').value = scan.document_date;
+          }
+          renderExtractedMeds(scan.medications || []);
+          renderExtractedLabs(scan.lab_highlights || []);
+          if (scan.suggested_followup_days) {
+            followupDays = scan.suggested_followup_days;
+            followupEnabled = false;
+            followupWrap.style.display = 'block';
+            followupBtn.classList.remove('active');
+            followupBtn.textContent = '📅 Set Follow-Up Reminder (+' + followupDays + ' days)';
+          } else {
+            followupWrap.style.display = 'none';
+            followupDays = null;
+          }
+          scanFb.innerHTML = res.review_banner
+            ? '<div class="wmd-verify-banner">⚠️ ' + WMD.esc(res.review_banner) + '</div>'
+            : '<div class="badge badge-live">✓ Scanned cleanly — review fields and save</div>';
+        } catch (err) {
+          scanFb.innerHTML = '<div class="wmd-verify-banner">ℹ️ ' + WMD.esc(err.message || 'Scan unavailable right now.') + ' You can enter the details manually below.</div>';
+        } finally {
+          scanBtn.disabled = false;
+        }
+      }
+
+      followupBtn.onclick = () => {
+        followupEnabled = !followupEnabled;
+        followupBtn.classList.toggle('active', followupEnabled);
+        followupBtn.textContent = followupEnabled
+          ? '✓ Follow-Up Reminder Added (+' + followupDays + ' days)'
+          : '📅 Set Follow-Up Reminder (+' + followupDays + ' days)';
+      };
+
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files[0];
+        if (!f) { resetScanState(); return; }
+        fileLabel.textContent = f.name + ' (' + (f.size / (1024 * 1024)).toFixed(2) + ' MB)';
+        scanBtn.disabled = false;
+        scanFileWithAi();
+      });
+
+      ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+      dropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) {
+          fileInput.files = dt.files;
+          fileInput.dispatchEvent(new Event('change'));
+        }
+      });
+      scanBtn.onclick = scanFileWithAi;
+
       window.shareRec = async function (id) {
-        const res = await WMD.api(`/api/wmd/records/${encodeURIComponent(id)}/share`, { method: 'POST' });
+        const res = await WMD.api('/api/wmd/records/' + encodeURIComponent(id) + '/share', { method: 'POST' });
         const fullUrl = window.location.origin + res.shareUrl;
         if (navigator.clipboard) navigator.clipboard.writeText(fullUrl).catch(() => {});
-        WMD.toast(`24h secure share link copied: ${res.shareUrl}`);
+        WMD.toast('24h secure share link copied: ' + res.shareUrl);
       };
 
       window.delRec = async function (id) {
-        await WMD.api(`/api/wmd/records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await WMD.api('/api/wmd/records/' + encodeURIComponent(id), { method: 'DELETE' });
         WMD.toast('Record deleted from Vault');
         load();
       };
 
       document.getElementById('open-upload-btn').onclick = () => {
-        document.getElementById('rec-modal').style.display = 'flex';
+        resetScanState();
+        document.getElementById('rec-form').reset();
+        document.getElementById('r-date').value = new Date().toISOString().slice(0, 10);
+        modal.style.display = 'flex';
       };
+      document.getElementById('close-rec-modal').onclick = () => { modal.style.display = 'none'; };
 
       document.getElementById('rec-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const fd = new FormData();
-        fd.append('title', document.getElementById('r-title').value);
-        fd.append('category', document.getElementById('r-cat').value);
-        fd.append('doctorName', document.getElementById('r-doc').value);
-        fd.append('recordDate', document.getElementById('r-date').value);
-        fd.append('notes', document.getElementById('r-notes').value);
-        const f = document.getElementById('r-file').files[0];
-        if (f) fd.append('file', f);
-        await WMD.api('/api/wmd/records', { method: 'POST', body: fd });
-        document.getElementById('rec-modal').style.display = 'none';
-        e.target.reset();
-        WMD.toast('Added to Health Vault');
-        load();
+        const saveBtn = document.getElementById('save-rec-btn');
+        saveBtn.disabled = true;
+        try {
+          const noteParts = [];
+          const manualNotes = document.getElementById('r-notes').value.trim();
+          if (manualNotes) noteParts.push(manualNotes);
+
+          const medRows = [...medsList.querySelectorAll('[data-med-idx]')];
+          if (medRows.length) {
+            const medSummary = medRows.map((row) => {
+              const g = (f) => row.querySelector('[data-med-field="' + f + '"]')?.value.trim() || '';
+              return '- ' + [g('name'), g('dosage'), g('frequency'), g('duration')].filter(Boolean).join(' • ');
+            }).filter((s) => s.length > 2);
+            if (medSummary.length) noteParts.push('Medicines:\n' + medSummary.join('\n'));
+          }
+          if (lastLabs.length) {
+            noteParts.push('Lab Highlights:\n' + lastLabs.map((l) => '- ' + l.marker + ': ' + l.value + ' (' + l.status + ')').join('\n'));
+          }
+          if (followupEnabled && followupDays) {
+            const dt = new Date(Date.now() + followupDays * 86400000).toISOString().slice(0, 10);
+            noteParts.push('Follow-Up Reminder: ' + dt + ' (+' + followupDays + ' days)');
+          }
+
+          const fd = new FormData();
+          fd.append('title', document.getElementById('r-title').value.trim());
+          fd.append('category', document.getElementById('r-cat').value);
+          fd.append('doctorName', document.getElementById('r-doc').value.trim());
+          fd.append('recordDate', document.getElementById('r-date').value);
+          fd.append('notes', noteParts.join('\n\n'));
+          const f = fileInput.files[0];
+          if (f && f.size <= 4 * 1024 * 1024) {
+            fd.append('file', f);
+          } else if (f && f.size > 4 * 1024 * 1024) {
+            WMD.toast('Saved extracted details (original file >4 MB skipped from upload)');
+          }
+          await WMD.api('/api/wmd/records', { method: 'POST', body: fd });
+          modal.style.display = 'none';
+          e.target.reset();
+          resetScanState();
+          WMD.toast('Added to Health Vault');
+          load();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not save record');
+        } finally {
+          saveBtn.disabled = false;
+        }
       });
 
       document.getElementById('rec-tabs').addEventListener('click', (e) => {
@@ -129,6 +366,13 @@
         cat = b.dataset.cat;
         document.querySelectorAll('#rec-tabs button').forEach((x) => x.classList.toggle('active', x === b));
         load();
+      });
+
+      wrap.addEventListener('click', (e) => {
+        const sb = e.target.closest('[data-share-id]');
+        if (sb) { window.shareRec(sb.dataset.shareId); return; }
+        const db = e.target.closest('[data-del-id]');
+        if (db) { window.delRec(db.dataset.delId); }
       });
 
       load();
