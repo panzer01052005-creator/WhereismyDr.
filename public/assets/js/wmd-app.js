@@ -480,7 +480,8 @@
 
         const actions = cta.parentElement;
         const onLoginPage = p.startsWith('/login') || p.startsWith('/sign-in') || p.startsWith('/signup') || p.startsWith('/patient/login') || p.startsWith('/partner/register') || p.startsWith('/register') || p.startsWith('/provider-registration');
-        if (!onLoginPage && actions && !document.getElementById('wmd-header-logout')) {
+        const hasPageLogout = Boolean(document.querySelector('[data-wmd-logout]'));
+        if (!onLoginPage && !hasPageLogout && actions && !document.getElementById('wmd-header-logout')) {
           const outBtn = document.createElement('button');
           outBtn.type = 'button';
           outBtn.id = 'wmd-header-logout';
