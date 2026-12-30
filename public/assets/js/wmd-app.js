@@ -102,6 +102,7 @@
               loc = WMD.setLocation({
                 city: geo.city,
                 area: geo.area || 'Current Area',
+                postcode: geo.postcode || '',
                 lat,
                 lng,
                 accuracy,

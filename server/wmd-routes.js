@@ -657,6 +657,7 @@ router.get('/geocode', async (req, res) => {
           const result = {
             city: String(city),
             area: String(area),
+            postcode: String(first.postcode || '').replace(/\D/g, '').slice(0, 6) || null,
             lat: coords.lat,
             lng: coords.lng,
             displayName: String(first.formatted || ''),
@@ -687,6 +688,7 @@ router.get('/geocode', async (req, res) => {
           const result = {
             city: String(city),
             area: String(area),
+            postcode: String(pick(['postal_code']) || '').replace(/\D/g, '').slice(0, 6) || null,
             lat: coords.lat,
             lng: coords.lng,
             displayName: String(first.formatted_address || ''),
@@ -703,7 +705,7 @@ router.get('/geocode', async (req, res) => {
   }
 
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&zoom=14&addressdetails=1`;
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(coords.lat)}&lon=${encodeURIComponent(coords.lng)}&zoom=16&addressdetails=1`;
     const r = await fetch(url, {
       headers: { 'User-Agent': 'WhereismyDr/1.0 (https://whereismydr.vercel.app)' },
       signal: AbortSignal.timeout(5000)
@@ -716,6 +718,7 @@ router.get('/geocode', async (req, res) => {
     const result = {
       city: String(city),
       area: String(area),
+      postcode: String(addr.postcode || '').replace(/\D/g, '').slice(0, 6) || null,
       lat: coords.lat,
       lng: coords.lng,
       displayName: String(data.display_name || ''),

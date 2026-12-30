@@ -63,28 +63,13 @@
           <label for="r-phone">Mobile Number</label>
           <input id="r-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required>
         </div>
-        <div class="grid-2" style="gap:10px;align-items:start">
-          <div class="wmd-field">
-            <label for="r-pincode">PIN Code (Auto-detects City)</label>
-            <input id="r-pincode" type="text" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" class="wmd-input" autocomplete="postal-code" placeholder="e.g. 250001">
-            <div id="r-pin-status" style="font-size:0.78rem;color:var(--ink-muted);min-height:18px" aria-live="polite">Enter 6-digit Indian PIN code</div>
+        <div class="wmd-field">
+          <label for="r-pincode">PIN Code &amp; Auto-Detect City</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="r-pincode" type="text" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" class="wmd-input" style="flex:1" autocomplete="postal-code" placeholder="Enter 6-digit PIN (e.g. 250001)">
+            <button type="button" id="r-autodetect-btn" class="btn btn-outline btn-sm" style="flex-shrink:0">🎯 Auto-Detect</button>
           </div>
-          <div class="wmd-field">
-            <label for="r-city">City</label>
-            <input id="r-city" type="text" class="wmd-input" list="r-city-suggestions" placeholder="Auto-filled from PIN or type city" required>
-            <datalist id="r-city-suggestions">
-              <option value="Meerut">
-              <option value="Delhi NCR">
-              <option value="Noida">
-              <option value="Gurugram">
-              <option value="Bengaluru">
-              <option value="Mumbai">
-              <option value="Pune">
-              <option value="Hyderabad">
-              <option value="Chennai">
-              <option value="Kolkata">
-            </datalist>
-          </div>
+          <div id="r-pin-status" style="font-size:0.8rem;color:var(--ink-muted);min-height:20px;margin-top:4px" aria-live="polite">Enter your 6-digit PIN code or tap Auto-Detect to detect your city.</div>
         </div>
         <div class="wmd-field">
           <label for="r-pass">Create Password (min. 8 characters)</label>
@@ -221,10 +206,11 @@
       });
 
       const pinInput = document.getElementById('r-pincode');
+      const autoDetectBtn = document.getElementById('r-autodetect-btn');
       const pinStatus = document.getElementById('r-pin-status');
-      const cityInput = document.getElementById('r-city');
       let lastLookedUpPin = '';
       let detectedGeo = null;
+      let detectedCity = '';
       let pinTimer = null;
 
       async function detectCityFromPincode(raw) {
@@ -232,18 +218,22 @@
         if (pinInput.value !== pin) pinInput.value = pin;
         if (pin.length < 6) {
           detectedGeo = null;
+          detectedCity = '';
           lastLookedUpPin = '';
           pinStatus.style.color = 'var(--ink-muted)';
-          pinStatus.textContent = pin.length ? (6 - pin.length) + ' more digits to detect city' : 'Enter 6-digit Indian PIN code';
+          pinStatus.textContent = pin.length
+            ? (6 - pin.length) + ' more digits to detect city'
+            : 'Enter your 6-digit PIN code or tap Auto-Detect to detect your city.';
           return;
         }
         if (!/^[1-9][0-9]{5}$/.test(pin)) {
           detectedGeo = null;
+          detectedCity = '';
           pinStatus.style.color = '#D97706';
           pinStatus.textContent = 'Invalid Indian PIN code (cannot start with 0).';
           return;
         }
-        if (pin === lastLookedUpPin) return;
+        if (pin === lastLookedUpPin && detectedCity) return;
         lastLookedUpPin = pin;
         pinStatus.style.color = 'var(--blue)';
         pinStatus.textContent = 'Detecting city from PIN…';
@@ -251,18 +241,57 @@
           const data = await WMD.api('/api/wmd/pincode/' + encodeURIComponent(pin));
           if (pinInput.value !== pin) return;
           if (data && data.city) {
-            cityInput.value = data.city;
+            detectedCity = data.city;
             detectedGeo = data;
             pinStatus.style.color = '#15803D';
-            pinStatus.textContent = '✓ Detected: ' + data.city + (data.state ? ', ' + data.state : '') + (data.area && data.area !== data.city ? ' (' + data.area + ')' : '');
+            pinStatus.textContent = '✓ City Detected: ' + data.city + (data.state ? ', ' + data.state : '') + (data.area && data.area !== data.city ? ' (' + data.area + ')' : '');
           }
         } catch {
           if (pinInput.value !== pin) return;
           detectedGeo = null;
+          detectedCity = '';
           pinStatus.style.color = '#D97706';
-          pinStatus.textContent = 'Could not auto-detect city — please type your city manually.';
+          pinStatus.textContent = 'PIN code not found — check the digits or tap Auto-Detect.';
         }
       }
+
+      autoDetectBtn.addEventListener('click', () => {
+        clearErr();
+        autoDetectBtn.disabled = true;
+        autoDetectBtn.textContent = '📡 Detecting…';
+        pinStatus.style.color = 'var(--blue)';
+        pinStatus.textContent = 'Detecting your city via GPS…';
+        WMD.detectGpsLocation({
+          onDone: (loc) => {
+            autoDetectBtn.disabled = false;
+            autoDetectBtn.textContent = '🎯 Auto-Detect';
+            if (loc && loc.postcode && /^[1-9][0-9]{5}$/.test(loc.postcode)) {
+              pinInput.value = loc.postcode;
+              lastLookedUpPin = loc.postcode;
+            } else {
+              pinInput.value = '';
+              lastLookedUpPin = '';
+            }
+            if (loc && loc.city && loc.city !== 'GPS Live') {
+              detectedCity = loc.city;
+              detectedGeo = loc;
+              pinStatus.style.color = '#15803D';
+              pinStatus.textContent = '✓ Auto-Detected City: ' + loc.city + (loc.area ? ' (' + loc.area + ')' : '');
+            } else if (loc) {
+              detectedCity = 'Live GPS';
+              detectedGeo = loc;
+              pinStatus.style.color = '#15803D';
+              pinStatus.textContent = '✓ GPS Location Detected (' + loc.lat.toFixed(3) + ', ' + loc.lng.toFixed(3) + ')';
+            }
+          },
+          onError: (err) => {
+            autoDetectBtn.disabled = false;
+            autoDetectBtn.textContent = '🎯 Auto-Detect';
+            pinStatus.style.color = '#D97706';
+            pinStatus.textContent = (err && err.message) || 'GPS unavailable — enter your 6-digit PIN code instead.';
+          }
+        }).catch(() => {});
+      });
 
       pinInput.addEventListener('input', () => {
         clearTimeout(pinTimer);
@@ -281,6 +310,20 @@
       document.getElementById('signup-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErr();
+        const pin = pinInput.value.trim();
+        if (pin.length === 6 && !detectedCity) {
+          await detectCityFromPincode(pin);
+        }
+        if (!pin && !detectedCity) {
+          showErr('Enter your 6-digit PIN code or click Auto-Detect to detect your city.');
+          pinInput.focus();
+          return;
+        }
+        if (pin && !/^[1-9][0-9]{5}$/.test(pin)) {
+          showErr('Enter a valid 6-digit Indian PIN code.');
+          pinInput.focus();
+          return;
+        }
         const btn = document.getElementById('signup-btn');
         btn.disabled = true;
         btn.textContent = 'Creating account…';
@@ -289,8 +332,8 @@
             name: document.getElementById('r-name').value.trim(),
             email: document.getElementById('r-email').value.trim(),
             phone: document.getElementById('r-phone').value.trim(),
-            pincode: pinInput.value.trim(),
-            city: cityInput.value.trim() || 'Meerut',
+            ...(pin ? { pincode: pin } : {}),
+            ...(detectedCity ? { city: detectedCity } : {}),
             password: document.getElementById('r-pass').value,
             acceptedTerms: document.getElementById('r-terms').checked
           };
@@ -299,10 +342,10 @@
             showErr('Please verify the OTP sent to your phone or email.');
             return;
           }
-          if (detectedGeo && detectedGeo.city && detectedGeo.city.toLowerCase() === cityInput.value.trim().toLowerCase()) {
+          if (detectedGeo && detectedGeo.city && detectedGeo.mode !== 'gps') {
             WMD.setLocation({
               city: detectedGeo.city,
-              area: detectedGeo.area || 'PIN ' + detectedGeo.pincode,
+              area: detectedGeo.area || 'PIN ' + (detectedGeo.pincode || pin),
               ...(Number.isFinite(Number(detectedGeo.lat)) && Number.isFinite(Number(detectedGeo.lng))
                 ? { lat: Number(detectedGeo.lat), lng: Number(detectedGeo.lng) }
                 : {}),
