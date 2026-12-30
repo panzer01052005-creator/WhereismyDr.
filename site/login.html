@@ -311,7 +311,7 @@
         e.preventDefault();
         clearErr();
         const pin = pinInput.value.trim();
-        if (pin.length === 6 && !detectedCity) {
+        if (pin.length === 6 && (pin !== lastLookedUpPin || !detectedCity)) {
           await detectCityFromPincode(pin);
         }
         if (!pin && !detectedCity) {
