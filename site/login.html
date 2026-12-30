@@ -59,19 +59,31 @@
           <label for="r-email">Email Address</label>
           <input id="r-email" type="email" class="wmd-input" autocomplete="email" placeholder="you@example.com" required>
         </div>
-        <div class="grid-2" style="gap:10px">
+        <div class="wmd-field">
+          <label for="r-phone">Mobile Number</label>
+          <input id="r-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required>
+        </div>
+        <div class="grid-2" style="gap:10px;align-items:start">
           <div class="wmd-field">
-            <label for="r-phone">Mobile Number</label>
-            <input id="r-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required>
+            <label for="r-pincode">PIN Code (Auto-detects City)</label>
+            <input id="r-pincode" type="text" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" class="wmd-input" autocomplete="postal-code" placeholder="e.g. 250001">
+            <div id="r-pin-status" style="font-size:0.78rem;color:var(--ink-muted);min-height:18px" aria-live="polite">Enter 6-digit Indian PIN code</div>
           </div>
           <div class="wmd-field">
             <label for="r-city">City</label>
-            <select id="r-city" class="wmd-select">
-              <option value="Meerut">Meerut</option>
-              <option value="Delhi NCR">Delhi NCR</option>
-              <option value="Bengaluru">Bengaluru</option>
-              <option value="Mumbai">Mumbai</option>
-            </select>
+            <input id="r-city" type="text" class="wmd-input" list="r-city-suggestions" placeholder="Auto-filled from PIN or type city" required>
+            <datalist id="r-city-suggestions">
+              <option value="Meerut">
+              <option value="Delhi NCR">
+              <option value="Noida">
+              <option value="Gurugram">
+              <option value="Bengaluru">
+              <option value="Mumbai">
+              <option value="Pune">
+              <option value="Hyderabad">
+              <option value="Chennai">
+              <option value="Kolkata">
+            </datalist>
           </div>
         </div>
         <div class="wmd-field">
@@ -208,6 +220,64 @@
         }
       });
 
+      const pinInput = document.getElementById('r-pincode');
+      const pinStatus = document.getElementById('r-pin-status');
+      const cityInput = document.getElementById('r-city');
+      let lastLookedUpPin = '';
+      let detectedGeo = null;
+      let pinTimer = null;
+
+      async function detectCityFromPincode(raw) {
+        const pin = String(raw || '').replace(/\D/g, '').slice(0, 6);
+        if (pinInput.value !== pin) pinInput.value = pin;
+        if (pin.length < 6) {
+          detectedGeo = null;
+          lastLookedUpPin = '';
+          pinStatus.style.color = 'var(--ink-muted)';
+          pinStatus.textContent = pin.length ? (6 - pin.length) + ' more digits to detect city' : 'Enter 6-digit Indian PIN code';
+          return;
+        }
+        if (!/^[1-9][0-9]{5}$/.test(pin)) {
+          detectedGeo = null;
+          pinStatus.style.color = '#D97706';
+          pinStatus.textContent = 'Invalid Indian PIN code (cannot start with 0).';
+          return;
+        }
+        if (pin === lastLookedUpPin) return;
+        lastLookedUpPin = pin;
+        pinStatus.style.color = 'var(--blue)';
+        pinStatus.textContent = 'Detecting city from PIN…';
+        try {
+          const data = await WMD.api('/api/wmd/pincode/' + encodeURIComponent(pin));
+          if (pinInput.value !== pin) return;
+          if (data && data.city) {
+            cityInput.value = data.city;
+            detectedGeo = data;
+            pinStatus.style.color = '#15803D';
+            pinStatus.textContent = '✓ Detected: ' + data.city + (data.state ? ', ' + data.state : '') + (data.area && data.area !== data.city ? ' (' + data.area + ')' : '');
+          }
+        } catch {
+          if (pinInput.value !== pin) return;
+          detectedGeo = null;
+          pinStatus.style.color = '#D97706';
+          pinStatus.textContent = 'Could not auto-detect city — please type your city manually.';
+        }
+      }
+
+      pinInput.addEventListener('input', () => {
+        clearTimeout(pinTimer);
+        const cleaned = pinInput.value.replace(/\D/g, '').slice(0, 6);
+        if (pinInput.value !== cleaned) pinInput.value = cleaned;
+        if (cleaned.length < 6) {
+          detectCityFromPincode(cleaned);
+          return;
+        }
+        pinTimer = setTimeout(() => detectCityFromPincode(cleaned), 180);
+      });
+      pinInput.addEventListener('blur', () => {
+        if (pinInput.value.trim().length === 6) detectCityFromPincode(pinInput.value);
+      });
+
       document.getElementById('signup-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErr();
@@ -219,7 +289,8 @@
             name: document.getElementById('r-name').value.trim(),
             email: document.getElementById('r-email').value.trim(),
             phone: document.getElementById('r-phone').value.trim(),
-            city: document.getElementById('r-city').value,
+            pincode: pinInput.value.trim(),
+            city: cityInput.value.trim() || 'Meerut',
             password: document.getElementById('r-pass').value,
             acceptedTerms: document.getElementById('r-terms').checked
           };
@@ -227,6 +298,16 @@
           if (res.requiresOtp) {
             showErr('Please verify the OTP sent to your phone or email.');
             return;
+          }
+          if (detectedGeo && detectedGeo.city && detectedGeo.city.toLowerCase() === cityInput.value.trim().toLowerCase()) {
+            WMD.setLocation({
+              city: detectedGeo.city,
+              area: detectedGeo.area || 'PIN ' + detectedGeo.pincode,
+              ...(Number.isFinite(Number(detectedGeo.lat)) && Number.isFinite(Number(detectedGeo.lng))
+                ? { lat: Number(detectedGeo.lat), lng: Number(detectedGeo.lng) }
+                : {}),
+              mode: 'manual'
+            });
           }
           WMD.toast('Welcome to WhereismyDr.!');
           window.location.href = safeNext || '/onboarding';

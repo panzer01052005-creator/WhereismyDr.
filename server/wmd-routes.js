@@ -19,6 +19,7 @@ const {
   Counter
 } = require('./models');
 const { getJwtSecret } = require('./auth');
+const { isValidIndianPincode, lookupIndianPincode } = require('../lib/pincode-lookup');
 const {
   DoctorLiveMeta,
   FacilityLiveMeta,
@@ -726,6 +727,19 @@ router.get('/geocode', async (req, res) => {
   } catch {
     res.json(fallback);
   }
+});
+
+// 1c-2. INDIAN PIN CODE -> CITY DETECTOR
+router.get('/pincode/:pincode', async (req, res) => {
+  const pin = String(req.params.pincode || '').trim();
+  if (!isValidIndianPincode(pin)) {
+    return res.status(400).json({ error: 'Enter a valid 6-digit Indian PIN code (e.g. 250001).' });
+  }
+  const result = await lookupIndianPincode(pin);
+  if (!result) {
+    return res.status(404).json({ error: 'Could not detect city for this PIN code. Enter your city manually.' });
+  }
+  res.json(result);
 });
 
 // 1d. PLACES AUTOCOMPLETE PROXY (Google Places API when GOOGLE_MAPS_API_KEY is configured)

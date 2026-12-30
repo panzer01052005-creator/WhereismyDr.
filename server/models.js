@@ -10,6 +10,7 @@ const UserSchema = new Schema({
   role: { type: String, enum: ['patient', 'doctor', 'facility_admin', 'solo_doctor', 'receptionist', 'admin'], default: 'patient' },
   status: { type: String, enum: ['pending', 'active', 'suspended'], default: 'active' },
   city: String,
+  pincode: { type: String, trim: true },
   gender: String,
   dateOfBirth: Date,
   familyMembers: [{ name: String, relation: String, age: Number, dateOfBirth: Date, gender: String, phone: String }],

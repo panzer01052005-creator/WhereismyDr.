@@ -11,6 +11,7 @@ const {
   SlotHold, Review, Specialty, Symptom, City, Leave, Counter
 } = require('./models');
 const { authenticate, allow, signIn, facilityAccess } = require('./auth');
+const { isValidIndianPincode, lookupIndianPincode } = require('../lib/pincode-lookup');
 
 const router = express.Router();
 const os = require('os');
@@ -90,8 +91,18 @@ router.post('/auth/register', authLimit, async (req, res, next) => {
     const rawPhone = String(req.body.phone || '').trim();
     const digits = rawPhone.replace(/\D/g, '');
     const password = String(req.body.password || '');
-    const city = String(req.body.city || 'Meerut').trim();
+    const rawPincode = String(req.body.pincode || '').trim();
+    let city = String(req.body.city || '').trim();
     const acceptedTerms = req.body.acceptedTerms === true;
+
+    if (rawPincode && !isValidIndianPincode(rawPincode)) {
+      return fail(res, 400, 'Enter a valid 6-digit Indian PIN code.');
+    }
+    if (!city && rawPincode) {
+      const resolvedPin = await lookupIndianPincode(rawPincode);
+      if (resolvedPin?.city) city = resolvedPin.city;
+    }
+    if (!city) city = 'Meerut';
 
     if (rawName.length < 2) return fail(res, 400, 'Enter your full name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) return fail(res, 400, 'Enter a valid email address.');
@@ -108,6 +119,7 @@ router.post('/auth/register', authLimit, async (req, res, next) => {
       email: rawEmail,
       phone: rawPhone,
       city,
+      ...(rawPincode ? { pincode: rawPincode } : {}),
       passwordHash: await bcrypt.hash(password, 12),
       role: 'patient',
       status: requireOtp ? 'pending' : 'active'
@@ -123,7 +135,7 @@ router.post('/auth/register', authLimit, async (req, res, next) => {
     res.status(201).json({
       requiresOtp: false,
       role: user.role,
-      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, city: user.city, role: user.role }
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, city: user.city, pincode: user.pincode || null, role: user.role }
     });
   } catch (error) { next(error); }
 });
@@ -192,12 +204,12 @@ router.all('/auth/logout', (req, res) => {
 router.get('/auth/me', authenticate, async (req, res, next) => {
   try {
     const doctor = await Doctor.findOne({ userId: req.user.id });
-    res.json({ id: req.user.id, name: req.user.name, email: req.user.email, phone: req.user.phone, city: req.user.city, gender: req.user.gender, dateOfBirth: req.user.dateOfBirth, preferences: req.user.preferences, role: req.user.role, doctorId: doctor?.id, facilities: await facilityFor(req.user) });
+    res.json({ id: req.user.id, name: req.user.name, email: req.user.email, phone: req.user.phone, city: req.user.city, pincode: req.user.pincode, gender: req.user.gender, dateOfBirth: req.user.dateOfBirth, preferences: req.user.preferences, role: req.user.role, doctorId: doctor?.id, facilities: await facilityFor(req.user) });
   } catch (error) { next(error); }
 });
 router.patch('/auth/me', authenticate, async (req, res, next) => {
   try {
-    const allowed = ['name', 'city', 'gender', 'dateOfBirth'];
+    const allowed = ['name', 'city', 'pincode', 'gender', 'dateOfBirth'];
     const update = Object.fromEntries(Object.entries(req.body).filter(([key]) => allowed.includes(key)));
     if (req.body.preferences && typeof req.body.preferences === 'object') {
       update.preferences = Object.fromEntries(Object.entries(req.body.preferences).filter(([key]) => ['sms', 'email', 'liveToken', 'scheduleChanges'].includes(key)).map(([key, value]) => [key, Boolean(value)]));
