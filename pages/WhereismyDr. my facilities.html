@@ -99,7 +99,7 @@ function sample(f,role){
   doctorsNow:k?[{name:'Dr. Sample Asha',room:204},{name:'Dr. Sample Kabir',room:1}]:[],alerts:k===1?['A doctor asked to join this hospital.','One visit was cancelled today.']:k?['One visit was rescheduled today.']:['Verification documents are under review.']};
 }
 const current=()=>F.find(f=>String(f.id)===$('#fac').value);
-const roleOf=f=>API?(f?.role||U.role):$('#role').value;
+const roleOf=f=>API?(f?.role||U.role):$('#role')?.value;
 function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
@@ -179,7 +179,7 @@ async function view(){
   links=d.links||d.facilities||d;ready=true;render();say('');$('#page').hidden=!allowed();
  }catch{say('We can’t load your facilities. Reload to try again.')}finally{loading=false}
 }
-$('#fac').onchange=view;$('#role').onchange=view;
+$('#fac').onchange=view;if($('#role'))$('#role').onchange=view;
 async function start(){
  try{U=API?await get('/api/auth/me'):{name:'Sample Provider',facilities:[{id:'s1',name:'Sample City Hospital',type:'hospital',verified:true},{id:'s2',name:'Sample Sunrise Clinic',type:'clinic',verified:true}]}}catch{return say('We can’t load your account. Reload to try again.')}
  U=U.user||U;F=U.facilities||[];if(!F.length){F=[{id:'',name:'No facility yet',type:'clinic',verified:false,role:'doctor'}]}

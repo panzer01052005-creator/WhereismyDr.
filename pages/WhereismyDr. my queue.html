@@ -107,7 +107,7 @@ function sample(f,role){
   doctorsNow:k?[{name:'Dr. Sample Asha',room:204},{name:'Dr. Sample Kabir',room:1}]:[],alerts:k===1?['A doctor asked to join this hospital.','One visit was cancelled today.']:k?['One visit was rescheduled today.']:['Verification documents are under review.']};
 }
 const current=()=>F.find(f=>String(f.id)===$('#fac').value);
-const roleOf=f=>API?(f?.role||U.role):$('#role').value;
+const roleOf=f=>API?(f?.role||U.role):$('#role')?.value;
 function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
@@ -189,7 +189,7 @@ async function load(){
 }
 const go=d=>{$('#date').value=d;load()};
 $('#today').onclick=()=>go(day(0));$('#tomorrow').onclick=()=>go(day(1));$('#date').onchange=()=>go($('#date').value||day(0));
-$('#fac').onchange=()=>{try{sessionStorage.setItem('activeFacility',$('#fac').value)}catch{}load()};$('#role').onchange=load;
+$('#fac').onchange=()=>{try{sessionStorage.setItem('activeFacility',$('#fac').value)}catch{}load()};if($('#role'))$('#role').onchange=load;
 async function start(){
  $('#date').value=day(0);
  try{U=API?await get('/api/auth/me'):{name:'Sample Provider',facilities:[{id:'s1',name:'Sample City Hospital',type:'hospital',verified:true},{id:'s2',name:'Sample Sunrise Clinic',type:'clinic',verified:true}]}}catch{return say('We can’t load your account. Reload to try again.')}

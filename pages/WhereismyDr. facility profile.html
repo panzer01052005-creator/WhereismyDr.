@@ -97,7 +97,7 @@ function sample(f,role){
   doctorsNow:k?[{name:'Dr. Sample Asha',room:204},{name:'Dr. Sample Kabir',room:1}]:[],alerts:k===1?['A doctor asked to join this hospital.','One visit was cancelled today.']:k?['One visit was rescheduled today.']:['Verification documents are under review.']};
 }
 const current=()=>F.find(f=>String(f.id)===$('#fac').value);
-const roleOf=f=>API?(f?.role||U.role):$('#role').value;
+const roleOf=f=>API?(f?.role||U.role):$('#role')?.value;
 function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
@@ -187,7 +187,7 @@ async function save(){
 $('#f').onsubmit=e=>{e.preventDefault();if(saved)save()};
 let facId='';
 $('#fac').onchange=()=>{const next=$('#fac').value,go=()=>{facId=next;$('#fac').value=next;say('');load()};if(!dirty)return go();$('#fac').value=facId;confirmBox('Discard unsaved changes?','Switching facility will lose them.','Discard and switch',go)};
-$('#role').onchange=load;
+if($('#role'))$('#role').onchange=load;
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 function loadMap(){
  const c=el('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';

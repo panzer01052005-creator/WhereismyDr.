@@ -683,7 +683,7 @@
       };
     }
     const current = () => F.find(f => String(f.id) === $('#fac').value);
-    const roleOf = f => API ? (f?.role || U.role) : $('#role').value;
+    const roleOf = f => API ? (f?.role || U.role) : $('#role')?.value;
     function shell(f, role) {
       const A = role === 'admin' || role === 'solo', B = role === 'doctor' || role === 'solo', nav = $('#nav'); nav.replaceChildren();
       const head = t => nav.append(el('h3', t));
@@ -801,7 +801,7 @@
         if (n !== seq) return; links = a.doctors || a; depts = b.departments || b; ready = true; $('#page').hidden = false; render(); say('');
       } catch { if (n === seq) say('We can’t load the roster. Try again.') }
     }
-    $('#fac').onchange = load; $('#role').onchange = load; $('#hint').hidden = !!API;
+    $('#fac').onchange = load; if($('#role'))$('#role').onchange=load; $('#hint').hidden = !!API;
     async function start() {
       try { U = API ? await get('/api/auth/me') : { name: 'Sample Provider', facilities: [{ id: 's1', name: 'Sample City Hospital', type: 'hospital', verified: true }, { id: 's2', name: 'Sample Sunrise Clinic', type: 'clinic', verified: true }] } } catch { return say('We can’t load your account. Reload to try again.') }
       U = U.user || U; F = U.facilities || []; if (!F.length) return say('No facility is linked to your account yet.');

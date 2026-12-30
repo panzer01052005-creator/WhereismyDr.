@@ -86,7 +86,7 @@ function sample(f,role){
   doctorsNow:k?[{name:'Dr. Sample Asha',room:204},{name:'Dr. Sample Kabir',room:1}]:[],alerts:k===1?['A doctor asked to join this hospital.','One visit was cancelled today.']:k?['One visit was rescheduled today.']:['Verification documents are under review.']};
 }
 const current=()=>F.find(f=>String(f.id)===$('#fac').value);
-const roleOf=f=>API?(f?.role||U.role):$('#role').value;
+const roleOf=f=>API?(f?.role||U.role):$('#role')?.value;
 function shell(f,role){
  const A=role==='admin'||role==='solo',B=role==='doctor'||role==='solo',nav=$('#nav');nav.replaceChildren();
  const head=t=>nav.append(el('h3',t));
@@ -123,7 +123,7 @@ async function load(clear){
 }
 async function logout(){if(API){try{await fetch(API+'/api/auth/logout',{method:'POST',credentials:'include'})}catch{}}(API||REPO)?(location.href='/login?loggedOut=1'):say('Demo: you aren’t signed in.')}
 if($('#logout'))$('#logout').onclick=logout;
-$('#fac').onchange=()=>{say('');load(true)};$('#role').onchange=()=>{say('');load(true)};
+$('#fac').onchange=()=>{say('');load(true)};if($('#role'))$('#role').onchange=()=>{say('');load(true)};
 $('#menu').onclick=()=>$('#shell').classList.toggle('open');
 $('#fold').onclick=()=>$('#shell').classList.toggle('mini');
 $('#theme').onclick=()=>{const h=document.documentElement,dark=h.dataset.theme?h.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;h.dataset.theme=dark?'light':'dark'};
