@@ -7,16 +7,16 @@ const assert = require('node:assert/strict');
 
 const ROOT = path.resolve(__dirname, '..');
 const SITE_DIR = path.join(ROOT, 'site');
-const EXPECTED_OG_IMAGE = 'https://whereismydr.vercel.app/assets/og-image.png';
+const EXPECTED_OG_IMAGE = 'https://whereismydr.panzer01052005.workers.dev/assets/og-image.png';
 
 const REQUIRED_META = [
-  /<link rel="canonical" href="https:\/\/whereismydr\.vercel\.app\/?[^"]*"/,
+  /<link rel="canonical" href="https:\/\/whereismydr\.panzer01052005\.workers\.dev\/?[^"]*"/,
   /<meta property="og:site_name" content="WhereismyDr\.">/,
   /<meta property="og:type" content="website">/,
   /<meta property="og:locale" content="en_IN">/,
   /<meta property="og:title" content="[^"]+">/,
   /<meta property="og:description" content="[^"]+">/,
-  /<meta property="og:url" content="https:\/\/whereismydr\.vercel\.app\/[^"]*">/,
+  /<meta property="og:url" content="https:\/\/whereismydr\.panzer01052005\.workers\.dev\/[^"]*">/,
   new RegExp(`<meta property="og:image" content="${EXPECTED_OG_IMAGE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`),
   /<meta property="og:image:type" content="image\/png">/,
   /<meta property="og:image:width" content="1200">/,
@@ -52,10 +52,10 @@ test('Open Graph image asset and SEO static files exist', () => {
   assert.equal(fs.existsSync(path.join(ROOT, 'public/sitemap.xml')), true);
 
   const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8');
-  assert.match(robots, /Sitemap:\s*https:\/\/whereismydr\.vercel\.app\/sitemap\.xml/);
+  assert.match(robots, /Sitemap:\s*https:\/\/whereismydr\.panzer01052005\.workers\.dev\/sitemap\.xml/);
 
   const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf8');
-  assert.match(sitemap, /<loc>https:\/\/whereismydr\.vercel\.app\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/whereismydr\.panzer01052005\.workers\.dev\/<\/loc>/);
   assert.doesNotMatch(sitemap, /tmp\.now/);
 });
 

@@ -6,4 +6,4 @@ Disallow: /clinic-dashboard
 Disallow: /dashboard
 Disallow: /provider/
 
-Sitemap: https://whereismydr.vercel.app/sitemap.xml
+Sitemap: https://whereismydr.panzer01052005.workers.dev/sitemap.xml
