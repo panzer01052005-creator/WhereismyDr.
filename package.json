@@ -10,7 +10,7 @@
     "seed": "node server/seed.js && node server/wmd-seed.js",
     "db:setup": "node server/setup-db.js",
     "check": "node --check server.js && node --check server/db.js && node --check server/index.js && node --check server/models.js && node --check server/wmd-models.js && node --check server/auth.js && node --check server/routes.js && node --check server/wmd-routes.js && node --check server/ai-routes.js && node --check server/wmd-preview.js && node --check server/seed.js && node --check server/wmd-seed.js && node --check server/setup-db.js && node --check lib/gemini.js && node --check lib/emergency-guard.js && node --check lib/ai-cache.js && node --check lib/ai-schemas.js && node --check lib/ai-insights.js && node --check lib/pincode-lookup.js",
-    "test": "node --test tests/ai.test.js tests/pincode.test.js"
+    "test": "node --test tests/ai.test.js tests/pincode.test.js tests/seo-og.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
