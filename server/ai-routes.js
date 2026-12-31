@@ -3,8 +3,8 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
-const rateLimit = require('express-rate-limit');
 const { getJwtSecret } = require('./auth');
+const { createRateLimiter } = require('./runtime');
 const { MODELS, isGeminiConfigured, generateStructuredJson } = require('../lib/gemini');
 const { hasEmergencyRedFlag, detectEmergencyRedFlags } = require('../lib/emergency-guard');
 const { searchParseCache, normalizeCacheKey } = require('../lib/ai-cache');
@@ -26,7 +26,7 @@ const router = express.Router();
 const AI_DISCLAIMER = 'Informational guidance only — not a medical diagnosis or prescription. Always consult a licensed doctor for clinical advice.';
 
 // Protect AI endpoints from abuse while allowing snappy patient UX
-const aiLimiter = rateLimit({
+const aiLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 30,
   standardHeaders: true,

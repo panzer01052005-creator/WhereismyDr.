@@ -1,20 +1,31 @@
 const mongoose = require('mongoose');
 const { Doctor } = require('./models');
+const { isCloudflare, isServerless } = require('./runtime');
 
 let cachedPromise = global.__wmdDbPromise || null;
 let seedCheckDone = global.__wmdSeedDone || false;
 
 async function connectDb() {
-  if (mongoose.connection.readyState === 1) {
+  if (!isCloudflare() && mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
-  const uri = process.env.MONGODB_URI || (!process.env.VERCEL ? 'mongodb://127.0.0.1:27017/whereismydoc' : '');
+  const uri = process.env.MONGODB_URI || (!isServerless() ? 'mongodb://127.0.0.1:27017/whereismydoc' : '');
   if (!uri) {
-    throw new Error('MONGODB_URI is not configured in Vercel Environment Variables.');
+    throw new Error('MONGODB_URI is not configured.');
   }
 
-  if (!cachedPromise) {
+  // Workers isolates cannot reuse I/O sockets created by another request unless inside a Durable Object.
+  if (isCloudflare()) {
+    if (mongoose.connection.readyState === 1) {
+      return mongoose.connection;
+    }
+    await mongoose.connect(uri, {
+      bufferCommands: false,
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 1
+    });
+  } else if (!cachedPromise) {
     cachedPromise = mongoose.connect(uri, {
       bufferCommands: false,
       serverSelectionTimeoutMS: 8000

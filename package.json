@@ -7,9 +7,13 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "cf:dev": "cf dev",
+    "cf:build": "cf build",
+    "cf:deploy": "cf deploy",
+    "seo:origin": "node scripts/set-site-origin.js",
     "seed": "node server/seed.js && node server/wmd-seed.js",
     "db:setup": "node server/setup-db.js",
-    "check": "node --check server.js && node --check server/db.js && node --check server/index.js && node --check server/models.js && node --check server/wmd-models.js && node --check server/auth.js && node --check server/routes.js && node --check server/wmd-routes.js && node --check server/ai-routes.js && node --check server/wmd-preview.js && node --check server/seed.js && node --check server/wmd-seed.js && node --check server/setup-db.js && node --check lib/gemini.js && node --check lib/emergency-guard.js && node --check lib/ai-cache.js && node --check lib/ai-schemas.js && node --check lib/ai-insights.js && node --check lib/pincode-lookup.js",
+    "check": "node --check server.js && node --check server/runtime.js && node --check server/db.js && node --check server/index.js && node --check server/models.js && node --check server/wmd-models.js && node --check server/auth.js && node --check server/routes.js && node --check server/wmd-routes.js && node --check server/ai-routes.js && node --check server/wmd-preview.js && node --check server/seed.js && node --check server/wmd-seed.js && node --check server/setup-db.js && node --check lib/gemini.js && node --check lib/emergency-guard.js && node --check lib/ai-cache.js && node --check lib/ai-schemas.js && node --check lib/ai-insights.js && node --check lib/pincode-lookup.js && node --check scripts/set-site-origin.js && node --check src/cf-shim.mjs && node --check src/worker.mjs && node --check vite.config.mjs",
     "test": "node --test tests/ai.test.js tests/pincode.test.js tests/seo-og.test.js"
   },
   "dependencies": {

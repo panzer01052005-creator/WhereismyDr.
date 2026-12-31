@@ -4,20 +4,17 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
-const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const {
   User, Facility, Department, Doctor, DoctorFacility, FacilityStaff, Appointment,
   SlotHold, Review, Specialty, Symptom, City, Leave, Counter
 } = require('./models');
-const { authenticate, allow, signIn, facilityAccess } = require('./auth');
+const { authenticate, allow, signIn, facilityAccess, getJwtSecret } = require('./auth');
+const { getUploadDir, isHttpsRequest, createRateLimiter } = require('./runtime');
 const { resolveRegistrationLocation } = require('../lib/pincode-lookup');
 
 const router = express.Router();
-const os = require('os');
-const uploads = process.env.UPLOAD_DIR
-  ? path.resolve(process.env.UPLOAD_DIR)
-  : (process.env.VERCEL ? path.join(os.tmpdir(), 'wmd-uploads') : path.resolve('uploads'));
+const uploads = getUploadDir();
 try { fs.mkdirSync(uploads, { recursive: true }); } catch {}
 const upload = multer({
   dest: uploads,
@@ -33,7 +30,7 @@ router.post('/auth/me/deletion-request', authenticate, async (req, res, next) =>
     next(error);
   }
 });
-const authLimit = rateLimit({
+const authLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 60,
   standardHeaders: 'draft-7',
@@ -187,7 +184,7 @@ router.post('/auth/otp/verify', authLimit, async (req, res, next) => {
 
 router.post('/auth/forgot-password', authLimit, async (req, res) => res.json({ message: 'If an account exists, password reset instructions will be sent.' }));
 router.all('/auth/logout', (req, res) => {
-  const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
+  const isHttps = isHttpsRequest(req);
   res.clearCookie('wimd_session', { httpOnly: true, sameSite: 'lax', secure: isHttps, path: '/' });
   res.clearCookie('wmd_auth', { sameSite: 'lax', secure: isHttps, path: '/' });
   res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isHttps, path: '/' });
@@ -552,7 +549,7 @@ router.get('/appointments/:appointmentId/confirmation', authenticate, async (req
       patientName: a.patientSnapshot?.name, paymentStatus: a.paymentMethod === 'online' ? 'Paid online' : 'Pay at clinic',
       doctorName: link?.doctorId?.userId?.name, facilityName: link?.facilityId?.name, address: link?.facilityId?.address,
       department: link?.departmentId?.name, roomNo: link?.roomNo, fee: a.feeSnapshot,
-      qrToken: crypto.createHmac('sha256', process.env.JWT_SECRET).update(a.id).digest('hex')
+      qrToken: crypto.createHmac('sha256', getJwtSecret()).update(a.id).digest('hex')
     });
   } catch (error) { next(error); }
 });

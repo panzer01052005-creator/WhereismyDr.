@@ -1,8 +1,0 @@
-node_modules
-uploads
-.env
-.env.*
-.vercel
-npm-debug.log*
-Gemini_Generated_Image*
-assets/WhereIsMyDoc*
