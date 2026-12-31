@@ -107,12 +107,16 @@
       }
 
       window.resched = async function (id) {
-        await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}/action`, {
-          method: 'POST',
-          body: { action: 'reschedule', timeSlot: '05:15 PM' }
-        });
-        WMD.toast('Rescheduled to 05:15 PM today');
-        load();
+        try {
+          await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}/action`, {
+            method: 'POST',
+            body: { action: 'reschedule', timeSlot: '05:15 PM' }
+          });
+          WMD.toast('Rescheduled to 05:15 PM today');
+          load();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not reschedule appointment');
+        }
       };
 
       document.getElementById('appt-tabs').addEventListener('click', (e) => {

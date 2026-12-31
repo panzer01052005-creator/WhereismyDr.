@@ -37,7 +37,12 @@
       WMD.renderShell();
       const root = document.getElementById('conf-root');
       const parts = window.location.pathname.split('/').filter(Boolean);
-      const id = decodeURIComponent(parts[2] || parts[1] || 'active');
+      let id = 'active';
+      if (parts[0] === 'booking' && parts[1] === 'confirmed' && parts[2]) {
+        id = decodeURIComponent(parts[2]);
+      } else if (parts[0] === 'booking-success' && parts[1]) {
+        id = decodeURIComponent(parts[1]);
+      }
 
       try {
         const { booking: b } = await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}`);

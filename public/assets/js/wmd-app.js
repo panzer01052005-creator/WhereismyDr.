@@ -178,11 +178,11 @@
   WMD.api = async function (url, opts = {}) {
     const res = await fetch(url, {
       credentials: 'same-origin',
+      ...opts,
       headers: {
         ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(opts.headers || {})
       },
-      ...opts,
       body: opts.body && !(opts.body instanceof FormData) && typeof opts.body !== 'string'
         ? JSON.stringify(opts.body)
         : opts.body

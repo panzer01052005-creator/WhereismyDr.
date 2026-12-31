@@ -61,30 +61,34 @@
 
       async function load() {
         wrap.innerHTML = WMD.skeletonCards(2);
-        const qs = WMD.appendGeoParams(new URLSearchParams({ category: tab, emergencyOnly: 'true' }));
-        const { facilities } = await WMD.api('/api/wmd/facilities?' + qs.toString());
-        if (!facilities.length) {
-          wrap.innerHTML = WMD.emptyState('🚨', 'No urgent centers found in radius', 'Dial 112 immediately for ambulance dispatch.', 'Call 112', 'tel:112');
-          return;
+        try {
+          const qs = WMD.appendGeoParams(new URLSearchParams({ category: tab, emergencyOnly: 'true' }));
+          const { facilities } = await WMD.api('/api/wmd/facilities?' + qs.toString());
+          if (!facilities.length) {
+            wrap.innerHTML = WMD.emptyState('🚨', 'No urgent centers found in radius', 'Dial 112 immediately for ambulance dispatch.', 'Call 112', 'tel:112');
+            return;
+          }
+          wrap.innerHTML = `<div class="grid-2">${facilities.sort((a, b) => a.etaMins - b.etaMins).map((f) => `
+            <article class="wmd-card" style="border:2px solid rgba(239,68,68,0.35)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+                <span class="badge badge-live">🟢 Confirmed 24/7 Open</span>
+                <span style="font-weight:800;color:#DC2626">${f.etaMins} min ETA (${f.distanceKm} km)</span>
+              </div>
+              <h2 style="margin:0 0 6px;font-size:1.3rem">${WMD.esc(f.name)}</h2>
+              <p style="margin:0 0 12px;color:var(--ink-muted)">📍 ${WMD.esc(f.address)}</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+                <span class="vibe-chip">⏱️ ER Wait: ~${f.emergencyWaitMins}m</span>
+                ${f.erBedsAvailable ? `<span class="vibe-chip">🛏️ ${f.erBedsAvailable} ER Bays Available</span>` : ''}
+                <span class="vibe-chip">🩺 ${f.doctorsOnDutyCount} Docs on Duty</span>
+              </div>
+              <div style="display:flex;gap:10px">
+                <a href="tel:${WMD.esc(f.ambulancePhone || f.phone)}" class="btn btn-danger" style="flex:1">📞 One-Tap Call</a>
+                <a href="https://maps.google.com/?q=${encodeURIComponent(f.name + ' ' + f.address)}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1">🗺️ Directions</a>
+              </div>
+            </article>`).join('')}</div>`;
+        } catch (err) {
+          wrap.innerHTML = WMD.emptyState('🚨', 'Could not load nearby ER status', err.message || 'Dial 112 immediately for ambulance dispatch.', 'Call 112', 'tel:112');
         }
-        wrap.innerHTML = `<div class="grid-2">${facilities.sort((a, b) => a.etaMins - b.etaMins).map((f) => `
-          <article class="wmd-card" style="border:2px solid rgba(239,68,68,0.35)">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-              <span class="badge badge-live">🟢 Confirmed 24/7 Open</span>
-              <span style="font-weight:800;color:#DC2626">${f.etaMins} min ETA (${f.distanceKm} km)</span>
-            </div>
-            <h2 style="margin:0 0 6px;font-size:1.3rem">${WMD.esc(f.name)}</h2>
-            <p style="margin:0 0 12px;color:var(--ink-muted)">📍 ${WMD.esc(f.address)}</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-              <span class="vibe-chip">⏱️ ER Wait: ~${f.emergencyWaitMins}m</span>
-              ${f.erBedsAvailable ? `<span class="vibe-chip">🛏️ ${f.erBedsAvailable} ER Bays Available</span>` : ''}
-              <span class="vibe-chip">🩺 ${f.doctorsOnDutyCount} Docs on Duty</span>
-            </div>
-            <div style="display:flex;gap:10px">
-              <a href="tel:${WMD.esc(f.ambulancePhone || f.phone)}" class="btn btn-danger" style="flex:1">📞 One-Tap Call</a>
-              <a href="https://maps.google.com/?q=${encodeURIComponent(f.name + ' ' + f.address)}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1">🗺️ Directions</a>
-            </div>
-          </article>`).join('')}</div>`;
       }
 
       document.getElementById('er-tabs').addEventListener('click', (e) => {
@@ -92,10 +96,10 @@
         if (!b) return;
         tab = b.dataset.tab;
         document.querySelectorAll('#er-tabs button[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
-        window.addEventListener('wmd:location-changed', load);
-      load();
+        load();
       });
 
+      window.addEventListener('wmd:location-changed', load);
       load();
     })();
   </script>

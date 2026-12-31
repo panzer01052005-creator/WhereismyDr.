@@ -105,33 +105,45 @@
       }
 
       window.rmFam = async function (name) {
-        await WMD.api('/api/wmd/user/preferences', { method: 'POST', body: { removeFamilyName: name } });
-        WMD.toast('Removed family member');
-        load();
+        try {
+          await WMD.api('/api/wmd/user/preferences', { method: 'POST', body: { removeFamilyName: name } });
+          WMD.toast('Removed family member');
+          load();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not remove family member');
+        }
       };
 
       document.getElementById('pref-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const theme = document.getElementById('s-theme').value;
-        const city = document.getElementById('s-city').value;
-        WMD.applyTheme(theme);
-        WMD.setLocation({ city, area: 'Updated Default', mode: 'manual' });
-        await WMD.api('/api/wmd/user/preferences', {
-          method: 'POST',
-          body: { name: document.getElementById('s-name').value, phone: document.getElementById('s-phone').value, city, theme }
-        });
-        WMD.toast('Settings saved cleanly');
+        try {
+          const theme = document.getElementById('s-theme').value;
+          const city = document.getElementById('s-city').value;
+          WMD.applyTheme(theme);
+          WMD.setLocation({ city, area: 'Updated Default', mode: 'manual' });
+          await WMD.api('/api/wmd/user/preferences', {
+            method: 'POST',
+            body: { name: document.getElementById('s-name').value, phone: document.getElementById('s-phone').value, city, theme }
+          });
+          WMD.toast('Settings saved cleanly');
+        } catch (err) {
+          WMD.toast(err.message || 'Could not save settings');
+        }
       });
 
       document.getElementById('fam-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await WMD.api('/api/wmd/user/preferences', {
-          method: 'POST',
-          body: { familyMember: { name: document.getElementById('fam-name').value, relation: document.getElementById('fam-rel').value } }
-        });
-        e.target.reset();
-        WMD.toast('Added family profile');
-        load();
+        try {
+          await WMD.api('/api/wmd/user/preferences', {
+            method: 'POST',
+            body: { familyMember: { name: document.getElementById('fam-name').value, relation: document.getElementById('fam-rel').value } }
+          });
+          e.target.reset();
+          WMD.toast('Added family profile');
+          load();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not add family profile');
+        }
       });
 
       load();

@@ -51,9 +51,14 @@
       const sel = document.getElementById('cmp-add-select');
       let allDocs = [];
       async function fetchDocs() {
-        const qs = WMD.appendGeoParams(new URLSearchParams());
-        const res = await WMD.api('/api/wmd/doctors?' + qs.toString());
-        allDocs = res.doctors || [];
+        try {
+          const qs = WMD.appendGeoParams(new URLSearchParams());
+          const res = await WMD.api('/api/wmd/doctors?' + qs.toString());
+          allDocs = res.doctors || [];
+        } catch (err) {
+          allDocs = [];
+          root.innerHTML = WMD.emptyState('⚖️', 'Could not load doctor list', err.message || 'Please try again shortly.', 'Explore Doctors', '/explore');
+        }
       }
       await fetchDocs();
 

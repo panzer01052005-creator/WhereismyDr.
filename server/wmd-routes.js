@@ -107,7 +107,7 @@ async function resolveCurrentUser(req) {
     const id = decoded.userId || decoded.id || decoded.sub || decoded._id;
     if (!id || !mongoose.isValidObjectId(id)) return null;
     const user = await User.findById(id).select('-passwordHash').lean();
-    return user || null;
+    return user && user.status === 'active' ? user : null;
   } catch {
     return null;
   }
@@ -475,6 +475,10 @@ async function enrichDoctors(filter = {}) {
     const sp = String(filter.specialty).toLowerCase();
     list = list.filter((d) => d.specialtySlug === sp || d.specialty.toLowerCase().includes(sp));
   }
+  if (filter.city && !['all', 'nearby', 'live gps', 'gps live'].includes(String(filter.city).toLowerCase().trim())) {
+    const cityKey = String(filter.city).toLowerCase().trim();
+    list = list.filter((d) => String(d.facility?.city || '').toLowerCase().includes(cityKey));
+  }
   if (filter.gender && filter.gender !== 'any') {
     list = list.filter((d) => d.gender.toLowerCase() === String(filter.gender).toLowerCase());
   }
@@ -495,11 +499,11 @@ async function enrichDoctors(filter = {}) {
   if (filter.openNow === 'true') {
     list = list.filter((d) => d.statusMode === 'open');
   }
-  if (filter.telehealth === 'true') {
+  if (filter.telehealth === 'true' || filter.mode === 'video') {
     list = list.filter((d) => d.telehealthAvailable);
   }
   if (filter.under300 === 'true') {
-    list = list.filter((d) => d.telehealthFee <= 300);
+    list = list.filter((d) => d.telehealthAvailable && d.telehealthFee <= 300);
   }
   if (filter.followUpIncluded === 'true') {
     list = list.filter((d) => d.followUpIncluded);
@@ -946,6 +950,10 @@ router.get('/facilities', async (req, res) => {
     if (req.query.category && req.query.category !== 'all') {
       list = list.filter((f) => f.category === req.query.category);
     }
+    if (req.query.city && !['all', 'nearby', 'live gps', 'gps live'].includes(String(req.query.city).toLowerCase().trim())) {
+      const cityKey = String(req.query.city).toLowerCase().trim();
+      list = list.filter((f) => String(f.city || '').toLowerCase().includes(cityKey));
+    }
     if (req.query.emergencyOnly === 'true') {
       list = list.filter((f) => f.emergency24x7 || f.category === 'hospital' || f.emergencyWaitMins > 0);
     }
@@ -1062,6 +1070,10 @@ router.get('/pharmacies', async (req, res) => {
       list.sort((a, b) => a.distanceKm - b.distanceKm);
     }
     if (req.query.openNow === 'true') list = list.filter((p) => p.openNow);
+    if (req.query.city && !['all', 'nearby', 'live gps', 'gps live'].includes(String(req.query.city).toLowerCase().trim())) {
+      const cityKey = String(req.query.city).toLowerCase().trim();
+      list = list.filter((p) => String(p.city || '').toLowerCase().includes(cityKey));
+    }
     if (req.query.open24x7 === 'true') list = list.filter((p) => p.open24x7);
     if (req.query.deliveryOnly === 'true') list = list.filter((p) => p.homeDelivery);
     if (req.query.q) {
@@ -1111,11 +1123,10 @@ router.post('/bookings', async (req, res) => {
     const uniqueSuffix = crypto.randomBytes(3).toString('hex');
     const slotKey = `${chosenDfId}_${appointmentDate}_${uniqueSuffix}`;
 
-    const patientUserId = user?._id || (await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean())?._id;
     const fee = visitMode === 'video' ? doctor.telehealthFee : baseFee;
 
     const appt = await Appointment.create({
-      patientId: patientUserId,
+      ...(user?._id ? { patientId: user._id } : {}),
       doctorFacilityId: chosenDfId,
       appointmentDate,
       timeSlot: visitMode === 'live_queue' ? 'Live Queue (Instant)' : timeSlot,
@@ -1171,27 +1182,52 @@ router.post('/bookings', async (req, res) => {
   }
 });
 
+function canAccessBooking(user, gk, appt, ext) {
+  if (!appt) return false;
+  if (user && ['doctor', 'solo_doctor', 'facility_admin', 'receptionist', 'admin'].includes(user.role)) {
+    return true;
+  }
+  if (user && appt.patientId && String(appt.patientId) === String(user._id)) {
+    return true;
+  }
+  if (gk && ext?.guestKey && ext.guestKey === gk) {
+    return true;
+  }
+  return false;
+}
+
 async function buildBookingPayload(apptId, req) {
+  const user = await resolveCurrentUser(req);
+  const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
   let appt = null;
   if (apptId === 'active') {
-    const user = await resolveCurrentUser(req);
-    const gk = req.cookies?.wmd_guest || 'default_guest';
-    const filter = user
-      ? { patientId: user._id, status: { $in: ['confirmed', 'checked_in', 'in_consultation'] } }
-      : { status: { $in: ['confirmed', 'checked_in', 'in_consultation'] } };
-    appt = await Appointment.findOne(filter).sort({ createdAt: -1 }).lean();
-    if (!appt) {
-      const ext = await BookingExtension.findOne({ guestKey: gk }).sort({ createdAt: -1 }).lean();
-      if (ext) appt = await Appointment.findById(ext.appointmentId).lean();
+    if (user) {
+      appt = await Appointment.findOne({
+        patientId: user._id,
+        status: { $in: ['confirmed', 'checked_in', 'in_consultation'] }
+      }).sort({ createdAt: -1 }).lean();
+    } else if (gk) {
+      const exts = await BookingExtension.find({ guestKey: gk }).sort({ createdAt: -1 }).limit(10).lean();
+      const apptIds = exts.map((e) => e.appointmentId).filter(Boolean);
+      if (apptIds.length) {
+        appt = await Appointment.findOne({
+          _id: { $in: apptIds },
+          status: { $in: ['confirmed', 'checked_in', 'in_consultation'] }
+        }).sort({ createdAt: -1 }).lean();
+      }
     }
   } else if (mongoose.isValidObjectId(apptId)) {
     appt = await Appointment.findById(apptId).lean();
   }
   if (!appt) return null;
 
+  const ext = await BookingExtension.findOne({ appointmentId: appt._id }).lean();
+  if (!canAccessBooking(user, gk, appt, ext)) {
+    return { forbidden: true };
+  }
+
   const df = await DoctorFacility.findById(appt.doctorFacilityId).populate('facilityId').lean();
   const doc = df ? await resolveDoctorRecord(String(df.doctorId)) : null;
-  const ext = await BookingExtension.findOne({ appointmentId: appt._id }).lean();
 
   const servingToken = doc?.servingToken || Math.max(1, (appt.tokenNo || 14) - 2);
   const aheadCount = appt.status === 'in_consultation' ? 0 : Math.max(1, (appt.tokenNo || 14) - servingToken);
@@ -1239,6 +1275,7 @@ router.get('/bookings/:id', async (req, res) => {
   try {
     const payload = await buildBookingPayload(req.params.id, req);
     if (!payload) return res.status(404).json({ error: 'Booking not found' });
+    if (payload.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to view this ticket.' });
     res.json({ booking: payload });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1249,6 +1286,7 @@ router.get('/bookings/:id/track', async (req, res) => {
   try {
     const payload = await buildBookingPayload(req.params.id, req);
     if (!payload) return res.status(404).json({ error: 'Queue ticket not found' });
+    if (payload.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to track this ticket.' });
     res.json({ tracking: payload });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1263,8 +1301,14 @@ router.post('/bookings/:id/action', async (req, res) => {
     const appt = await Appointment.findById(req.params.id);
     if (!appt) return res.status(404).json({ error: 'Booking not found' });
 
-    const { action, notifyWhatsApp, notifyPush, notifySMS, timeSlot, appointmentDate } = req.body || {};
+    const user = await resolveCurrentUser(req);
+    const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
     let ext = await BookingExtension.findOne({ appointmentId: appt._id });
+    if (!canAccessBooking(user, gk, appt, ext)) {
+      return res.status(403).json({ error: 'Sign in or open from your booking browser to modify this booking.' });
+    }
+
+    const { action, notifyWhatsApp, notifyPush, notifySMS, timeSlot, appointmentDate } = req.body || {};
     if (!ext) ext = await BookingExtension.create({ appointmentId: appt._id });
 
     if (action === 'push_back_one_slot') {
@@ -1337,6 +1381,11 @@ router.post('/reviews', async (req, res) => {
     if (bookingId && mongoose.isValidObjectId(bookingId)) {
       appt = await Appointment.findById(bookingId).lean();
       if (appt) {
+        const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
+        const ext = await BookingExtension.findOne({ appointmentId: appt._id }).lean();
+        if (!canAccessBooking(user, gk, appt, ext)) {
+          return res.status(403).json({ error: 'Not authorized to review this booking.' });
+        }
         const df = await DoctorFacility.findById(appt.doctorFacilityId).lean();
         if (df) resolvedDoctorId = String(df.doctorId);
       }
@@ -1349,7 +1398,7 @@ router.post('/reviews', async (req, res) => {
     const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
     let reviewDoc = null;
     let isNewRating = true;
-    const authorId = user?._id || appt?.patientId || (await User.findOne({ email: 'patient@whereismydoc.test' }).select('_id').lean())?._id;
+    const authorId = user?._id || appt?.patientId || null;
     if (authorId && appt) {
       reviewDoc = await Review.findOne({ appointmentId: appt._id });
       if (reviewDoc) {

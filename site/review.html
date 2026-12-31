@@ -132,21 +132,25 @@
 
       document.getElementById('vibe-review-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await WMD.api('/api/wmd/reviews', {
-          method: 'POST',
-          body: {
-            bookingId: booking.id,
-            doctorId: doc.id,
-            rating: Number(document.getElementById('rev-rating').value),
-            waitAccuracy: waitAcc,
-            waitReportedMins: Number(document.getElementById('rev-wait-mins').value),
-            vibeTags: Array.from(selectedVibes),
-            comment: document.getElementById('rev-comment').value,
-            anonymous: document.getElementById('rev-anon').checked
-          }
-        });
-        WMD.toast('Vibe Review published! Thank you ✨');
-        window.location.href = `/doctor/${encodeURIComponent(res.doctorSlug || doc.slug)}`;
+        try {
+          const res = await WMD.api('/api/wmd/reviews', {
+            method: 'POST',
+            body: {
+              bookingId: booking.id,
+              doctorId: doc.id,
+              rating: Number(document.getElementById('rev-rating').value),
+              waitAccuracy: waitAcc,
+              waitReportedMins: Number(document.getElementById('rev-wait-mins').value),
+              vibeTags: Array.from(selectedVibes),
+              comment: document.getElementById('rev-comment').value,
+              anonymous: document.getElementById('rev-anon').checked
+            }
+          });
+          WMD.toast('Vibe Review published! Thank you ✨');
+          window.location.href = `/doctor/${encodeURIComponent(res.doctorSlug || doc.slug)}`;
+        } catch (err) {
+          WMD.toast(err.message || 'Could not publish review right now');
+        }
       });
     })();
   </script>

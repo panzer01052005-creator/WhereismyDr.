@@ -104,24 +104,33 @@
 
         document.getElementById('hol-form').addEventListener('submit', async (e) => {
           e.preventDefault();
-          await WMD.api('/api/wmd/clinic/holidays', {
-            method: 'POST',
-            body: {
-              facilityId: doc.facility?.id,
-              doctorId: doc.id,
-              title: document.getElementById('h-title').value,
-              startDate: document.getElementById('h-date').value,
-              mode: document.getElementById('h-mode').value
-            }
-          });
-          WMD.toast('Added schedule block cleanly');
-          load();
+          try {
+            await WMD.api('/api/wmd/clinic/holidays', {
+              method: 'POST',
+              body: {
+                facilityId: doc.facility?.id,
+                doctorId: doc.id,
+                title: document.getElementById('h-title').value,
+                startDate: document.getElementById('h-date').value,
+                mode: document.getElementById('h-mode').value
+              }
+            });
+            WMD.toast('Added schedule block cleanly');
+            e.target.reset();
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Could not add schedule block');
+          }
         });
 
         window.delHol = async function (id) {
-          await WMD.api(`/api/wmd/clinic/holidays/${encodeURIComponent(id)}`, { method: 'DELETE' });
-          WMD.toast('Removed holiday block');
-          load();
+          try {
+            await WMD.api(`/api/wmd/clinic/holidays/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            WMD.toast('Removed holiday block');
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Could not remove holiday block');
+          }
         };
       }
       load();

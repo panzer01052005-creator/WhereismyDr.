@@ -46,6 +46,16 @@
           const fac = t.facility || {};
           const steps = ['Booked', 'In Queue', 'Head to Clinic', 'Your Turn'];
           const cancelled = t.status === 'cancelled';
+          const aheadRank = (n) => {
+            const v = Number(n);
+            if (!Number.isFinite(v) || v <= 1) return 'Next (1st)';
+            const mod100 = v % 100;
+            if (mod100 >= 11 && mod100 <= 13) return `${v}th`;
+            if (v % 10 === 1) return `${v}st`;
+            if (v % 10 === 2) return `${v}nd`;
+            if (v % 10 === 3) return `${v}rd`;
+            return `${v}th`;
+          };
 
           root.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
@@ -65,7 +75,7 @@
               </div>
 
               <h1 style="margin:18px 0 6px;font-size:clamp(1.35rem,3vw,1.9rem)">
-                ${cancelled ? 'Booking Cancelled' : (t.status === 'in_consultation' ? 'It’s Your Turn Now! Head to Desk' : `Serving #${t.servingToken} — You're ${t.aheadCount === 1 ? 'Next (1st' : `${t.aheadCount}th`} in line`)}
+                ${cancelled ? 'Booking Cancelled' : (t.status === 'in_consultation' ? 'It’s Your Turn Now! Head to Desk' : `Serving #${t.servingToken} — You're ${aheadRank(t.aheadCount)} in line`)}
               </h1>
               <p style="margin:0;color:var(--ink-muted)">${WMD.esc(doc.name || 'Verified Doctor')} • ${WMD.esc(fac.name || 'Clinic')} (${WMD.esc(doc.roomNo || 'Reception')})</p>
 
@@ -115,29 +125,41 @@
 
           ['al-wa', 'al-push', 'al-sms'].forEach((cid) => {
             document.getElementById(cid)?.addEventListener('change', async () => {
-              await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, {
-                method: 'POST',
-                body: {
-                  action: 'toggle_alerts',
-                  notifyWhatsApp: document.getElementById('al-wa').checked,
-                  notifyPush: document.getElementById('al-push').checked,
-                  notifySMS: document.getElementById('al-sms').checked
-                }
-              });
-              WMD.toast('Queue alert preferences updated');
+              try {
+                await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, {
+                  method: 'POST',
+                  body: {
+                    action: 'toggle_alerts',
+                    notifyWhatsApp: document.getElementById('al-wa').checked,
+                    notifyPush: document.getElementById('al-push').checked,
+                    notifySMS: document.getElementById('al-sms').checked
+                  }
+                });
+                WMD.toast('Queue alert preferences updated');
+              } catch (err) {
+                WMD.toast(err.message || 'Could not update queue alerts');
+              }
             });
           });
 
           document.getElementById('push-back-btn')?.addEventListener('click', async () => {
-            await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'push_back_one_slot' } });
-            WMD.toast('Moved token back 1 slot smoothly');
-            load();
+            try {
+              await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'push_back_one_slot' } });
+              WMD.toast('Moved token back 1 slot smoothly');
+              load();
+            } catch (err) {
+              WMD.toast(err.message || 'Could not push back slot');
+            }
           });
 
           document.getElementById('cancel-bk-btn')?.addEventListener('click', async () => {
-            await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'cancel' } });
-            WMD.toast('Booking cancelled');
-            load();
+            try {
+              await WMD.api(`/api/wmd/bookings/${encodeURIComponent(t.id)}/action`, { method: 'POST', body: { action: 'cancel' } });
+              WMD.toast('Booking cancelled');
+              load();
+            } catch (err) {
+              WMD.toast(err.message || 'Could not cancel booking');
+            }
           });
         } catch (err) {
           root.innerHTML = WMD.emptyState('⏱️', 'No active queue token right now', 'Grab an instant token with an open doctor near you to watch live queue progress here.', 'Find Open Doctors', '/explore');

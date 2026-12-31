@@ -1,0 +1,361 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+const cookieParser = require('cookie-parser');
+
+const ROOT = path.resolve(__dirname, '..');
+const previewRouter = require('../server/wmd-preview');
+const aiRouter = require('../server/ai-routes');
+
+function createTestServer() {
+  const app = express();
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
+  app.use(cookieParser());
+  app.use(express.static(path.join(ROOT, 'public')));
+  app.use('/assets', express.static(path.join(ROOT, 'assets')));
+  app.use('/api/ai', aiRouter);
+  app.use('/api', previewRouter);
+
+  const sitePage = (file) => (_req, res) => res.sendFile(path.join(ROOT, 'site', file));
+  const pages = {
+    '/': 'home.html',
+    '/explore': 'explore.html',
+    '/symptoms': 'symptoms.html',
+    '/specialties': 'specialties.html',
+    '/specialties/:slug': 'specialties.html',
+    '/clinics': 'clinics.html',
+    '/telehealth': 'telehealth.html',
+    '/doctor/:id': 'doctor.html',
+    '/clinic/:id': 'clinic.html',
+    '/book/:doctorId': 'book.html',
+    '/booking/confirmed': 'booking-confirmed.html',
+    '/booking/confirmed/:id': 'booking-confirmed.html',
+    '/track': 'track.html',
+    '/track/:bookingId': 'track.html',
+    '/emergency': 'emergency.html',
+    '/pharmacies': 'pharmacies.html',
+    '/compare': 'compare.html',
+    '/dashboard': 'dashboard.html',
+    '/dashboard/appointments': 'appointments.html',
+    '/dashboard/saved': 'saved.html',
+    '/dashboard/records': 'records.html',
+    '/dashboard/settings': 'settings.html',
+    '/review': 'review.html',
+    '/review/:bookingId': 'review.html',
+    '/login': 'login.html',
+    '/signup': 'login.html',
+    '/onboarding': 'onboarding.html',
+    '/for-doctors': 'for-doctors.html',
+    '/partner/register': 'partner-register.html',
+    '/clinic-dashboard': 'clinic-dashboard.html',
+    '/clinic-dashboard/analytics': 'clinic-analytics.html',
+    '/help': 'help.html',
+    '/about': 'about.html',
+    '/legal': 'legal.html'
+  };
+  for (const [routePath, fileName] of Object.entries(pages)) {
+    app.get(routePath, sitePage(fileName));
+  }
+  return app;
+}
+
+class CookieClient {
+  constructor(baseUrl) {
+    this.baseUrl = baseUrl;
+    this.cookies = new Map();
+  }
+
+  _updateCookies(res) {
+    const setCookies = typeof res.headers.getSetCookie === 'function'
+      ? res.headers.getSetCookie()
+      : [];
+    for (const raw of setCookies) {
+      const [pair] = String(raw).split(';');
+      const eq = pair.indexOf('=');
+      if (eq > 0) {
+        const k = pair.slice(0, eq).trim();
+        const v = pair.slice(eq + 1).trim();
+        if (!v || /max-age=0/i.test(raw)) this.cookies.delete(k);
+        else this.cookies.set(k, v);
+      }
+    }
+  }
+
+  async req(urlPath, opts = {}) {
+    const headers = { ...(opts.headers || {}) };
+    if (this.cookies.size) {
+      headers.Cookie = Array.from(this.cookies.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+    }
+    let body = opts.body;
+    if (body && typeof body === 'object' && !(body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(body);
+    }
+    const res = await fetch(`${this.baseUrl}${urlPath}`, {
+      method: opts.method || 'GET',
+      headers,
+      body
+    });
+    this._updateCookies(res);
+    const ct = res.headers.get('content-type') || '';
+    const data = ct.includes('application/json') ? await res.json() : await res.text();
+    return { status: res.status, headers: res.headers, data };
+  }
+}
+
+test('client JS helpers stay synced and all site HTML inline scripts parse cleanly', () => {
+  const pubJs = fs.readFileSync(path.join(ROOT, 'public/assets/js/wmd-app.js'));
+  const rootJs = fs.readFileSync(path.join(ROOT, 'assets/js/wmd-app.js'));
+  assert.equal(pubJs.equals(rootJs), true, 'public/assets/js/wmd-app.js and assets/js/wmd-app.js must stay synchronized');
+  new vm.Script(pubJs.toString('utf8'), { filename: 'wmd-app.js' });
+
+  const siteFiles = fs.readdirSync(path.join(ROOT, 'site')).filter((f) => f.endsWith('.html'));
+  assert.ok(siteFiles.length >= 29);
+  for (const file of siteFiles) {
+    const html = fs.readFileSync(path.join(ROOT, 'site', file), 'utf8');
+    const re = /<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      new vm.Script(m[1], { filename: `site/${file}` });
+    }
+  }
+});
+
+test('full website pages, filters, booking ownership, vault, partner, and clinic queue flows', async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  global.__wmdPreviewStore = null;
+
+  const app = createTestServer();
+  const server = app.listen(0);
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const guest = new CookieClient(baseUrl);
+    const stranger = new CookieClient(baseUrl);
+
+    // 1. All primary HTML & SEO routes render HTTP 200
+    for (const p of [
+      '/', '/explore', '/symptoms', '/specialties', '/specialties/dermatology',
+      '/clinics', '/telehealth', '/doctor/dr-aanya-mehta', '/clinic/city-care-hospital',
+      '/book/dr-aanya-mehta', '/booking/confirmed', '/booking/confirmed/bk-live-14',
+      '/track', '/track/active', '/emergency', '/pharmacies', '/compare',
+      '/dashboard', '/dashboard/appointments', '/dashboard/saved', '/dashboard/records',
+      '/dashboard/settings', '/review', '/login', '/signup', '/onboarding',
+      '/for-doctors', '/partner/register', '/clinic-dashboard', '/clinic-dashboard/analytics',
+      '/help', '/about', '/legal', '/robots.txt', '/sitemap.xml', '/assets/js/wmd-app.js'
+    ]) {
+      const r = await stranger.req(p);
+      assert.equal(r.status, 200, `Expected 200 for ${p}, got ${r.status}`);
+    }
+
+    // 2. Discovery filters (city, mode=video, under300, facilities, pharmacies, specialties)
+    const meerutDocs = await guest.req('/api/wmd/doctors?city=Meerut&mode=video&under300=true');
+    assert.equal(meerutDocs.status, 200);
+    assert.ok(meerutDocs.data.count >= 5);
+    assert.ok(meerutDocs.data.doctors.every((d) => d.telehealthAvailable && d.telehealthFee <= 300));
+
+    const mumbaiDocs = await guest.req('/api/wmd/doctors?city=Mumbai');
+    assert.equal(mumbaiDocs.status, 200);
+    assert.equal(mumbaiDocs.data.count, 0);
+
+    const facsMumbai = await guest.req('/api/wmd/facilities?city=Mumbai');
+    assert.equal(facsMumbai.status, 200);
+    assert.equal(facsMumbai.data.facilities.length, 0);
+
+    const labsHome = await guest.req('/api/wmd/facilities?category=diagnostic&homeCollection=true');
+    assert.equal(labsHome.status, 200);
+    assert.ok(labsHome.data.facilities.every((f) => f.category === 'diagnostic' && f.labHomeCollection));
+
+    const pharms = await guest.req('/api/wmd/pharmacies?open24x7=true&deliveryOnly=true');
+    assert.equal(pharms.status, 200);
+    assert.ok(pharms.data.pharmacies.every((p) => p.open24x7 && p.homeDelivery));
+
+    const specs = await guest.req('/api/wmd/specialties');
+    assert.equal(specs.status, 200);
+    assert.ok(specs.data.specialties.length >= 8);
+
+    // 3. Symptom matcher & emergency redirect
+    const triageOk = await guest.req('/api/wmd/symptoms/match', {
+      method: 'POST',
+      body: { query: 'sudden acne flare up on cheeks', severity: 'mild' }
+    });
+    assert.equal(triageOk.status, 200);
+    assert.equal(triageOk.data.emergencyAlert, false);
+    assert.equal(triageOk.data.recommendedSpecialtySlug, 'dermatology');
+
+    const triageEr = await guest.req('/api/wmd/symptoms/match', {
+      method: 'POST',
+      body: { query: 'severe chest pain and difficulty breathing', severity: 'severe' }
+    });
+    assert.equal(triageEr.status, 200);
+    assert.equal(triageEr.data.emergencyAlert, true);
+
+    // 4. Unauthenticated PII protection & ownership isolation
+    const unauthBoot = await stranger.req('/api/wmd/bootstrap');
+    assert.equal(unauthBoot.status, 200);
+    assert.equal(unauthBoot.data.user, null);
+    assert.equal(unauthBoot.data.activeQueue, null);
+
+    const unauthActive = await stranger.req('/api/wmd/bookings/active/track');
+    assert.equal(unauthActive.status, 404);
+
+    const strangerSeedTrack = await stranger.req('/api/wmd/bookings/bk-live-14/track');
+    assert.equal(strangerSeedTrack.status, 403);
+
+    const unauthDash = await stranger.req('/api/wmd/dashboard');
+    assert.equal(unauthDash.status, 401);
+
+    const unauthRecords = await stranger.req('/api/wmd/records');
+    assert.equal(unauthRecords.status, 401);
+
+    // 5. Guest booking creation, tracking, push back, alert toggle & cancel isolation
+    const booked = await guest.req('/api/wmd/bookings', {
+      method: 'POST',
+      body: {
+        doctorId: 'dr-aanya-mehta',
+        visitMode: 'in_clinic',
+        patientName: 'Guest Tester',
+        patientPhone: '+91 98111 22334',
+        reason: 'Rash check',
+        paymentMethod: 'clinic'
+      }
+    });
+    assert.equal(booked.status, 201);
+    const bkId = booked.data.booking.id;
+    assert.ok(guest.cookies.get('wmd_guest'));
+
+    const ownActiveTrack = await guest.req('/api/wmd/bookings/active/track');
+    assert.equal(ownActiveTrack.status, 200);
+    assert.equal(ownActiveTrack.data.tracking.id, bkId);
+
+    // Stranger cannot view or mutate guest booking
+    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}`)).status, 403);
+    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'cancel' }
+    })).status, 403);
+
+    // Guest can push back, toggle alerts, and cancel own booking
+    const pushRes = await guest.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'push_back_one_slot' }
+    });
+    assert.equal(pushRes.status, 200);
+    assert.equal(pushRes.data.tracking.pushedBackCount, 1);
+
+    const cancelRes = await guest.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'cancel' }
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.data.tracking.status, 'cancelled');
+
+    // 6. Authenticated Patient Vault, Saved, Reviews & Preferences
+    const patient = new CookieClient(baseUrl);
+    const reg = await patient.req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'E2E Patient',
+        email: `e2e_${Date.now()}@example.com`,
+        phone: '+91 98222 33445',
+        pincode: '250001',
+        password: 'Password123!',
+        acceptedTerms: true
+      }
+    });
+    assert.equal(reg.status, 201);
+
+    const patDash = await patient.req('/api/wmd/dashboard');
+    assert.equal(patDash.status, 200);
+    assert.equal(patDash.data.isAuthenticated, true);
+    assert.equal(patDash.data.appointments.length, 0);
+
+    const newRec = await patient.req('/api/wmd/records', {
+      method: 'POST',
+      body: { title: 'CBC Blood Report', category: 'lab_report', doctorName: 'MedVault', notes: 'Normal' }
+    });
+    assert.equal(newRec.status, 201);
+    const recId = newRec.data.record._id;
+
+    const share = await patient.req(`/api/wmd/records/${recId}/share`, { method: 'POST', body: {} });
+    assert.equal(share.status, 200);
+    const sharedView = await stranger.req(share.data.shareUrl);
+    assert.equal(sharedView.status, 200);
+    assert.equal(sharedView.data.sharedRecord.title, 'CBC Blood Report');
+
+    const delRec = await patient.req(`/api/wmd/records/${recId}`, { method: 'DELETE' });
+    assert.equal(delRec.status, 200);
+
+    const saveDoc = await patient.req('/api/wmd/saved', {
+      method: 'POST',
+      body: { doctorId: 'dr-rohan-kapoor', listName: 'Family', action: 'add' }
+    });
+    assert.equal(saveDoc.status, 200);
+    assert.equal(saveDoc.data.saved, true);
+
+    const reviewRes = await patient.req('/api/wmd/reviews', {
+      method: 'POST',
+      body: { doctorId: 'dr-aanya-mehta', rating: 5, vibeTags: ['Explains Clearly'], comment: 'Very helpful and clear!' }
+    });
+    assert.equal(reviewRes.status, 201);
+
+    const prefRes = await patient.req('/api/wmd/user/preferences', {
+      method: 'POST',
+      body: { city: 'Bengaluru', familyMember: { name: 'Anita', relation: 'Mother' } }
+    });
+    assert.equal(prefRes.status, 200);
+    assert.equal(prefRes.data.user.city, 'Bengaluru');
+
+    // 7. Partner Onboarding & Staff RBAC Clinic Queue Controller
+    const partnerApply = await stranger.req('/api/wmd/partners/apply', {
+      method: 'POST',
+      body: { clinicName: 'Apex Skin Studio', clinicType: 'clinic', ownerName: 'Dr. Roy', registrationNumber: 'UPMC-9001', city: 'Meerut' }
+    });
+    assert.equal(partnerApply.status, 201);
+    const trackingCode = partnerApply.data.application.trackingCode;
+    const partnerCheck = await stranger.req(`/api/wmd/partners/status/${trackingCode}`);
+    assert.equal(partnerCheck.status, 200);
+    assert.equal(partnerCheck.data.application.clinicName, 'Apex Skin Studio');
+
+    // Non-staff blocked from clinic endpoints
+    assert.equal((await stranger.req('/api/wmd/clinic/queue')).status, 401);
+    assert.equal((await patient.req('/api/wmd/clinic/queue')).status, 403);
+
+    // Receptionist operates live queue, walk-in, checkin, status, holidays
+    const staff = new CookieClient(baseUrl);
+    staff.cookies.set('wmd_preview_user', encodeURIComponent('receptionist@whereismydoc.test'));
+    const cq = await staff.req('/api/wmd/clinic/queue?doctorSlug=dr-aanya-mehta');
+    assert.equal(cq.status, 200);
+    const docId = cq.data.doctor.id;
+
+    const walkin = await staff.req('/api/wmd/clinic/queue/walkin', {
+      method: 'POST',
+      body: { doctorId: docId, patientName: 'Walk-In Neha', patientPhone: '+91 98000 11223' }
+    });
+    assert.equal(walkin.status, 201);
+
+    const nextCall = await staff.req('/api/wmd/clinic/queue/next', {
+      method: 'POST',
+      body: { doctorId: docId }
+    });
+    assert.equal(nextCall.status, 200);
+
+    const hol = await staff.req('/api/wmd/clinic/holidays', {
+      method: 'POST',
+      body: { doctorId: docId, title: 'CME Half Day', startDate: '2027-02-10', mode: 'reduced_hours' }
+    });
+    assert.equal(hol.status, 201);
+    assert.equal((await staff.req(`/api/wmd/clinic/holidays/${hol.data.holiday._id}`, { method: 'DELETE' })).status, 200);
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    global.__wmdPreviewStore = null;
+    server.close();
+  }
+});

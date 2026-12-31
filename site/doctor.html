@@ -184,10 +184,14 @@
         };
 
         document.getElementById('doc-fav-btn').onclick = async () => {
-          const r = await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: d.id, action: 'toggle' } });
-          isSaved = r.saved;
-          document.getElementById('doc-fav-btn').textContent = isSaved ? '❤️ Saved' : '🤍 Save Doc';
-          WMD.toast(isSaved ? `Saved ${d.name} to My Regulars` : `Removed ${d.name} from Saved`);
+          try {
+            const r = await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: d.id, action: 'toggle' } });
+            isSaved = r.saved;
+            document.getElementById('doc-fav-btn').textContent = isSaved ? '❤️ Saved' : '🤍 Save Doc';
+            WMD.toast(isSaved ? `Saved ${d.name} to My Regulars` : `Removed ${d.name} from Saved`);
+          } catch (err) {
+            WMD.toast(err.message || 'Could not save doctor');
+          }
         };
 
         document.getElementById('rev-filter-pills').addEventListener('click', (e) => {

@@ -496,6 +496,37 @@ function getStore() {
   return global.__wmdPreviewStore;
 }
 
+function isCityFilterActive(city) {
+  return Boolean(city) && !['all', 'nearby', 'live gps', 'gps live'].includes(String(city).toLowerCase().trim());
+}
+
+function getPreviewGuestKey(req, res) {
+  let gk = req.cookies?.wmd_guest || req.headers['x-guest-key'];
+  if (!gk && res) {
+    gk = 'g_' + crypto.randomBytes(8).toString('hex');
+    const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
+    res.cookie('wmd_guest', gk, { maxAge: 30 * 86400000, httpOnly: false, sameSite: 'lax', secure: isSecure, path: '/' });
+  }
+  return gk || null;
+}
+
+function canAccessPreviewBooking(u, gk, b) {
+  if (!b) return false;
+  if (u && ['doctor', 'solo_doctor', 'facility_admin', 'receptionist', 'admin'].includes(u.role)) {
+    return true;
+  }
+  if (u) {
+    if (b.userEmail && b.userEmail === u.email) return true;
+    if (u.email === 'patient@whereismydoc.test' && !b.userEmail && String(b.patientSnapshot?.name || '').includes('Aarav')) {
+      return true;
+    }
+  }
+  if (!b.userEmail && gk && b.guestKey && b.guestKey === gk) {
+    return true;
+  }
+  return false;
+}
+
 function filterDoctors(store, query = {}) {
   let list = [...store.doctors];
   if (query.ids) {
@@ -510,13 +541,17 @@ function filterDoctors(store, query = {}) {
     const sp = String(query.specialty).toLowerCase();
     list = list.filter((d) => d.specialtySlug === sp || d.specialty.toLowerCase().includes(sp));
   }
+  if (isCityFilterActive(query.city)) {
+    const ck = String(query.city).toLowerCase().trim();
+    list = list.filter((d) => String(d.facility?.city || '').toLowerCase().includes(ck));
+  }
   if (query.gender && query.gender !== 'any') list = list.filter((d) => d.gender === query.gender);
   if (query.language && query.language !== 'any') list = list.filter((d) => d.languages.includes(query.language));
   if (query.maxFee) list = list.filter((d) => d.consultationFee <= Number(query.maxFee));
   if (query.radiusKm) list = list.filter((d) => d.distanceKm <= Number(query.radiusKm));
   if (query.openNow === 'true') list = list.filter((d) => d.statusMode === 'open');
-  if (query.telehealth === 'true') list = list.filter((d) => d.telehealthAvailable);
-  if (query.under300 === 'true') list = list.filter((d) => d.telehealthFee <= 300);
+  if (query.telehealth === 'true' || query.mode === 'video') list = list.filter((d) => d.telehealthAvailable);
+  if (query.under300 === 'true') list = list.filter((d) => d.telehealthAvailable && d.telehealthFee <= 300);
   if (query.followUpIncluded === 'true') list = list.filter((d) => d.followUpIncluded);
   if (query.vibe) list = list.filter((d) => d.vibeTags.some((t) => t.label.toLowerCase().includes(String(query.vibe).toLowerCase())));
 
@@ -718,11 +753,12 @@ router.all('/auth/logout', (req, res) => {
 router.get('/wmd/bootstrap', (req, res) => {
   const s = getStore();
   const u = resolvePreviewUser(req, s);
-  const active = s.bookings.find((b) => ['confirmed', 'checked_in'].includes(b.status) && b.patientSnapshot.name.includes('Aarav')) || s.bookings[0];
-  const doc = s.doctors.find((d) => d.slug === active?.doctorSlug) || s.doctors[0];
+  const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
+  const active = s.bookings.find((b) => ['confirmed', 'checked_in', 'in_consultation'].includes(b.status) && canAccessPreviewBooking(u, gk, b)) || null;
+  const doc = active ? (s.doctors.find((d) => d.slug === active.doctorSlug) || s.doctors[0]) : null;
   res.json({
     user: u,
-    activeQueue: active ? { bookingId: active.id, tokenNo: active.tokenNo, servingToken: doc.servingToken, doctorName: doc.name, facilityName: doc.facility.name, timeSlot: active.timeSlot, waitMins: doc.currentWaitMins } : null,
+    activeQueue: active && doc ? { bookingId: active.id, tokenNo: active.tokenNo, servingToken: doc.servingToken, doctorName: doc.name, facilityName: doc.facility.name, timeSlot: active.timeSlot, waitMins: doc.currentWaitMins } : null,
     cities: [{ name: 'Meerut' }, { name: 'Delhi NCR' }, { name: 'Bengaluru' }, { name: 'Mumbai' }]
   });
 });
@@ -828,6 +864,10 @@ router.get('/wmd/facilities', (req, res) => {
   const s = getStore();
   let list = s.facilities.map((f) => ({ ...f, doctors: s.doctors.filter((d) => d.facility.id === f.id) }));
   if (req.query.category && req.query.category !== 'all') list = list.filter((f) => f.category === req.query.category);
+  if (isCityFilterActive(req.query.city)) {
+    const ck = String(req.query.city).toLowerCase().trim();
+    list = list.filter((f) => String(f.city || '').toLowerCase().includes(ck));
+  }
   if (req.query.emergencyOnly === 'true') list = list.filter((f) => f.emergency24x7 || f.category === 'hospital' || f.emergencyWaitMins > 0);
   if (req.query.homeCollection === 'true') list = list.filter((f) => f.labHomeCollection);
   res.json({ facilities: list });
@@ -843,6 +883,10 @@ router.get('/wmd/facilities/:idOrSlug', (req, res) => {
 router.get('/wmd/pharmacies', (req, res) => {
   let list = [...getStore().pharmacies];
   if (req.query.openNow === 'true') list = list.filter((p) => p.openNow);
+  if (isCityFilterActive(req.query.city)) {
+    const ck = String(req.query.city).toLowerCase().trim();
+    list = list.filter((p) => String(p.city || '').toLowerCase().includes(ck));
+  }
   if (req.query.open24x7 === 'true') list = list.filter((p) => p.open24x7);
   if (req.query.deliveryOnly === 'true') list = list.filter((p) => p.homeDelivery);
   res.json({ pharmacies: list });
@@ -850,7 +894,9 @@ router.get('/wmd/pharmacies', (req, res) => {
 
 router.post('/wmd/bookings', (req, res) => {
   const s = getStore();
-  const { doctorId, visitMode = 'in_clinic', appointmentDate = todayISO(0), timeSlot = 'Live Queue', patientName = 'Aarav Sharma', patientPhone = '+91 98110 12345', relation = 'Self', reason = '', paymentMethod = 'clinic' } = req.body || {};
+  const u = resolvePreviewUser(req, s);
+  const gk = getPreviewGuestKey(req, res);
+  const { doctorId, visitMode = 'in_clinic', appointmentDate = todayISO(0), timeSlot = 'Live Queue', patientName, patientPhone, relation = 'Self', reason = '', paymentMethod = 'clinic' } = req.body || {};
   const doc = s.doctors.find((d) => d.id === doctorId || d.slug === doctorId) || s.doctors[0];
   const tokenNo = Math.max(doc.servingToken + doc.queueCount + 1, 15);
   doc.queueCount += 1;
@@ -862,10 +908,12 @@ router.post('/wmd/bookings', (req, res) => {
     appointmentDate,
     timeSlot: visitMode === 'live_queue' ? 'Live Queue (Instant)' : timeSlot,
     feeSnapshot: visitMode === 'video' ? doc.telehealthFee : doc.consultationFee,
-    paymentMethod,
-    patientSnapshot: { name: patientName, phone: patientPhone, relation },
+    paymentMethod: visitMode === 'video' ? 'online' : paymentMethod,
+    patientSnapshot: { name: patientName || u?.name || 'Guest Patient', phone: patientPhone || u?.phone || '+91 98110 00000', relation },
     reason,
     doctorSlug: doc.slug,
+    userEmail: u?.email || null,
+    guestKey: u ? null : gk,
     notifyWhatsApp: true,
     notifyPush: true,
     notifySMS: false,
@@ -876,28 +924,42 @@ router.post('/wmd/bookings', (req, res) => {
   res.status(201).json({ booking: buildBookingView(s, booking) });
 });
 
+function resolveScopedBooking(req, s, allowStaff = true) {
+  const u = resolvePreviewUser(req, s);
+  const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
+  if (req.params.id === 'active') {
+    const b = s.bookings.find((x) => ['confirmed', 'checked_in', 'in_consultation'].includes(x.status) && canAccessPreviewBooking(u, gk, x));
+    return b ? { booking: b } : { notFound: true };
+  }
+  const b = s.bookings.find((x) => x.id === req.params.id);
+  if (!b) return { notFound: true };
+  const ok = allowStaff ? canAccessPreviewBooking(u, gk, b) : (u ? (b.userEmail === u.email || (u.email === 'patient@whereismydoc.test' && !b.userEmail && String(b.patientSnapshot?.name || '').includes('Aarav'))) : (gk && b.guestKey === gk));
+  if (!ok && !canAccessPreviewBooking(u, gk, b)) return { forbidden: true };
+  return { booking: b };
+}
+
 router.get('/wmd/bookings/:id', (req, res) => {
   const s = getStore();
-  const b = req.params.id === 'active'
-    ? (s.bookings.find((x) => ['confirmed', 'checked_in', 'in_consultation'].includes(x.status)) || s.bookings[0])
-    : s.bookings.find((x) => x.id === req.params.id);
-  if (!b) return res.status(404).json({ error: 'Booking not found' });
-  res.json({ booking: buildBookingView(s, b) });
+  const r = resolveScopedBooking(req, s);
+  if (r.notFound) return res.status(404).json({ error: 'Booking not found' });
+  if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to view this ticket.' });
+  res.json({ booking: buildBookingView(s, r.booking) });
 });
 
 router.get('/wmd/bookings/:id/track', (req, res) => {
   const s = getStore();
-  const b = req.params.id === 'active'
-    ? (s.bookings.find((x) => ['confirmed', 'checked_in', 'in_consultation'].includes(x.status)) || s.bookings[0])
-    : s.bookings.find((x) => x.id === req.params.id);
-  if (!b) return res.status(404).json({ error: 'Tracking ticket not found' });
-  res.json({ tracking: buildBookingView(s, b) });
+  const r = resolveScopedBooking(req, s);
+  if (r.notFound) return res.status(404).json({ error: 'Tracking ticket not found' });
+  if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to track this ticket.' });
+  res.json({ tracking: buildBookingView(s, r.booking) });
 });
 
 router.post('/wmd/bookings/:id/action', (req, res) => {
   const s = getStore();
-  const b = s.bookings.find((x) => x.id === req.params.id);
-  if (!b) return res.status(404).json({ error: 'Booking not found' });
+  const r = resolveScopedBooking(req, s);
+  if (r.notFound) return res.status(404).json({ error: 'Booking not found' });
+  if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to modify this booking.' });
+  const b = r.booking;
   const { action, notifyWhatsApp, notifyPush, notifySMS, timeSlot } = req.body || {};
   if (action === 'push_back_one_slot') { b.tokenNo += 1; b.pushedBackCount = (b.pushedBackCount || 0) + 1; }
   else if (action === 'cancel') b.status = 'cancelled';
@@ -921,16 +983,19 @@ router.post('/wmd/reviews', (req, res) => {
 router.get('/wmd/dashboard', (req, res) => {
   const s = getStore();
   const u = resolvePreviewUser(req, s);
-  const appointments = s.bookings.map((b) => {
-    const d = s.doctors.find((x) => x.slug === b.doctorSlug) || s.doctors[0];
-    return { ...b, doctorId: d.id, doctorSlug: d.slug, doctorName: d.name, specialty: d.specialty, doctorPhoto: d.photo, facilityName: d.facility.name, servingToken: d.servingToken, currentWaitMins: d.currentWaitMins };
-  });
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
+  const appointments = s.bookings
+    .filter((b) => canAccessPreviewBooking(u, null, b) || b.userEmail === u.email)
+    .map((b) => {
+      const d = s.doctors.find((x) => x.slug === b.doctorSlug) || s.doctors[0];
+      return { ...b, doctorId: d.id, doctorSlug: d.slug, doctorName: d.name, specialty: d.specialty, doctorPhoto: d.photo, facilityName: d.facility.name, servingToken: d.servingToken, currentWaitMins: d.currentWaitMins };
+    });
   const spotlight = appointments.find((a) => ['confirmed', 'checked_in', 'in_consultation'].includes(a.status)) || null;
   const savedDoctors = s.saved.map((item) => {
     const d = s.doctors.find((x) => x.id === item.doctorId);
     return d ? { ...d, listName: item.listName } : null;
   }).filter(Boolean);
-  res.json({ isAuthenticated: Boolean(u), user: u || s.user, spotlight, appointments, savedDoctors, records: s.records });
+  res.json({ isAuthenticated: true, user: u, spotlight, appointments, savedDoctors, records: s.records });
 });
 
 router.post('/wmd/saved', (req, res) => {
@@ -948,13 +1013,18 @@ router.post('/wmd/saved', (req, res) => {
 });
 
 router.get('/wmd/records', (req, res) => {
-  let list = [...getStore().records];
+  const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
+  let list = [...s.records];
   if (req.query.category && req.query.category !== 'all') list = list.filter((r) => r.category === req.query.category);
   res.json({ records: list });
 });
 
 router.post('/wmd/records', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
   const { title = 'Uploaded Record', category = 'prescription', doctorName = 'Self-Uploaded', recordDate = todayISO(0), notes = '' } = req.body || {};
   const rec = { _id: 'rec-' + Date.now(), title, category, doctorName, facilityName: 'Personal Vault', recordDate, fileType: 'PDF', notes };
   s.records.unshift(rec);
@@ -962,25 +1032,45 @@ router.post('/wmd/records', (req, res) => {
 });
 
 router.post('/wmd/records/:id/share', (req, res) => {
+  const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
+  const rec = s.records.find((r) => r._id === req.params.id);
+  if (!rec) return res.status(404).json({ error: 'Record not found' });
   const token = crypto.randomBytes(6).toString('hex');
-  res.json({ shareUrl: `/api/wmd/records/shared/${token}`, expiresAt: new Date(Date.now() + 86400000) });
+  rec.shareToken = token;
+  rec.shareExpiresAt = new Date(Date.now() + 86400000);
+  res.json({ shareUrl: `/api/wmd/records/shared/${token}`, expiresAt: rec.shareExpiresAt });
+});
+
+router.get('/wmd/records/shared/:token', (req, res) => {
+  const rec = getStore().records.find((r) => r.shareToken === req.params.token);
+  if (!rec || (rec.shareExpiresAt && new Date(rec.shareExpiresAt).getTime() < Date.now())) {
+    return res.status(404).json({ error: 'Share link expired or invalid' });
+  }
+  res.json({ sharedRecord: { title: rec.title, category: rec.category, doctorName: rec.doctorName, facilityName: rec.facilityName, recordDate: rec.recordDate, notes: rec.notes, expiresAt: rec.shareExpiresAt } });
 });
 
 router.delete('/wmd/records/:id', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ error: 'Sign in required.' });
   s.records = s.records.filter((r) => r._id !== req.params.id);
   res.json({ ok: true });
 });
 
 router.post('/wmd/user/preferences', (req, res) => {
   const s = getStore();
-  const { name, phone, city, familyMember, removeFamilyName } = req.body || {};
-  if (name) s.user.name = name;
-  if (phone) s.user.phone = phone;
-  if (city) s.user.city = city;
-  if (familyMember?.name) s.user.familyMembers.push(familyMember);
-  if (removeFamilyName) s.user.familyMembers = s.user.familyMembers.filter((f) => f.name !== removeFamilyName);
-  res.json({ ok: true, user: s.user });
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.json({ ok: true, guestSaved: true });
+  const { name, phone, city, theme, alertChannel, familyMember, removeFamilyName } = req.body || {};
+  if (name) u.name = name;
+  if (phone) u.phone = phone;
+  if (city) u.city = city;
+  if (theme || alertChannel) u.preferences = { ...(u.preferences || {}), ...(theme ? { theme } : {}), ...(alertChannel ? { alertChannel } : {}) };
+  if (familyMember?.name) u.familyMembers = [...(u.familyMembers || []), familyMember];
+  if (removeFamilyName) u.familyMembers = (u.familyMembers || []).filter((f) => f.name !== removeFamilyName);
+  res.json({ ok: true, user: u });
 });
 
 router.post('/wmd/auth/otp-request', (_req, res) => res.status(501).json({ ok: false, error: 'OTP delivery is not configured yet.' }));
@@ -1046,7 +1136,10 @@ router.post('/wmd/clinic/queue/walkin', (req, res) => {
 
 router.post('/wmd/clinic/queue/checkin', (req, res) => {
   const s = getStore();
-  const b = s.bookings.find((x) => x.tokenNo === Number(req.body?.tokenNo));
+  const doc = req.body?.doctorId
+    ? s.doctors.find((d) => d.id === req.body.doctorId || d.slug === req.body.doctorId)
+    : null;
+  const b = s.bookings.find((x) => x.tokenNo === Number(req.body?.tokenNo) && (!doc || x.doctorSlug === doc.slug));
   if (!b) return res.status(404).json({ error: 'Token not found' });
   b.status = 'checked_in';
   res.json({ ok: true, tokenNo: b.tokenNo, patientName: b.patientSnapshot.name });

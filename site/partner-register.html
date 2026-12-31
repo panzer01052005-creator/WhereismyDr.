@@ -106,24 +106,28 @@
 
       document.getElementById('partner-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await WMD.api('/api/wmd/partners/apply', {
-          method: 'POST',
-          body: {
-            clinicName: document.getElementById('p-cname').value,
-            clinicType: document.getElementById('p-type').value,
-            ownerName: document.getElementById('p-owner').value,
-            registrationNumber: document.getElementById('p-reg').value,
-            phone: document.getElementById('p-phone').value,
-            email: document.getElementById('p-email').value,
-            consultationFee: Number(document.getElementById('p-fee').value),
-            hoursLabel: document.getElementById('p-hours').value,
-            address: document.getElementById('p-addr').value
-          }
-        });
-        document.getElementById('track-code-in').value = res.application.trackingCode;
-        WMD.toast(`Application submitted! Tracking ID: ${res.application.trackingCode}`);
-        checkStatus(res.application.trackingCode);
-        e.target.reset();
+        try {
+          const res = await WMD.api('/api/wmd/partners/apply', {
+            method: 'POST',
+            body: {
+              clinicName: document.getElementById('p-cname').value,
+              clinicType: document.getElementById('p-type').value,
+              ownerName: document.getElementById('p-owner').value,
+              registrationNumber: document.getElementById('p-reg').value,
+              phone: document.getElementById('p-phone').value,
+              email: document.getElementById('p-email').value,
+              consultationFee: Number(document.getElementById('p-fee').value),
+              hoursLabel: document.getElementById('p-hours').value,
+              address: document.getElementById('p-addr').value
+            }
+          });
+          document.getElementById('track-code-in').value = res.application.trackingCode;
+          WMD.toast(`Application submitted! Tracking ID: ${res.application.trackingCode}`);
+          checkStatus(res.application.trackingCode);
+          e.target.reset();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not submit partner application');
+        }
       });
 
       checkStatus('WMD-PARTNER-2041');

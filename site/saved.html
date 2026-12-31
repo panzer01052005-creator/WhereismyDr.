@@ -83,9 +83,13 @@
       }
 
       window.removeSaved = async function (id) {
-        await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: id, action: 'remove' } });
-        WMD.toast('Removed from saved doctors');
-        load();
+        try {
+          await WMD.api('/api/wmd/saved', { method: 'POST', body: { doctorId: id, action: 'remove' } });
+          WMD.toast('Removed from saved doctors');
+          load();
+        } catch (err) {
+          WMD.toast(err.message || 'Could not update saved doctors');
+        }
       };
 
       document.getElementById('saved-lists').addEventListener('click', (e) => {

@@ -131,39 +131,57 @@
           </div>`;
 
         document.getElementById('giant-next-btn').onclick = async () => {
-          const r = await WMD.api('/api/wmd/clinic/queue/next', { method: 'POST', body: { doctorId: doc.id } });
-          WMD.toast(`Called Token #${r.servingToken} cleanly`);
-          load();
+          try {
+            const r = await WMD.api('/api/wmd/clinic/queue/next', { method: 'POST', body: { doctorId: doc.id } });
+            WMD.toast(`Called Token #${r.servingToken} cleanly`);
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Could not call next token');
+          }
         };
 
         window.setClinicStatus = async (mode) => {
-          await WMD.api('/api/wmd/clinic/status', { method: 'POST', body: { doctorId: doc.id, statusMode: mode } });
-          WMD.toast(`Live status updated to: ${mode.toUpperCase()}`);
-          load();
+          try {
+            await WMD.api('/api/wmd/clinic/status', { method: 'POST', body: { doctorId: doc.id, statusMode: mode } });
+            WMD.toast(`Live status updated to: ${mode.toUpperCase()}`);
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Could not update clinic status');
+          }
         };
 
         document.getElementById('walkin-form').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const r = await WMD.api('/api/wmd/clinic/queue/walkin', {
-            method: 'POST',
-            body: {
-              doctorId: doc.id,
-              patientName: document.getElementById('wi-name').value,
-              patientPhone: document.getElementById('wi-phone').value
-            }
-          });
-          WMD.toast(`Issued Walk-In Token #${r.tokenNo}`);
-          load();
+          try {
+            const r = await WMD.api('/api/wmd/clinic/queue/walkin', {
+              method: 'POST',
+              body: {
+                doctorId: doc.id,
+                patientName: document.getElementById('wi-name').value,
+                patientPhone: document.getElementById('wi-phone').value
+              }
+            });
+            WMD.toast(`Issued Walk-In Token #${r.tokenNo}`);
+            e.target.reset();
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Could not add walk-in token');
+          }
         });
 
         document.getElementById('checkin-form').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const r = await WMD.api('/api/wmd/clinic/queue/checkin', {
-            method: 'POST',
-            body: { doctorId: doc.id, tokenNo: document.getElementById('ci-token').value }
-          });
-          WMD.toast(`Marked Token #${r.tokenNo} (${r.patientName}) as Arrived!`);
-          load();
+          try {
+            const r = await WMD.api('/api/wmd/clinic/queue/checkin', {
+              method: 'POST',
+              body: { doctorId: doc.id, tokenNo: document.getElementById('ci-token').value }
+            });
+            WMD.toast(`Marked Token #${r.tokenNo} (${r.patientName}) as Arrived!`);
+            e.target.reset();
+            load();
+          } catch (err) {
+            WMD.toast(err.message || 'Token not found in queue');
+          }
         });
       }
 
