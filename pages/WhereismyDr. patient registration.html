@@ -29,7 +29,6 @@ input:not([type=checkbox]){width:100%;background:var(--bg);border:1px solid var(
 .link{background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline}
 .go{width:100%;padding:13px}.go:disabled{opacity:.5}
 #msg{min-height:24px;margin:10px 0 0;font-weight:600}#msg.err{color:var(--err)}
-#pinStatus{display:block;margin-top:6px}#pinStatus.ok{color:#0f766e}#pinStatus.err{color:var(--err)}:root[data-theme=dark] #pinStatus.ok{color:#5eead4}
 small{color:var(--mute)}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(380px,92vw);padding:24px}dialog::backdrop{background:#0009}
 @media(max-width:720px){main{grid-template-columns:1fr}aside{padding:24px}aside p{margin:0}}
@@ -48,9 +47,6 @@ meter{width:100%;height:10px}.chk{display:flex;gap:8px;align-items:flex-start;fo
 <label for="name">Full name</label><input id="name" autocomplete="name">
 <label for="mob">Mobile number</label><div class="row"><span class="pre">+91</span><input id="mob" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14"></div>
 <label for="email">Email</label><input id="email" type="email" autocomplete="email">
-<label for="pincode">PIN code</label>
-<div class="row"><input id="pincode" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" placeholder="6-digit PIN (e.g. 250001)" autocomplete="postal-code" aria-describedby="pinStatus"><button type="button" id="autoDetectPin">Detect via GPS</button></div>
-<small id="pinStatus" aria-live="polite">Enter your 6-digit PIN or tap Detect via GPS to detect your city.</small>
 <label for="pw">Password</label><div class="row"><input id="pw" type="password" autocomplete="new-password" aria-describedby="str"><button type="button" id="eye" aria-pressed="false">Show</button></div>
 <meter id="meter" min="0" max="4" low="2" high="3" optimum="4" value="0" aria-label="Password strength"></meter><small id="str">Use at least 8 characters.</small>
 <label for="pw2">Confirm password</label><input id="pw2" type="password" autocomplete="new-password">
@@ -85,69 +81,16 @@ function countdown(){let n=30;const b=$('#send');b.disabled=true;clearInterval(t
 function duplicate(){say('That email or mobile is already registered. ',1);$('#msg').insertAdjacentHTML('beforeend','<button type="button" class="link" data-login>Sign in instead</button>')}
 $('#pw').oninput=()=>{const p=$('#pw').value;const n=p.length<8?(p?1:0):Math.min(4,1+(p.length>=12)+(/[a-z]/.test(p)&&/[A-Z]/.test(p))+/\d/.test(p)+/[^\w\s]/.test(p));$('#meter').value=n;$('#str').textContent=p.length<8?'Use at least 8 characters.':['','Weak','Fair','Good','Strong'][n]+' password'};
 $('#eye').onclick=()=>{const s=$('#pw').type==='password';$('#pw').type=$('#pw2').type=s?'text':'password';$('#eye').textContent=s?'Hide':'Show';$('#eye').setAttribute('aria-pressed',s)};
-let detectedCity='',lastPin='',pinTimer=null;
-function setPinStatus(msg,kind){const el=$('#pinStatus');el.textContent=msg;el.className=kind||'';}
-async function detectCityFromPin(pin){
- setPinStatus(`Detecting city for PIN ${pin}…`);
- try{
-  const r=await fetch('/api/wmd/pincode/'+encodeURIComponent(pin));
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok||!d.city){detectedCity='';lastPin=pin;setPinStatus('Could not detect city for that PIN. Try Auto-Detect or check PIN.','err');return '';}
-  detectedCity=d.city;lastPin=pin;
-  setPinStatus(`✓ City detected: ${d.city}${d.area?' ('+d.area+')':''}`,'ok');
-  return d.city;
- }catch{detectedCity='';lastPin='';setPinStatus('Could not look up PIN right now. Try Auto-Detect.','err');return '';}
-}
-$('#pincode').addEventListener('input',e=>{
- const clean=e.target.value.replace(/\D/g,'').slice(0,6);
- if(e.target.value!==clean)e.target.value=clean;
- clearTimeout(pinTimer);
- if(clean.length<6){detectedCity='';lastPin='';setPinStatus('Enter your 6-digit PIN or tap Auto-Detect to detect your city.');return;}
- pinTimer=setTimeout(()=>detectCityFromPin(clean),180);
-});
-$('#autoDetectPin').addEventListener('click',()=>{
- if(!navigator.geolocation){setPinStatus('Geolocation is not supported in this browser. Enter your 6-digit PIN.','err');return;}
- const btn=$('#autoDetectPin');btn.disabled=true;setPinStatus('Detecting your city via GPS…');
- const onPos=async pos=>{
-  try{
-   const r=await fetch('/api/wmd/geocode?lat='+encodeURIComponent(pos.coords.latitude)+'&lng='+encodeURIComponent(pos.coords.longitude));
-   const d=await r.json().catch(()=>({}));
-   const pc=String(d&&d.postcode||'').replace(/\D/g,'');
-   const hasPin=/^[1-9][0-9]{5}$/.test(pc);
-   const isRealCity=Boolean(d&&d.city&&d.city!=='Live GPS'&&d.city!=='GPS Live'&&d.city!=='Nearby');
-   if(hasPin){$('#pincode').value=pc;lastPin=pc;}
-   else{$('#pincode').value='';lastPin='';}
-   if(isRealCity){
-    detectedCity=d.city;
-    setPinStatus(`✓ GPS detected city: ${d.city}${d.area?' ('+d.area+')':''}`,'ok');
-   }else if(hasPin){
-    lastPin='';
-    await detectCityFromPin(pc);
-   }else{detectedCity='';setPinStatus('Could not auto-detect city. Please enter your 6-digit PIN.','err');}
-  }catch{detectedCity='';setPinStatus('Auto-detect failed. Please enter your 6-digit PIN.','err');}
-  finally{btn.disabled=false;}
- };
- const onErr=err=>{btn.disabled=false;setPinStatus(err&&err.code===1?'Location permission denied. Please enter your 6-digit PIN.':'Could not get GPS location. Please enter your 6-digit PIN.','err');};
- navigator.geolocation.getCurrentPosition(onPos,err=>{
-  if(err&&(err.code===2||err.code===3)){navigator.geolocation.getCurrentPosition(onPos,onErr,{enableHighAccuracy:false,timeout:10000,maximumAge:300000});return;}
-  onErr(err);
- },{enableHighAccuracy:true,timeout:8000,maximumAge:60000});
-});
 $('#f1').onsubmit=async e=>{
  e.preventDefault();
  const v=id=>$('#'+id).value.trim(),phone=v('mob').replace(/[\s-]/g,'').replace(/^\+91/,''),pw=$('#pw').value;
  if(v('name').length<2)return fail('name','Enter your full name.');
  if(!/^[6-9]\d{9}$/.test(phone))return fail('mob','Enter a valid 10-digit mobile number.');
  if(!/^\S+@\S+\.\S+$/.test(v('email')))return fail('email','Enter a valid email address.');
- const pin=v('pincode').replace(/\D/g,'');
- if(pin&&!/^[1-9][0-9]{5}$/.test(pin))return fail('pincode','Enter a valid 6-digit Indian PIN code or tap Auto-Detect.');
- if(pin.length===6&&(pin!==lastPin||!detectedCity))await detectCityFromPin(pin);
- if(!pin&&!detectedCity)return fail('pincode','Enter your 6-digit PIN code or tap Auto-Detect.');
- if(pin.length===6&&!detectedCity)return fail('pincode','Could not verify city for this PIN. Check PIN or tap Auto-Detect.');
  if(pw.length<8)return fail('pw','Use at least 8 characters for your password.');
  if(pw!==$('#pw2').value)return fail('pw2','The two passwords don’t match.');
  if(!$('#terms').checked)return fail('terms','Please accept the Terms and Privacy Policy.');
- user={name:v('name'),phone:'+91'+phone,email:v('email').toLowerCase(),city:detectedCity,acceptedTerms:true};if(pin)user.pincode=pin;
+ user={name:v('name'),phone:'+91'+phone,email:v('email').toLowerCase(),acceptedTerms:true};
  const b=e.submitter;if(b)b.disabled=true;say('Creating your account…');
  const s=await api('register',{...user,password:pw});if(b)b.disabled=false;
  if(s.status===409)return duplicate();

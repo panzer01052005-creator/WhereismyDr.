@@ -116,19 +116,18 @@ test('resolveRegistrationLocation resolves city from PIN code and ignores generi
   assert.ok(unresolved.error);
 });
 
-test('patient signup pages remove manual city input and provide PIN code + GPS Auto-Detect', () => {
+test('patient signup pages remove manual city, PIN code, and GPS Auto-Detect controls', () => {
   const siteLogin = fs.readFileSync(path.join(__dirname, '..', 'site', 'login.html'), 'utf8');
   assert.equal(siteLogin.includes('id="r-city"'), false);
-  assert.equal(siteLogin.includes('id="r-pincode"'), true);
-  assert.equal(siteLogin.includes('id="r-autodetect-btn"'), true);
-  assert.equal(siteLogin.includes('id="r-detected-city-badge"'), true);
-  assert.equal(siteLogin.includes('WMD.detectGpsLocation'), true);
+  assert.equal(siteLogin.includes('id="r-pincode"'), false);
+  assert.equal(siteLogin.includes('id="r-autodetect-btn"'), false);
+  assert.equal(siteLogin.includes('Detect via GPS'), false);
 
   const legacyReg = fs.readFileSync(path.join(__dirname, '..', 'pages', 'WhereismyDr. patient registration.html'), 'utf8');
   assert.equal(legacyReg.includes('id="city"'), false);
-  assert.equal(legacyReg.includes('id="pincode"'), true);
-  assert.equal(legacyReg.includes('id="autoDetectPin"'), true);
-  assert.equal(legacyReg.includes('navigator.geolocation.getCurrentPosition'), true);
+  assert.equal(legacyReg.includes('id="pincode"'), false);
+  assert.equal(legacyReg.includes('id="autoDetectPin"'), false);
+  assert.equal(legacyReg.includes('Detect via GPS'), false);
 });
 
 test('preview router supports PIN code lookup and patient registration with PIN code', async () => {

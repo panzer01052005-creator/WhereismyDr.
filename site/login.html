@@ -81,17 +81,6 @@
           <input id="r-phone" type="tel" class="wmd-input" autocomplete="tel" placeholder="+91 98XXXXXXXX" required>
         </div>
         <div class="wmd-field">
-          <label for="r-pincode">PIN Code</label>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input id="r-pincode" type="text" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" class="wmd-input" style="flex:1" autocomplete="postal-code" placeholder="Enter 6-digit PIN (e.g. 250001)">
-            <button type="button" id="r-autodetect-btn" class="btn btn-outline btn-sm" style="flex-shrink:0">📡 Detect via GPS</button>
-          </div>
-          <div id="r-detected-city-wrap" style="display:none;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
-            <span class="badge badge-live" id="r-detected-city-badge"></span>
-          </div>
-          <div id="r-pin-status" style="font-size:0.8rem;color:var(--ink-muted);min-height:20px;margin-top:4px" aria-live="polite">Enter your 6-digit PIN code or tap Detect via GPS to detect your city.</div>
-        </div>
-        <div class="wmd-field">
           <label for="r-pass">Create Password (min. 8 characters)</label>
           <div style="position:relative;display:flex;align-items:center">
             <input id="r-pass" type="password" class="wmd-input" style="padding-right:64px" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8">
@@ -152,7 +141,6 @@
         document.getElementById('auth-sub').innerHTML = isSignup
           ? 'Book live clinic tokens, track your turn in real time, and keep prescriptions safely in your Health Vault.'
           : 'Track live queue tokens, save doctors, and access your Health Vault — or <a href="/explore" style="color:var(--blue);font-weight:700">browse freely as a guest</a>.';
-        if (isSignup && typeof maybePrefillGpsCity === 'function') maybePrefillGpsCity();
       }
 
       function wireToggle(btnId, inputId) {
@@ -226,174 +214,9 @@
         }
       });
 
-      const pinInput = document.getElementById('r-pincode');
-      const autoDetectBtn = document.getElementById('r-autodetect-btn');
-      const pinStatus = document.getElementById('r-pin-status');
-      const detectedCityWrap = document.getElementById('r-detected-city-wrap');
-      const detectedCityBadge = document.getElementById('r-detected-city-badge');
-      let lastLookedUpPin = '';
-      let detectedGeo = null;
-      let detectedCity = '';
-      let pinTimer = null;
-      let gpsAutoChecked = false;
-
-      function setDetectedCity(city, geo, sourceLabel) {
-        detectedCity = city;
-        detectedGeo = geo;
-        detectedCityBadge.textContent = '📍 Detected City: ' + city + (sourceLabel ? ' (' + sourceLabel + ')' : '');
-        detectedCityWrap.style.display = 'flex';
-      }
-
-      function clearDetectedCity() {
-        detectedGeo = null;
-        detectedCity = '';
-        detectedCityBadge.textContent = '';
-        detectedCityWrap.style.display = 'none';
-      }
-
-      async function detectCityFromPincode(raw) {
-        const pin = String(raw || '').replace(/\D/g, '').slice(0, 6);
-        if (pinInput.value !== pin) pinInput.value = pin;
-        if (pin.length < 6) {
-          clearDetectedCity();
-          lastLookedUpPin = '';
-          pinStatus.style.color = 'var(--ink-muted)';
-          pinStatus.textContent = pin.length
-            ? (6 - pin.length) + ' more digits to detect city'
-            : 'Enter your 6-digit PIN code or tap Detect via GPS to detect your city.';
-          return;
-        }
-        if (!/^[1-9][0-9]{5}$/.test(pin)) {
-          clearDetectedCity();
-          pinStatus.style.color = '#D97706';
-          pinStatus.textContent = 'Invalid Indian PIN code (cannot start with 0).';
-          return;
-        }
-        if (pin === lastLookedUpPin && detectedCity) return;
-        lastLookedUpPin = pin;
-        pinStatus.style.color = 'var(--blue)';
-        pinStatus.textContent = 'Detecting city from PIN…';
-        try {
-          const data = await WMD.api('/api/wmd/pincode/' + encodeURIComponent(pin));
-          if (pinInput.value !== pin) return;
-          if (data && data.city) {
-            setDetectedCity(data.city, data, 'PIN ' + pin);
-            pinStatus.style.color = '#15803D';
-            pinStatus.textContent = '✓ City Detected: ' + data.city + (data.state ? ', ' + data.state : '') + (data.area && data.area !== data.city ? ' (' + data.area + ')' : '');
-          }
-        } catch {
-          if (pinInput.value !== pin) return;
-          clearDetectedCity();
-          pinStatus.style.color = '#D97706';
-          pinStatus.textContent = 'PIN code not found — check the digits or tap Detect via GPS.';
-        }
-      }
-
-      function runGpsDetection() {
-        clearErr();
-        autoDetectBtn.disabled = true;
-        autoDetectBtn.textContent = '📡 Detecting GPS…';
-        pinStatus.style.color = 'var(--blue)';
-        pinStatus.textContent = 'Detecting your city via GPS…';
-        return WMD.detectGpsLocation({
-          silentToast: true,
-          unsupportedMessage: 'GPS is not supported in this browser — enter your 6-digit PIN code instead.',
-          fallbackHint: 'enter your 6-digit PIN code',
-          onDone: async (loc) => {
-            autoDetectBtn.disabled = false;
-            autoDetectBtn.textContent = '📡 Detect via GPS';
-            const hasValidPin = Boolean(loc && loc.postcode && /^[1-9][0-9]{5}$/.test(loc.postcode));
-            const isRealCity = Boolean(loc && loc.city && loc.city !== 'GPS Live' && loc.city !== 'Live GPS' && loc.city !== 'Nearby');
-            if (hasValidPin) {
-              pinInput.value = loc.postcode;
-              lastLookedUpPin = loc.postcode;
-            } else {
-              pinInput.value = '';
-              lastLookedUpPin = '';
-            }
-            if (isRealCity) {
-              setDetectedCity(loc.city, loc, 'GPS');
-              pinStatus.style.color = '#15803D';
-              pinStatus.textContent = '✓ GPS Detected City: ' + loc.city + (loc.area ? ' (' + loc.area + ')' : '');
-            } else if (hasValidPin) {
-              lastLookedUpPin = '';
-              await detectCityFromPincode(loc.postcode);
-            } else {
-              clearDetectedCity();
-              pinStatus.style.color = '#D97706';
-              pinStatus.textContent = 'GPS locked, but city name could not be resolved — enter your 6-digit PIN code.';
-            }
-          },
-          onError: (err) => {
-            autoDetectBtn.disabled = false;
-            autoDetectBtn.textContent = '📡 Detect via GPS';
-            pinStatus.style.color = '#D97706';
-            pinStatus.textContent = (err && err.message) || 'GPS unavailable — enter your 6-digit PIN code instead.';
-          }
-        }).catch(() => {});
-      }
-
-      function maybePrefillGpsCity() {
-        if (gpsAutoChecked || pinInput.value.trim() || detectedCity) return;
-        gpsAutoChecked = true;
-        const savedLoc = WMD.getLocation();
-        if (savedLoc && savedLoc.mode === 'gps' && savedLoc.city && savedLoc.city !== 'GPS Live' && savedLoc.city !== 'Live GPS' && savedLoc.city !== 'Nearby') {
-          if (savedLoc.postcode && /^[1-9][0-9]{5}$/.test(savedLoc.postcode)) {
-            pinInput.value = savedLoc.postcode;
-            lastLookedUpPin = savedLoc.postcode;
-          }
-          setDetectedCity(savedLoc.city, savedLoc, 'GPS');
-          pinStatus.style.color = '#15803D';
-          pinStatus.textContent = '✓ GPS Detected City: ' + savedLoc.city + (savedLoc.area ? ' (' + savedLoc.area + ')' : '');
-          return;
-        }
-        if (navigator.permissions && typeof navigator.permissions.query === 'function') {
-          navigator.permissions.query({ name: 'geolocation' }).then((perm) => {
-            if (perm && perm.state === 'granted' && !pinInput.value.trim() && !detectedCity) {
-              runGpsDetection();
-            }
-          }).catch(() => {});
-        }
-      }
-
-      autoDetectBtn.addEventListener('click', runGpsDetection);
-
-      pinInput.addEventListener('input', () => {
-        clearTimeout(pinTimer);
-        const cleaned = pinInput.value.replace(/\D/g, '').slice(0, 6);
-        if (pinInput.value !== cleaned) pinInput.value = cleaned;
-        if (cleaned.length < 6) {
-          detectCityFromPincode(cleaned);
-          return;
-        }
-        pinTimer = setTimeout(() => detectCityFromPincode(cleaned), 180);
-      });
-      pinInput.addEventListener('blur', () => {
-        if (pinInput.value.trim().length === 6) detectCityFromPincode(pinInput.value);
-      });
-
       document.getElementById('signup-panel').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErr();
-        const pin = pinInput.value.trim();
-        if (pin.length === 6 && (pin !== lastLookedUpPin || !detectedCity)) {
-          await detectCityFromPincode(pin);
-        }
-        if (!pin && !detectedCity) {
-          showErr('Enter your 6-digit PIN code or click Auto-Detect to detect your city.');
-          pinInput.focus();
-          return;
-        }
-        if (pin && !/^[1-9][0-9]{5}$/.test(pin)) {
-          showErr('Enter a valid 6-digit Indian PIN code.');
-          pinInput.focus();
-          return;
-        }
-        if (pin.length === 6 && !detectedCity) {
-          showErr('Could not verify city for this PIN code. Check the digits or tap Auto-Detect.');
-          pinInput.focus();
-          return;
-        }
         const btn = document.getElementById('signup-btn');
         btn.disabled = true;
         btn.textContent = 'Creating account…';
@@ -402,8 +225,6 @@
             name: document.getElementById('r-name').value.trim(),
             email: document.getElementById('r-email').value.trim(),
             phone: document.getElementById('r-phone').value.trim(),
-            ...(pin ? { pincode: pin } : {}),
-            ...(detectedCity ? { city: detectedCity } : {}),
             password: document.getElementById('r-pass').value,
             acceptedTerms: document.getElementById('r-terms').checked
           };
@@ -411,16 +232,6 @@
           if (res.requiresOtp) {
             showErr('Please verify the OTP sent to your phone or email.');
             return;
-          }
-          if (detectedGeo && detectedGeo.city && detectedGeo.mode !== 'gps') {
-            WMD.setLocation({
-              city: detectedGeo.city,
-              area: detectedGeo.area || 'PIN ' + (detectedGeo.pincode || pin),
-              ...(Number.isFinite(Number(detectedGeo.lat)) && Number.isFinite(Number(detectedGeo.lng))
-                ? { lat: Number(detectedGeo.lat), lng: Number(detectedGeo.lng) }
-                : {}),
-              mode: 'manual'
-            });
           }
           WMD.toast('Welcome to WhereismyDr.!');
           window.location.href = safeNext || '/onboarding';
