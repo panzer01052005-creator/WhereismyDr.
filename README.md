@@ -94,20 +94,10 @@ The `/api/wmd` API provides discovery, booking, queue, review, saved-item, recor
 
 Uploaded verification files are written outside the public static directory and are available only through admin-only download endpoints.
 
-## Deployment (Cloudflare Workers)
+## Deployment
 
-The repository is configured for **Cloudflare Workers + Workers Static Assets** via [cloudflare.config.ts](cloudflare.config.ts), [vite.config.mjs](vite.config.mjs), and [src/worker.mjs](src/worker.mjs):
+The repository includes a Vercel configuration for `server.js`. Set `MONGODB_URI`, `JWT_SECRET`, `TRUST_PROXY`, and any optional integration keys in the deployment environment.
 
-- Local Worker preview (`workerd`): `npm run cf:dev`
-- Build `.cloudflare/output/v1/`: `npm run cf:build`
-- Deploy to Cloudflare: `npm run cf:deploy` (requires `npx cf auth login` or `CLOUDFLARE_API_TOKEN`)
-
-Configure `MONGODB_URI`, `JWT_SECRET`, and optional integration keys (`GEMINI_API_KEY`, `GEOAPIFY_API_KEY`, `GOOGLE_MAPS_API_KEY`) as Cloudflare Worker secrets. If running on Cloudflare without `MONGODB_URI`, the app serves an in-memory interactive preview store with the `X-WMD-Storage: preview-memory` response header.
-
-Once deployed to your final domain or `workers.dev` URL, update all sitemap, `robots.txt`, Open Graph, and canonical URLs with:
-
-```bash
-npm run seo:origin -- https://whereismydr.<your-subdomain>.workers.dev
-```
+If Vercel is running without `MONGODB_URI`, the app serves an in-memory interactive preview store with the `X-WMD-Storage: preview-memory` response header. Preview data is not persistent and is not a production database.
 
 Before production, configure HTTPS, deployment-grade MongoDB authentication and backups, SMS/email delivery, password-reset delivery, cloud document storage, online payments, real-time queue updates, audited admin actions, and account recovery.

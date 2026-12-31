@@ -1,7 +1,5 @@
-const { isCloudflare, isServerless, getUploadDir } = require('./runtime');
-if (!isServerless()) {
-  try { require('dotenv').config(); } catch {}
-}
+if (!process.env.VERCEL) require('dotenv').config();
+const os = require('os');
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
@@ -9,9 +7,15 @@ const mongoose = require('mongoose');
 const { connectDb } = require('./db');
 const routes = require('./routes');
 
+if (!process.env.JWT_SECRET && !process.env.VERCEL) {
+  throw new Error('Set JWT_SECRET before starting the server.');
+}
+
 const app = express();
-const root = typeof __dirname === 'string' ? path.resolve(__dirname, '..') : process.cwd();
-const uploadStaticDir = getUploadDir();
+const root = path.resolve(__dirname, '..');
+const uploadStaticDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : (process.env.VERCEL ? path.join(os.tmpdir(), 'wmd-uploads') : path.resolve(process.cwd(), 'uploads'));
 
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
@@ -45,10 +49,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
 // Serve static assets cleanly locally and in serverless fallback
-app.get('/favicon.ico', (_req, res) => {
-  if (isCloudflare()) return res.redirect(302, '/assets/whereismydr-mark.png');
-  return res.sendFile(path.join(root, 'assets', 'whereismydr-mark.png'));
-});
+app.get('/favicon.ico', (_req, res) => res.sendFile(path.join(root, 'assets', 'whereismydr-mark.png')));
 app.use('/api/auth', (req, res, next) => {
   res.on('finish', () => console.log(`[auth] ${req.method} ${req.originalUrl} -> ${res.statusCode}`));
   next();
@@ -59,9 +60,9 @@ app.use('/uploads', express.static(uploadStaticDir));
 
 app.use('/api/ai', require('./ai-routes'));
 
-// Ensure MongoDB connection is ready for API calls; serve interactive preview store on serverless runtimes if MONGODB_URI is unset
+// Ensure MongoDB connection is ready for API calls; serve interactive preview store on Vercel if MONGODB_URI is unset
 app.use('/api', async (req, res, next) => {
-  if (isServerless() && !process.env.MONGODB_URI) {
+  if (process.env.VERCEL && !process.env.MONGODB_URI) {
     res.setHeader('X-WMD-Storage', 'preview-memory');
     return require('./wmd-preview')(req, res, next);
   }
@@ -71,9 +72,7 @@ app.use('/api', async (req, res, next) => {
   } catch (err) {
     res.status(503).json({
       error: err.message || 'Database connection unavailable.',
-      hint: isCloudflare()
-        ? 'Configure MONGODB_URI in your Cloudflare Worker secrets.'
-        : 'Configure MONGODB_URI in your environment variables.'
+      hint: 'Configure MONGODB_URI in your Vercel Project Environment Variables.'
     });
   }
 });
@@ -81,13 +80,7 @@ app.use('/api', async (req, res, next) => {
 app.use('/api/wmd', require('./wmd-routes'));
 app.use('/api', routes);
 
-const sitePage = (file) => (req, res) => {
-  const htmlMap = req.app.get('wmdSiteHtml');
-  if (htmlMap && htmlMap[file]) {
-    return res.type('html').send(htmlMap[file]);
-  }
-  return res.sendFile(path.join(root, 'site', file));
-};
+const sitePage = (file) => (_req, res) => res.sendFile(path.join(root, 'site', file));
 
 const v2Routes = {
   '/': 'home.html',
@@ -190,9 +183,6 @@ app.use((error, req, res, next) => {
 });
 
 app.startLocalServer = async function startLocalServer() {
-  if (!process.env.JWT_SECRET && !isServerless()) {
-    throw new Error('Set JWT_SECRET before starting the server.');
-  }
   const port = Number(process.env.PORT) || 3000;
   try {
     await connectDb();
@@ -205,6 +195,6 @@ app.startLocalServer = async function startLocalServer() {
 
 module.exports = app;
 
-if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
+if (require.main === module) {
   app.startLocalServer();
 }

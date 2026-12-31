@@ -1,22 +1,21 @@
-const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { User, FacilityStaff, Facility, Doctor, DoctorFacility } = require('./models');
-const { isHttpsRequest, isServerless } = require('./runtime');
 
 function getJwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-  if (isServerless()) {
-    if (!globalThis.__wmdFallbackJwtSecret) {
-      globalThis.__wmdFallbackJwtSecret = crypto.randomBytes(32).toString('hex');
-    }
-    return globalThis.__wmdFallbackJwtSecret;
+  if (process.env.VERCEL) {
+    return 'wmd-vercel-' + (process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'preview-secret');
   }
   throw new Error('Set JWT_SECRET before starting the server.');
 }
 
 function signIn(res, user, req) {
   const token = jwt.sign({ sub: user.id, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
-  const isHttps = isHttpsRequest(req);
+  const isHttps = Boolean(
+    req?.secure ||
+    req?.headers?.['x-forwarded-proto'] === 'https' ||
+    (process.env.VERCEL && process.env.NODE_ENV === 'production')
+  );
   res.cookie('wimd_session', token, {
     httpOnly: true,
     sameSite: 'lax',

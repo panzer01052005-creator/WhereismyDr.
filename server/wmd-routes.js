@@ -34,8 +34,10 @@ const {
 
 const router = express.Router();
 
-const { getUploadDir } = require('./runtime');
-const uploadDir = getUploadDir();
+const os = require('os');
+const uploadDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : (process.env.VERCEL ? path.join(os.tmpdir(), 'wmd-uploads') : path.resolve(process.cwd(), 'uploads'));
 try { fs.mkdirSync(uploadDir, { recursive: true }); } catch {}
 
 const storage = multer.diskStorage({

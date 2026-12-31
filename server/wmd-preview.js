@@ -614,7 +614,7 @@ function resolvePreviewUser(req, store) {
 }
 
 function setPreviewCookie(res, req, email) {
-  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.CLOUDFLARE || process.env.VERCEL);
+  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
   res.cookie('wmd_preview_user', email, {
     httpOnly: false,
     sameSite: 'lax',
@@ -705,7 +705,7 @@ router.post('/auth/otp/verify', (req, res) => {
 });
 
 router.all('/auth/logout', (req, res) => {
-  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.CLOUDFLARE || process.env.VERCEL);
+  const isSecure = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL);
   res.clearCookie('wmd_preview_user', { sameSite: 'lax', secure: isSecure, path: '/' });
   res.clearCookie('wimd_session', { httpOnly: true, sameSite: 'lax', secure: isSecure, path: '/' });
   res.clearCookie('wmd_auth', { sameSite: 'lax', secure: isSecure, path: '/' });
