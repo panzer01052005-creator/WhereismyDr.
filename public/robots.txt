@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /clinic-dashboard
+Disallow: /dashboard
+Disallow: /provider/
+
+Sitemap: https://whereismydr.vercel.app/sitemap.xml
