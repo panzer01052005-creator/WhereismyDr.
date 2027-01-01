@@ -93,7 +93,15 @@ function getGuestKey(req, res) {
   let gk = req.cookies?.wmd_guest || req.headers['x-guest-key'];
   if (!gk && res) {
     gk = 'g_' + crypto.randomBytes(8).toString('hex');
-    res.cookie('wmd_guest', gk, { maxAge: 30 * 86400000, httpOnly: false, sameSite: 'lax' });
+    const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isHttps = Boolean(req.secure || forwarded === 'https' || process.env.VERCEL);
+    res.cookie('wmd_guest', gk, {
+      maxAge: 30 * 86400000,
+      httpOnly: false,
+      sameSite: 'lax',
+      secure: isHttps,
+      path: '/'
+    });
   }
   return gk || 'default_guest';
 }

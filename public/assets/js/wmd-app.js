@@ -1,4 +1,14 @@
 (function () {
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    window.location.protocol === 'http:' &&
+    !/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(window.location.hostname || '')
+  ) {
+    window.location.replace('https://' + window.location.host + window.location.pathname + window.location.search + window.location.hash);
+    return;
+  }
+
   const WMD = {};
 
   function safeParse(str, fallback) {
@@ -526,7 +536,8 @@
       await WMD.api('/api/auth/logout', { method: 'POST' });
       fetchOk = true;
     } catch {}
-    document.cookie = 'wmd_preview_user=; Path=/; Max-Age=0; SameSite=Lax';
+    const secAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'wmd_preview_user=; Path=/; Max-Age=0; SameSite=Lax' + secAttr;
     if (!fetchOk) {
       const dest = opts.redirectTo || '/login?loggedOut=1';
       window.location.href = `/api/auth/logout?next=${encodeURIComponent(dest)}`;

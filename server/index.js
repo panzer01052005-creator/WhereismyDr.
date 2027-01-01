@@ -1,4 +1,6 @@
 if (!process.env.VERCEL) require('dotenv').config();
+const fs = require('fs');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const express = require('express');
@@ -19,7 +21,32 @@ const uploadStaticDir = process.env.UPLOAD_DIR
 
 app.disable('x-powered-by');
 app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
-app.use((_req, res, next) => {
+
+function isHttpsRequest(req) {
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return Boolean(req.secure || forwarded === 'https');
+}
+
+function isLocalHost(hostHeader = '') {
+  const host = String(hostHeader || '').trim().toLowerCase();
+  return /^(localhost|127\.0\.0\.1|\[::1\]|::1)(:\d+)?$/.test(host);
+}
+
+app.use((req, res, next) => {
+  const httpsActive = isHttpsRequest(req);
+  const host = String(req.headers.host || '').trim();
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const shouldRedirectHttps = !httpsActive && (
+    process.env.FORCE_HTTPS === 'true' ||
+    (!isLocalHost(host) && (Boolean(process.env.VERCEL) || forwarded === 'http'))
+  );
+  if (shouldRedirectHttps && host && !/[\r\n/\\@?\s]/.test(host)) {
+    return res.redirect(308, `https://${host}${req.originalUrl}`);
+  }
+  if (httpsActive || process.env.VERCEL || process.env.FORCE_HTTPS === 'true') {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    res.setHeader('Content-Security-Policy', 'upgrade-insecure-requests');
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -186,8 +213,15 @@ app.use((error, req, res, next) => {
 
 app.startLocalServer = async function startLocalServer() {
   const port = Number(process.env.PORT) || 3000;
+  const keyPath = process.env.SSL_KEY_PATH;
+  const certPath = process.env.SSL_CERT_PATH;
   try {
     await connectDb();
+    if (keyPath && certPath && fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+      const creds = { key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) };
+      https.createServer(creds, app).listen(port, () => console.log(`WhereismyDr. listening securely at https://localhost:${port}`));
+      return;
+    }
     app.listen(port, () => console.log(`WhereismyDr. listening at http://localhost:${port}`));
   } catch (error) {
     console.error('MongoDB connection failed:', error.message);

@@ -11,15 +11,13 @@ function getJwtSecret() {
 
 function signIn(res, user, req) {
   const token = jwt.sign({ sub: user.id, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
-  const isHttps = Boolean(
-    req?.secure ||
-    req?.headers?.['x-forwarded-proto'] === 'https' ||
-    (process.env.VERCEL && process.env.NODE_ENV === 'production')
-  );
+  const forwarded = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = Boolean(req?.secure || forwarded === 'https' || process.env.VERCEL);
   res.cookie('wimd_session', token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: isHttps,
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000
   });
 }

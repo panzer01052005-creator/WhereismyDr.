@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -356,6 +357,60 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
   } finally {
     if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
     global.__wmdPreviewStore = null;
+    server.close();
+  }
+});
+
+test('server enforces HTTP -> HTTPS redirect, HSTS, and CSP upgrade-insecure-requests', async () => {
+  const prevVercel = process.env.VERCEL;
+  const prevSecret = process.env.JWT_SECRET;
+  const prevMongo = process.env.MONGODB_URI;
+  process.env.VERCEL = '1';
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-https-secret';
+  delete process.env.MONGODB_URI;
+
+  const prodApp = require('../server/index');
+  const server = prodApp.listen(0);
+  const port = server.address().port;
+
+  function rawRequest(reqPath, headers = {}) {
+    return new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method: 'GET', headers }, (res) => {
+        res.resume();
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  try {
+    // Non-local proxy HTTP request must redirect 308 -> https://
+    const httpRedirect = await rawRequest('/explore?q=skin', {
+      Host: 'whereismydr.vercel.app',
+      'X-Forwarded-Proto': 'http'
+    });
+    assert.equal(httpRedirect.status, 308);
+    assert.equal(httpRedirect.headers.location, 'https://whereismydr.vercel.app/explore?q=skin');
+
+    // HTTPS proxy request serves 200 with HSTS + upgrade-insecure-requests CSP
+    const httpsRes = await rawRequest('/robots.txt', {
+      Host: 'whereismydr.vercel.app',
+      'X-Forwarded-Proto': 'https'
+    });
+    assert.equal(httpsRes.status, 200);
+    assert.equal(httpsRes.headers['strict-transport-security'], 'max-age=63072000; includeSubDomains; preload');
+    assert.equal(httpsRes.headers['content-security-policy'], 'upgrade-insecure-requests');
+
+    // Local loopback stays accessible on http:// for local tests
+    const localRes = await rawRequest('/api/health');
+    assert.equal(localRes.status, 200);
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prevSecret;
+    if (prevMongo !== undefined) process.env.MONGODB_URI = prevMongo;
     server.close();
   }
 });
