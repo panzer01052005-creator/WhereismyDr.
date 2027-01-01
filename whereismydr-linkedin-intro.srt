@@ -1,0 +1,31 @@
+1
+00:00:00,350 --> 00:00:05,630
+Still wasting hours in crowded clinic waiting rooms, just guessing your turn?
+
+2
+00:00:06,280 --> 00:00:12,350
+Meet WhereismyDr. — real-time clinic discovery and live digital queue tokens.
+
+3
+00:00:13,100 --> 00:00:19,990
+Search in plain English or Hinglish, and get matched to verified specialists near you in seconds.
+
+4
+00:00:20,690 --> 00:00:28,030
+Check live wait times on our interactive radar map, with transparent fees and confirmed patient vibe tags.
+
+5
+00:00:28,780 --> 00:00:35,360
+Compare top doctors side by side, and lock your token in thirty seconds with zero booking fees.
+
+6
+00:00:36,060 --> 00:00:42,950
+Watch the live queue from home, and only step out when our smart leave-by countdown says it is time.
+
+7
+00:00:43,700 --> 00:00:51,500
+Built for clinics too — with a 1-tap reception queue desk, digital health vault, and 24/7 urgent care.
+
+8
+00:00:52,350 --> 00:00:57,990
+Skip the waiting room. Find your doc now on WhereismyDr.
