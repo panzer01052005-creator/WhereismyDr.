@@ -1928,7 +1928,7 @@ html:not([data-btn-squash="off"]) .wmd-toggle-switch.active:active:not(:disabled
   transform: translateX(18px) scaleX(1.24) scaleY(0.84);
 }
 
-html:not([data-btn-squash="off"]) :is(.btn, .wmd-pill, .wmd-avatar-btn, .wmd-loc-pill, .wmd-urgent-pill, .wmd-nav-link, .wmd-mob-tab, .wmd-map-btn, .wmd-preview-tab, .wmd-followup-badge, .wmd-toggle-switch, [data-squash]):active:not(:disabled):not([aria-disabled="true"]) {
+html:not([data-btn-squash="off"]) :is(.btn, .wmd-pill, .wmd-avatar-btn, .wmd-loc-pill, .wmd-urgent-pill, .wmd-nav-link, .wmd-mob-tab, .wmd-map-btn, .wmd-preview-tab, .wmd-followup-badge, .wmd-toggle-switch, [data-squash]):active:not(:disabled):not([aria-disabled="true"]):not(.wmd-hold-active):not(.wmd-hold-nudge) {
   transform: translateY(1px) scaleX(1.04) scaleY(0.89);
   transition-duration: 0.08s;
 }

@@ -215,5 +215,6 @@
     $('#deleteAccount').onclick=()=>confirm('Request account deletion','This will submit a request for review. Type DELETE to confirm.',async()=>{const input=$('#confirmInput');if(input.value.trim().toUpperCase()!=='DELETE')return setStatus($('#securityStatus'),'Type DELETE to confirm.','error');const r=await request('POST','/api/auth/me/deletion-request');if(!r.ok)return setStatus($('#securityStatus'),'Could not send your request.','error');setStatus($('#securityStatus'),'Account deletion requested.','success')},true);
     loadProfile();
   </script>
+<script src="/assets/js/hold-logout.js"></script>
 </body>
 </html>

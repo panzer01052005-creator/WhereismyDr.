@@ -200,12 +200,121 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   assert.ok(siteFiles.length >= 29);
   for (const file of siteFiles) {
     const html = fs.readFileSync(path.join(ROOT, 'site', file), 'utf8');
+    assert.match(html, /hold-logout\.js/, `site/${file} should load hold-logout.js`);
     const re = /<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi;
     let m;
     while ((m = re.exec(html))) {
       new vm.Script(m[1], { filename: `site/${file}` });
     }
   }
+
+  const pubHold = fs.readFileSync(path.join(ROOT, 'public/assets/js/hold-logout.js'));
+  const rootHold = fs.readFileSync(path.join(ROOT, 'assets/js/hold-logout.js'));
+  assert.equal(pubHold.equals(rootHold), true, 'public/assets/js/hold-logout.js and assets/js/hold-logout.js must stay synchronized');
+  new vm.Script(pubHold.toString('utf8'), { filename: 'hold-logout.js' });
+  assert.match(fs.readFileSync(path.join(ROOT, 'pages/admin-dashboard.html'), 'utf8'), /hold-logout\.js/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'pages/WhereismyDr. provider overview.html'), 'utf8'), /hold-logout\.js/);
+});
+
+test('hold-to-confirm logout blocks quick clicks and triggers only after full hold', async () => {
+  const holdSrc = fs.readFileSync(path.join(ROOT, 'public/assets/js/hold-logout.js'), 'utf8');
+  const captureClickHandlers = [];
+  let logoutCalls = 0;
+
+  const makeMockBtn = (id, label) => {
+    const cls = new Set();
+    const listeners = {};
+    const attrMap = new Map();
+    const btn = {
+      id,
+      tagName: 'BUTTON',
+      nodeType: 1,
+      disabled: false,
+      offsetWidth: 80,
+      dataset: {},
+      style: { setProperty: () => {} },
+      _html: label,
+      get innerHTML() { return this._html; },
+      set innerHTML(v) { this._html = String(v); },
+      get textContent() { return this._html; },
+      set textContent(v) { this._html = String(v); },
+      classList: {
+        add: (...names) => names.forEach((n) => cls.add(n)),
+        remove: (...names) => names.forEach((n) => cls.delete(n)),
+        contains: (n) => cls.has(n)
+      },
+      setAttribute: (k, v) => attrMap.set(k, String(v)),
+      getAttribute: (k) => (attrMap.has(k) ? attrMap.get(k) : null),
+      hasAttribute: (k) => attrMap.has(k),
+      removeAttribute: (k) => attrMap.delete(k),
+      addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+      closest: (sel) => (sel === '[data-wmd-hold-logout]' && btn.dataset.wmdHoldLogout === '1' ? btn : null),
+      click: () => {
+        let stopped = false;
+        const ev = {
+          target: btn,
+          defaultPrevented: false,
+          preventDefault() { this.defaultPrevented = true; },
+          stopImmediatePropagation() { stopped = true; }
+        };
+        for (const fn of captureClickHandlers) fn(ev);
+        if (!stopped && !ev.defaultPrevented) logoutCalls += 1;
+      },
+      emit: (evName, payload = {}) => {
+        for (const fn of (listeners[evName] || [])) fn({ preventDefault: () => {}, ...payload });
+      }
+    };
+    return btn;
+  };
+
+  const fakeDoc = {
+    readyState: 'complete',
+    head: null,
+    body: null,
+    addEventListener: (ev, fn, useCapture) => {
+      if (ev === 'click' && useCapture) captureClickHandlers.push(fn);
+    },
+    querySelectorAll: () => [],
+    getElementById: () => null
+  };
+  const toastMsgs = [];
+  const ctx = {
+    window: {
+      WMD: { toast: (m) => toastMsgs.push(m) },
+      document: fakeDoc
+    },
+    document: fakeDoc,
+    setTimeout,
+    clearTimeout
+  };
+  ctx.window.document = fakeDoc;
+  vm.runInNewContext(holdSrc, ctx);
+
+  const btn = makeMockBtn('cd-logout-btn', '🚪 Log Out');
+  ctx.window.WMDHoldLogout.attach(btn, null, { durationMs: 45 });
+  assert.equal(btn.dataset.wmdHoldLogout, '1');
+  assert.equal(btn.classList.contains('wmd-hold-btn'), true);
+
+  // Quick click or early release before 45ms must NOT log out
+  btn.emit('pointerdown', { pointerType: 'mouse', button: 0 });
+  assert.equal(btn.classList.contains('wmd-hold-active'), true);
+  assert.equal(btn.textContent, 'Hold…');
+  await new Promise((r) => setTimeout(r, 15));
+  btn.emit('pointerup');
+  btn.click();
+  assert.equal(logoutCalls, 0);
+  assert.equal(btn.classList.contains('wmd-hold-active'), false);
+  assert.equal(btn.textContent, '🚪 Log Out');
+  assert.ok(toastMsgs.some((m) => /hold/i.test(m)));
+
+  // Holding past 45ms triggers logout once, and trailing pointerup+click must NOT double-fire
+  btn.emit('pointerdown', { pointerType: 'mouse', button: 0 });
+  await new Promise((r) => setTimeout(r, 70));
+  assert.equal(logoutCalls, 1);
+  assert.equal(btn.classList.contains('wmd-hold-confirmed'), true);
+  btn.emit('pointerup');
+  btn.click();
+  assert.equal(logoutCalls, 1);
 });
 
 test('full website pages, filters, booking ownership, vault, partner, and clinic queue flows', async () => {

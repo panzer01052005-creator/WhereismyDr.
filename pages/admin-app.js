@@ -163,6 +163,7 @@
       if (href.includes('/api/auth/logout')) {
         a.classList.add('logout-link');
         a.onclick = (e) => { e.preventDefault(); logout(); };
+        if (window.WMDHoldLogout) window.WMDHoldLogout.attach(a, logout);
       } else if (activeNav && href.includes(activeNav)) {
         a.classList.add('active');
       }
@@ -171,6 +172,7 @@
     const headerBtn = document.querySelector('.admin-bar button');
     if (headerBtn && /log\s*out/i.test(headerBtn.textContent || '')) {
       headerBtn.onclick = logout;
+      if (window.WMDHoldLogout) window.WMDHoldLogout.attach(headerBtn, logout);
     }
 
     const searchInput = document.querySelector('.admin-bar input');

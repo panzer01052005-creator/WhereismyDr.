@@ -544,12 +544,15 @@
           const outBtn = document.createElement('button');
           outBtn.type = 'button';
           outBtn.id = 'wmd-header-logout';
-          outBtn.className = 'wmd-pill';
-          outBtn.style.cssText = 'padding:6px 10px;font-size:0.78rem;color:#DC2626;border-color:rgba(220,38,38,0.35)';
+          outBtn.className = 'wmd-pill btn-logout';
+          outBtn.dataset.wmdHoldLogout = '1';
+          outBtn.style.cssText = 'padding:6px 10px;font-size:0.78rem';
           outBtn.textContent = 'Log Out';
           outBtn.onclick = () => WMD.logout({ redirectTo: '/login' });
           actions.appendChild(outBtn);
+          if (window.WMDHoldLogout) window.WMDHoldLogout.attach(outBtn, () => WMD.logout({ redirectTo: '/login' }));
         }
+        if (window.WMDHoldLogout) window.WMDHoldLogout.attachAll(document);
       }
       const qTab = document.getElementById('wmd-mob-queue-tab');
       if (qTab && boot.activeQueue) {
@@ -734,7 +737,7 @@
 
     document.addEventListener('click', (e) => {
       const target = e.target && e.target.closest ? e.target.closest(SQUASH_SELECTOR) : null;
-      if (target) triggerButtonSquash(target);
+      if (target && (!target.dataset || target.dataset.wmdHoldLogout !== '1')) triggerButtonSquash(target);
     });
   }
 
