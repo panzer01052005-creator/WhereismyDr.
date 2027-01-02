@@ -4,7 +4,10 @@
   --amber:#f5a623; --danger:#b3152f;
 }
 * { box-sizing:border-box }
-body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif }
+@view-transition { navigation: auto }
+html { scroll-behavior: smooth }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif; animation: wmdLegacyEnter .22s cubic-bezier(.22,1,.36,1) }
+@keyframes wmdLegacyEnter { from { opacity:.94; transform:translateY(5px) } to { opacity:1; transform:none } }
 a { color:inherit }
 button,input,select,textarea { font:inherit }
 button { cursor:pointer }

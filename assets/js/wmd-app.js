@@ -559,6 +559,117 @@
     }
   };
 
+  const prefetchedUrls = new Set();
+
+  function getNavProgressEl() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let bar = document.getElementById('wmd-nav-progress');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'wmd-nav-progress';
+      bar.className = 'wmd-nav-progress';
+      bar.setAttribute('aria-hidden', 'true');
+      document.body.prepend(bar);
+    }
+    return bar;
+  }
+
+  function startNavProgress() {
+    const bar = getNavProgressEl();
+    if (!bar) return;
+    bar.classList.remove('done');
+    void bar.offsetWidth;
+    bar.classList.add('active');
+  }
+
+  function resetPageTransition() {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.body.classList.remove('wmd-page-leaving');
+    const bar = document.getElementById('wmd-nav-progress');
+    if (bar && bar.classList.contains('active')) {
+      bar.classList.remove('active');
+      bar.classList.add('done');
+      setTimeout(() => bar.classList.remove('done'), 240);
+    }
+  }
+
+  function parseSafeNavUrl(href) {
+    if (!href) return null;
+    try {
+      const url = new URL(href, window.location.href);
+      if (url.origin !== window.location.origin) return null;
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+      if (url.pathname.startsWith('/api/')) return null;
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
+  function prefetchUrl(href) {
+    if (prefetchedUrls.size >= 24) return;
+    const url = parseSafeNavUrl(href);
+    if (!url || prefetchedUrls.has(url.href)) return;
+    if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+    prefetchedUrls.add(url.href);
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = url.href;
+    link.as = 'document';
+    document.head.appendChild(link);
+  }
+
+  WMD.navigate = function (url) {
+    const target = parseSafeNavUrl(url);
+    if (!target) {
+      window.location.href = url;
+      return;
+    }
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    startNavProgress();
+    if (reduced || ('onpagereveal' in window)) {
+      window.location.href = target.href;
+      return;
+    }
+    document.body.classList.add('wmd-page-leaving');
+    setTimeout(() => { window.location.href = target.href; }, 120);
+  };
+
+  function initSmoothTransitions() {
+    if (typeof window === 'undefined' || window.__wmdTransitionsBound) return;
+    window.__wmdTransitionsBound = true;
+
+    window.addEventListener('pageshow', resetPageTransition);
+
+    const onHint = (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.target || a.hasAttribute('download')) return;
+      prefetchUrl(a.getAttribute('href'));
+    };
+    document.addEventListener('pointerenter', onHint, true);
+    document.addEventListener('focusin', onHint, true);
+
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.hasAttribute('download')) return;
+      if (a.target && a.target !== '_self') return;
+      const url = parseSafeNavUrl(a.getAttribute('href'));
+      if (!url) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      startNavProgress();
+      if (reduced || ('onpagereveal' in window)) return;
+
+      e.preventDefault();
+      document.body.classList.add('wmd-page-leaving');
+      setTimeout(() => { window.location.href = url.href; }, 120);
+    });
+  }
+
+  initSmoothTransitions();
+
   window.WMD = WMD;
   WMD.applyTheme(WMD.getTheme());
 })();

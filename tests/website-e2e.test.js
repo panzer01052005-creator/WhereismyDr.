@@ -110,11 +110,18 @@ class CookieClient {
   }
 }
 
-test('client JS helpers stay synced and all site HTML inline scripts parse cleanly', () => {
+test('client JS and CSS helpers stay synced and all site HTML inline scripts parse cleanly', () => {
   const pubJs = fs.readFileSync(path.join(ROOT, 'public/assets/js/wmd-app.js'));
   const rootJs = fs.readFileSync(path.join(ROOT, 'assets/js/wmd-app.js'));
   assert.equal(pubJs.equals(rootJs), true, 'public/assets/js/wmd-app.js and assets/js/wmd-app.js must stay synchronized');
+  assert.match(pubJs.toString('utf8'), /initSmoothTransitions/);
   new vm.Script(pubJs.toString('utf8'), { filename: 'wmd-app.js' });
+
+  const pubCss = fs.readFileSync(path.join(ROOT, 'public/assets/css/wmd.css'));
+  const rootCss = fs.readFileSync(path.join(ROOT, 'assets/css/wmd.css'));
+  assert.equal(pubCss.equals(rootCss), true, 'public/assets/css/wmd.css and assets/css/wmd.css must stay synchronized');
+  assert.match(pubCss.toString('utf8'), /@view-transition/);
+  assert.match(pubCss.toString('utf8'), /\.wmd-nav-progress/);
 
   const siteFiles = fs.readdirSync(path.join(ROOT, 'site')).filter((f) => f.endsWith('.html'));
   assert.ok(siteFiles.length >= 29);
