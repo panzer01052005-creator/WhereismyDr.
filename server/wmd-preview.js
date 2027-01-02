@@ -895,7 +895,12 @@ router.get('/wmd/pharmacies', (req, res) => {
 router.post('/wmd/bookings', (req, res) => {
   const s = getStore();
   const u = resolvePreviewUser(req, s);
-  const gk = getPreviewGuestKey(req, res);
+  if (!u) {
+    return res.status(401).json({
+      error: 'Please sign in to book an appointment.',
+      requiresAuth: true
+    });
+  }
   const { doctorId, visitMode = 'in_clinic', appointmentDate = todayISO(0), timeSlot = 'Live Queue', patientName, patientPhone, relation = 'Self', reason = '', paymentMethod = 'clinic' } = req.body || {};
   const doc = s.doctors.find((d) => d.id === doctorId || d.slug === doctorId) || s.doctors[0];
   const tokenNo = Math.max(doc.servingToken + doc.queueCount + 1, 15);
@@ -909,11 +914,11 @@ router.post('/wmd/bookings', (req, res) => {
     timeSlot: visitMode === 'live_queue' ? 'Live Queue (Instant)' : timeSlot,
     feeSnapshot: visitMode === 'video' ? doc.telehealthFee : doc.consultationFee,
     paymentMethod: visitMode === 'video' ? 'online' : paymentMethod,
-    patientSnapshot: { name: patientName || u?.name || 'Guest Patient', phone: patientPhone || u?.phone || '+91 98110 00000', relation },
+    patientSnapshot: { name: patientName || u.name || 'Patient', phone: patientPhone || u.phone || '', relation },
     reason,
     doctorSlug: doc.slug,
-    userEmail: u?.email || null,
-    guestKey: u ? null : gk,
+    userEmail: u.email,
+    guestKey: null,
     notifyWhatsApp: true,
     notifyPush: true,
     notifySMS: false,
@@ -1269,6 +1274,10 @@ router.get('/appointments/my', (_req, res) => {
 });
 
 router.post('/appointments/hold', (req, res) => {
+  const s = getStore();
+  if (!resolvePreviewUser(req, s)) {
+    return res.status(401).json({ error: 'Please sign in to book an appointment.', requiresAuth: true });
+  }
   res.status(201).json({
     holdId: 'hold-' + crypto.randomBytes(4).toString('hex'),
     expiresAt: new Date(Date.now() + 7 * 60 * 1000).toISOString(),
@@ -1279,6 +1288,10 @@ router.post('/appointments/hold', (req, res) => {
 
 router.post('/appointments', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u) {
+    return res.status(401).json({ error: 'Please sign in to book an appointment.', requiresAuth: true });
+  }
   const doc = s.doctors.find((d) => d.id === req.body?.doctorId || d.slug === req.body?.doctorId) || s.doctors[0];
   const tokenNo = Math.max(doc.servingToken + doc.queueCount + 1, 15);
   doc.queueCount += 1;
@@ -1291,9 +1304,10 @@ router.post('/appointments', (req, res) => {
     timeSlot: req.body?.timeSlot || '12:15 PM',
     feeSnapshot: doc.consultationFee,
     paymentMethod: req.body?.paymentMethod || 'clinic',
-    patientSnapshot: { name: req.body?.patientName || s.user.name, phone: req.body?.patientPhone || s.user.phone, relation: 'Self' },
+    patientSnapshot: { name: req.body?.patientName || u.name, phone: req.body?.patientPhone || u.phone, relation: 'Self' },
     reason: req.body?.reason || 'Consultation',
     doctorSlug: doc.slug,
+    userEmail: u.email,
     source: req.body?.source || 'online'
   };
   s.bookings.unshift(b);

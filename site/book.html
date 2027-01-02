@@ -46,14 +46,14 @@
       try {
         const [{ doctor }, dash] = await Promise.all([
           WMD.api(`/api/wmd/doctors/${encodeURIComponent(idOrSlug)}`),
-          WMD.api('/api/wmd/dashboard').catch(() => ({ user: {} }))
+          WMD.api('/api/wmd/dashboard').catch(() => null)
         ]);
 
         const fee = mode === 'video' ? doctor.telehealthFee : doctor.consultationFee;
-        const user = dash.user || {};
-        const family = user.familyMembers || [];
+        const user = dash && dash.user ? dash.user : null;
+        const currentNext = encodeURIComponent(window.location.pathname + window.location.search);
 
-        root.innerHTML = `
+        const summaryBanner = `
           <div style="margin-bottom:14px"><a href="/doctor/${WMD.esc(doctor.slug)}" class="btn btn-outline btn-sm">← Change Slot or Mode</a></div>
           <h1 style="margin:0 0 18px;font-size:clamp(1.45rem,3vw,2rem)">⚡ One-Tap Booking Checkout</h1>
 
@@ -71,23 +71,42 @@
               <div style="font-size:0.76rem;color:#CBE1FA">TOTAL CONSULT FEE</div>
               <div style="font-size:1.5rem;font-weight:800">₹${fee}</div>
             </div>
-          </section>
+          </section>`;
 
+        if (!user) {
+          root.innerHTML = `
+            ${summaryBanner}
+            <section class="wmd-card" id="book-auth-gate" style="text-align:center;padding:30px 24px">
+              <span class="badge badge-cyan" style="margin-bottom:10px">🔐 SIGN IN REQUIRED</span>
+              <h2 style="margin:0 0 8px;font-size:1.35rem">Please sign in to confirm your appointment</h2>
+              <p style="margin:0 auto 20px;max-width:500px;color:var(--ink-muted)">Appointments can only be booked with a signed-in account so your live token, WhatsApp alerts, and QR pass stay securely linked to you.</p>
+              <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+                <a href="/login?next=${currentNext}" class="btn btn-primary btn-lg">Sign In to Book →</a>
+                <a href="/signup?next=${currentNext}" class="btn btn-lime btn-lg">Create Free Account →</a>
+              </div>
+            </section>`;
+          return;
+        }
+
+        const family = user.familyMembers || [];
+
+        root.innerHTML = `
+          ${summaryBanner}
           <form class="wmd-card" id="checkout-form" style="display:flex;flex-direction:column;gap:16px">
             <h2 style="margin:0;font-size:1.15rem">Patient Details (30-Second Form)</h2>
             <div class="wmd-pills" id="relation-pills">
-              <button type="button" class="wmd-pill active" data-rel="Self" data-name="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : 'Aarav Sharma')}">Booking for Myself</button>
+              <button type="button" class="wmd-pill active" data-rel="Self" data-name="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : '')}">Booking for Myself</button>
               ${family.map((f) => `<button type="button" class="wmd-pill" data-rel="${WMD.esc(f.relation)}" data-name="${WMD.esc(f.name)}">👪 ${WMD.esc(f.name)}</button>`).join('')}
             </div>
 
             <div class="grid-2">
               <div class="wmd-field">
                 <label for="bk-name">Patient Full Name</label>
-                <input id="bk-name" class="wmd-input" type="text" required value="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : 'Aarav Sharma')}">
+                <input id="bk-name" class="wmd-input" type="text" required value="${WMD.esc(user.name ? user.name.replace(' (Preview)', '') : '')}">
               </div>
               <div class="wmd-field">
                 <label for="bk-phone">Mobile Number (WhatsApp Token Alerts)</label>
-                <input id="bk-phone" class="wmd-input" type="tel" required value="${WMD.esc(user.phone || '+91 98110 12345')}">
+                <input id="bk-phone" class="wmd-input" type="tel" required value="${WMD.esc(user.phone || '')}" placeholder="+91 98XXXXXXXX">
               </div>
             </div>
 
@@ -150,6 +169,9 @@
             btn.disabled = false;
             btn.textContent = `Confirm Token & Book Now (₹${fee}) →`;
             WMD.toast(err.message);
+            if (/sign in/i.test(err.message || '')) {
+              setTimeout(() => { window.location.href = `/login?next=${currentNext}`; }, 600);
+            }
           }
         });
       } catch (err) {

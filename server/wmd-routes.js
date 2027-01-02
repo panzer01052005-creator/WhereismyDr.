@@ -1100,7 +1100,12 @@ router.get('/pharmacies', async (req, res) => {
 router.post('/bookings', async (req, res) => {
   try {
     const user = await resolveCurrentUser(req);
-    const gk = getGuestKey(req, res);
+    if (!user) {
+      return res.status(401).json({
+        error: 'Please sign in to book an appointment.',
+        requiresAuth: true
+      });
+    }
     const {
       doctorId,
       doctorFacilityId: requestedDfId,
@@ -1134,7 +1139,7 @@ router.post('/bookings', async (req, res) => {
     const fee = visitMode === 'video' ? doctor.telehealthFee : baseFee;
 
     const appt = await Appointment.create({
-      ...(user?._id ? { patientId: user._id } : {}),
+      patientId: user._id,
       doctorFacilityId: chosenDfId,
       appointmentDate,
       timeSlot: visitMode === 'live_queue' ? 'Live Queue (Instant)' : timeSlot,
@@ -1142,8 +1147,8 @@ router.post('/bookings', async (req, res) => {
       tokenNo: baseToken,
       status: 'confirmed',
       patientSnapshot: {
-        name: (patientName || user?.name || 'Guest Patient').trim(),
-        phone: (patientPhone || user?.phone || '+91 98110 00000').trim(),
+        name: (patientName || user.name || 'Patient').trim(),
+        phone: (patientPhone || user.phone || '').trim(),
         relation
       },
       reason: String(reason || '').slice(0, 220),
@@ -1160,7 +1165,6 @@ router.post('/bookings', async (req, res) => {
     const videoRoomCode = visitMode === 'video' ? `WMD-VID-${baseToken}-${uniqueSuffix.toUpperCase()}` : '';
     await BookingExtension.create({
       appointmentId: appt._id,
-      guestKey: user ? undefined : gk,
       visitMode,
       notifyWhatsApp: true,
       notifyPush: true,

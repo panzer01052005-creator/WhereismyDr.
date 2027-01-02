@@ -216,8 +216,8 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
     const unauthRecords = await stranger.req('/api/wmd/records');
     assert.equal(unauthRecords.status, 401);
 
-    // 5. Guest booking creation, tracking, push back, alert toggle & cancel isolation
-    const booked = await guest.req('/api/wmd/bookings', {
+    // 5. Unauthenticated visitors cannot book appointments (401 on booking & legacy hold/create endpoints)
+    const unauthBook = await guest.req('/api/wmd/bookings', {
       method: 'POST',
       body: {
         doctorId: 'dr-aanya-mehta',
@@ -228,37 +228,17 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
         paymentMethod: 'clinic'
       }
     });
-    assert.equal(booked.status, 201);
-    const bkId = booked.data.booking.id;
-    assert.ok(guest.cookies.get('wmd_guest'));
+    assert.equal(unauthBook.status, 401);
+    assert.equal(unauthBook.data.requiresAuth, true);
+    assert.equal((await guest.req('/api/appointments/hold', { method: 'POST', body: {} })).status, 401);
+    assert.equal((await guest.req('/api/appointments', { method: 'POST', body: { doctorId: 'dr-aanya-mehta' } })).status, 401);
 
-    const ownActiveTrack = await guest.req('/api/wmd/bookings/active/track');
-    assert.equal(ownActiveTrack.status, 200);
-    assert.equal(ownActiveTrack.data.tracking.id, bkId);
+    const bookPage = await guest.req('/book/dr-aanya-mehta');
+    assert.equal(bookPage.status, 200);
+    assert.match(bookPage.data, /book-auth-gate/);
+    assert.match(bookPage.data, /Please sign in to confirm your appointment/);
 
-    // Stranger cannot view or mutate guest booking
-    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}`)).status, 403);
-    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}/action`, {
-      method: 'POST',
-      body: { action: 'cancel' }
-    })).status, 403);
-
-    // Guest can push back, toggle alerts, and cancel own booking
-    const pushRes = await guest.req(`/api/wmd/bookings/${bkId}/action`, {
-      method: 'POST',
-      body: { action: 'push_back_one_slot' }
-    });
-    assert.equal(pushRes.status, 200);
-    assert.equal(pushRes.data.tracking.pushedBackCount, 1);
-
-    const cancelRes = await guest.req(`/api/wmd/bookings/${bkId}/action`, {
-      method: 'POST',
-      body: { action: 'cancel' }
-    });
-    assert.equal(cancelRes.status, 200);
-    assert.equal(cancelRes.data.tracking.status, 'cancelled');
-
-    // 6. Authenticated Patient Vault, Saved, Reviews & Preferences
+    // 6. Authenticated Patient: Register -> Book -> Track -> Push Back -> Cancel + Vault, Saved, Reviews & Preferences
     const patient = new CookieClient(baseUrl);
     const reg = await patient.req('/api/auth/register', {
       method: 'POST',
@@ -277,6 +257,46 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
     assert.equal(patDash.status, 200);
     assert.equal(patDash.data.isAuthenticated, true);
     assert.equal(patDash.data.appointments.length, 0);
+
+    const booked = await patient.req('/api/wmd/bookings', {
+      method: 'POST',
+      body: {
+        doctorId: 'dr-aanya-mehta',
+        visitMode: 'in_clinic',
+        patientName: 'E2E Patient',
+        patientPhone: '+91 98222 33445',
+        reason: 'Rash check',
+        paymentMethod: 'clinic'
+      }
+    });
+    assert.equal(booked.status, 201);
+    const bkId = booked.data.booking.id;
+
+    const ownActiveTrack = await patient.req('/api/wmd/bookings/active/track');
+    assert.equal(ownActiveTrack.status, 200);
+    assert.equal(ownActiveTrack.data.tracking.id, bkId);
+
+    // Stranger cannot view or mutate patient's booking
+    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}`)).status, 403);
+    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'cancel' }
+    })).status, 403);
+
+    // Signed-in owner can push back and cancel own booking
+    const pushRes = await patient.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'push_back_one_slot' }
+    });
+    assert.equal(pushRes.status, 200);
+    assert.equal(pushRes.data.tracking.pushedBackCount, 1);
+
+    const cancelRes = await patient.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'cancel' }
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.data.tracking.status, 'cancelled');
 
     const newRec = await patient.req('/api/wmd/records', {
       method: 'POST',
