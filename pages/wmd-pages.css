@@ -19,7 +19,7 @@ button { cursor:pointer }
 .brand-mark { width:46px; height:46px; margin-right:8px; object-fit:contain }
 .nav { display:flex; gap:16px; align-items:center }
 .nav a { text-decoration:none; color:var(--mute); font-weight:600 }
-.btn { border:1px solid var(--line); border-radius:999px; background:var(--card); padding:9px 15px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center }
+.btn { border:1px solid var(--line); border-radius:999px; background:var(--card); padding:9px 15px; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; transform-origin:center center; transition:transform .26s cubic-bezier(.34,1.56,.64,1), background .18s, border-color .18s }
 .btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:800 }
 .hero { border-radius:28px; background:var(--ink); color:#fff; padding:52px; margin:28px 0; position:relative; overflow:hidden }
 .hero:after { content:""; position:absolute; width:360px; height:360px; right:-120px; top:-150px; border:70px solid #00c2d133; border-radius:50% }
@@ -37,7 +37,8 @@ button { cursor:pointer }
 .section { margin:32px 0 }
 .section h2 { font-size:28px; letter-spacing:-.02em }
 .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 }
-.tabs button,.tabs a { border:1px solid var(--line); border-radius:999px; background:var(--card); padding:8px 13px; text-decoration:none }
+.tabs button,.tabs a { border:1px solid var(--line); border-radius:999px; background:var(--card); padding:8px 13px; text-decoration:none; transform-origin:center center; transition:transform .26s cubic-bezier(.34,1.56,.64,1), background .18s, border-color .18s }
+.btn:active:not(:disabled), .tabs button:active:not(:disabled), .tabs a:active { transform:translateY(1px) scaleX(1.04) scaleY(.89); transition-duration:.08s }
 .tabs [aria-current="page"],.tabs button.active { background:var(--blue); border-color:var(--blue); color:#fff }
 .searchbar { display:flex; gap:8px; margin:16px 0 }
 .searchbar input,.field input,.field select,.field textarea { width:100%; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:11px 13px }
@@ -112,3 +113,4 @@ dialog.admin-dialog::backdrop { background:rgba(11,29,58,.55) }
 .row-actions { display:flex; gap:6px; flex-wrap:wrap }
 .stars { color:#d97706; letter-spacing:1px; font-weight:700 }
 @media(max-width:760px){.w{padding:0 16px}.topbar .w{flex-wrap:wrap;padding-block:10px}.nav{order:3;width:100%;overflow:auto}.hero{padding:32px 24px}.hero h1{font-size:38px}.split,.grid3{grid-template-columns:1fr}.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto}.sidebar nav{display:flex;overflow:auto}.sidebar nav a{white-space:nowrap}.sidebar a.logout-link{margin-top:0}.footer .grid{grid-template-columns:1fr}.profile-head{align-items:flex-start}.detail-kv{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){body{animation:none}.btn,.tabs button,.tabs a{transition:none!important;transform:none!important}}

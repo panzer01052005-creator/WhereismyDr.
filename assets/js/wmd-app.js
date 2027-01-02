@@ -40,6 +40,39 @@
     WMD.applyTheme(WMD.getTheme() === 'dark' ? 'light' : 'dark');
   };
 
+  WMD.getButtonSquash = function () {
+    try {
+      return localStorage.getItem('wmd_btn_squash') !== 'off';
+    } catch {
+      return true;
+    }
+  };
+
+  WMD.applyButtonSquash = function (enabled) {
+    const on = enabled !== false;
+    if (typeof document === 'undefined') return on;
+    document.documentElement.setAttribute('data-btn-squash', on ? 'on' : 'off');
+    document.querySelectorAll('[data-wmd-squash-switch]').forEach((sw) => {
+      sw.classList.toggle('active', on);
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    const stateEl = document.getElementById('s-squash-state');
+    if (stateEl) stateEl.textContent = on ? 'On' : 'Off';
+    return on;
+  };
+
+  WMD.setButtonSquash = function (enabled) {
+    const on = enabled !== false;
+    try {
+      localStorage.setItem('wmd_btn_squash', on ? 'on' : 'off');
+    } catch {}
+    return WMD.applyButtonSquash(on);
+  };
+
+  WMD.toggleButtonSquash = function () {
+    return WMD.setButtonSquash(!WMD.getButtonSquash());
+  };
+
   WMD.LOCATION_PRESETS = [
     { city: 'Meerut', area: 'Saket & Shastri Nagar', lat: 28.9845, lng: 77.7064 },
     { city: 'Meerut', area: 'Ganga Nagar & NH-58', lat: 28.9990, lng: 77.7420 },
@@ -585,6 +618,7 @@
   function resetPageTransition() {
     if (typeof document === 'undefined' || !document.body) return;
     document.body.classList.remove('wmd-page-leaving');
+    document.querySelectorAll('.wmd-btn-squash').forEach((el) => el.classList.remove('wmd-btn-squash'));
     const bar = document.getElementById('wmd-nav-progress');
     if (bar && bar.classList.contains('active')) {
       bar.classList.remove('active');
@@ -668,8 +702,46 @@
     });
   }
 
+  const SQUASH_SELECTOR = '.btn, .btn-giant-next, .wmd-pill, .wmd-icon-btn, .wmd-avatar-btn, .wmd-loc-pill, .wmd-urgent-pill, .wmd-nav-link, .wmd-mob-tab, .wmd-map-btn, .wmd-preview-tab, .wmd-followup-badge, .wmd-toggle-switch, [data-squash]';
+  const squashTimers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+  function triggerButtonSquash(el) {
+    if (!el || !WMD.getButtonSquash()) return;
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    if (squashTimers && squashTimers.has(el)) {
+      clearTimeout(squashTimers.get(el));
+    }
+    el.classList.remove('wmd-btn-squash');
+    void el.offsetWidth;
+    el.classList.add('wmd-btn-squash');
+
+    const finish = () => {
+      el.classList.remove('wmd-btn-squash');
+      if (squashTimers) squashTimers.delete(el);
+    };
+    el.addEventListener('animationend', finish, { once: true });
+    const tid = setTimeout(finish, 380);
+    if (squashTimers) squashTimers.set(el, tid);
+  }
+
+  function initButtonSquash() {
+    if (typeof window === 'undefined' || window.__wmdButtonSquashBound) return;
+    window.__wmdButtonSquashBound = true;
+    WMD.applyButtonSquash(WMD.getButtonSquash());
+
+    document.addEventListener('click', (e) => {
+      const target = e.target && e.target.closest ? e.target.closest(SQUASH_SELECTOR) : null;
+      if (target) triggerButtonSquash(target);
+    });
+  }
+
   initSmoothTransitions();
+  initButtonSquash();
 
   window.WMD = WMD;
   WMD.applyTheme(WMD.getTheme());
+  WMD.applyButtonSquash(WMD.getButtonSquash());
 })();

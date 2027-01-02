@@ -115,6 +115,8 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   const rootJs = fs.readFileSync(path.join(ROOT, 'assets/js/wmd-app.js'));
   assert.equal(pubJs.equals(rootJs), true, 'public/assets/js/wmd-app.js and assets/js/wmd-app.js must stay synchronized');
   assert.match(pubJs.toString('utf8'), /initSmoothTransitions/);
+  assert.match(pubJs.toString('utf8'), /initButtonSquash/);
+  assert.match(pubJs.toString('utf8'), /toggleButtonSquash/);
   new vm.Script(pubJs.toString('utf8'), { filename: 'wmd-app.js' });
 
   const pubCss = fs.readFileSync(path.join(ROOT, 'public/assets/css/wmd.css'));
@@ -122,6 +124,77 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   assert.equal(pubCss.equals(rootCss), true, 'public/assets/css/wmd.css and assets/css/wmd.css must stay synchronized');
   assert.match(pubCss.toString('utf8'), /@view-transition/);
   assert.match(pubCss.toString('utf8'), /\.wmd-nav-progress/);
+  assert.match(pubCss.toString('utf8'), /@keyframes wmdBtnSquash/);
+  assert.match(pubCss.toString('utf8'), /\.wmd-toggle-switch/);
+
+  const legacyCss = fs.readFileSync(path.join(ROOT, 'pages/wmd-pages.css'), 'utf8');
+  assert.match(legacyCss, /scaleX\(1\.04\) scaleY\(\.89\)/);
+
+  const settingsHtml = fs.readFileSync(path.join(ROOT, 'site/settings.html'), 'utf8');
+  assert.match(settingsHtml, /id="s-squash-toggle"/);
+  assert.match(settingsHtml, /WMD\.toggleButtonSquash/);
+
+  // Verify button squash toggle state & click class trigger in a lightweight DOM sandbox
+  const attrs = {};
+  const store = new Map();
+  const docListeners = {};
+  const makeEl = () => {
+    const cls = new Set();
+    return {
+      disabled: false,
+      offsetWidth: 42,
+      classList: {
+        add: (c) => cls.add(c),
+        remove: (c) => cls.delete(c),
+        toggle: (c, force) => (force ? cls.add(c) : cls.delete(c)),
+        contains: (c) => cls.has(c)
+      },
+      setAttribute: () => {},
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      addEventListener: () => {},
+      closest: () => null
+    };
+  };
+  const fakeBtn = makeEl();
+  fakeBtn.closest = (sel) => (sel && sel.includes('.btn') ? fakeBtn : null);
+  const fakeDoc = {
+    documentElement: {
+      setAttribute: (k, v) => { attrs[k] = v; }
+    },
+    addEventListener: (ev, fn) => {
+      docListeners[ev] = docListeners[ev] || [];
+      docListeners[ev].push(fn);
+    },
+    querySelectorAll: () => [],
+    getElementById: () => null
+  };
+  const ctx = {
+    window: {
+      location: { protocol: 'https:', hostname: 'whereismydr.vercel.app', pathname: '/', search: '', hash: '', href: 'https://whereismydr.vercel.app/' },
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {}
+    },
+    document: fakeDoc,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); }
+    },
+    URL,
+    setTimeout,
+    clearTimeout
+  };
+  ctx.window.document = fakeDoc;
+  ctx.window.localStorage = ctx.localStorage;
+  vm.runInNewContext(pubJs.toString('utf8'), ctx);
+  assert.equal(ctx.window.WMD.getButtonSquash(), true);
+  assert.equal(attrs['data-btn-squash'], 'on');
+  for (const fn of (docListeners.click || [])) fn({ target: fakeBtn, defaultPrevented: false, button: 0 });
+  assert.equal(fakeBtn.classList.contains('wmd-btn-squash'), true);
+  assert.equal(ctx.window.WMD.toggleButtonSquash(), false);
+  assert.equal(attrs['data-btn-squash'], 'off');
+  assert.equal(ctx.window.WMD.toggleButtonSquash(), true);
+  assert.equal(attrs['data-btn-squash'], 'on');
 
   const siteFiles = fs.readdirSync(path.join(ROOT, 'site')).filter((f) => f.endsWith('.html'));
   assert.ok(siteFiles.length >= 29);

@@ -44,6 +44,18 @@
         <div class="wmd-field"><label for="s-phone">WhatsApp Alert Number</label><input id="s-phone" class="wmd-input" placeholder="+91 98XXXXXXXX"></div>
         <div class="wmd-field"><label for="s-city">Default City Hub</label><select id="s-city" class="wmd-select"><option>Meerut</option><option>Delhi NCR</option><option>Bengaluru</option><option>Mumbai</option></select></div>
         <div class="wmd-field"><label for="s-theme">Theme Appearance</label><select id="s-theme" class="wmd-select"><option value="light">Soft Ice Light Mode (#F4F8FB)</option><option value="dark">Deep Slate Dark Mode (#0A0F1C)</option></select></div>
+        <div class="wmd-toggle-row">
+          <div class="wmd-toggle-meta">
+            <strong>Button Toggle Squash</strong>
+            <span>Tactile squash-and-bounce press feedback across buttons &amp; pills</span>
+          </div>
+          <div class="wmd-toggle-ctrl">
+            <span id="s-squash-state" class="wmd-toggle-state">On</span>
+            <button type="button" id="s-squash-toggle" data-wmd-squash-switch="1" role="switch" aria-checked="true" aria-label="Toggle button squash animation" class="wmd-toggle-switch active">
+              <span class="wmd-toggle-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
         <button type="submit" class="btn btn-primary">Save Settings</button>
       </form>
 
@@ -83,6 +95,14 @@
     (async function () {
       WMD.renderShell();
       document.getElementById('s-theme').value = WMD.getTheme();
+      const squashBtn = document.getElementById('s-squash-toggle');
+      if (squashBtn) {
+        WMD.applyButtonSquash(WMD.getButtonSquash());
+        squashBtn.onclick = () => {
+          const next = WMD.toggleButtonSquash();
+          WMD.toast(next ? 'Button toggle squash enabled' : 'Button toggle squash disabled');
+        };
+      }
 
       async function load() {
         let dash;
