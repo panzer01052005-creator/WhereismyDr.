@@ -40,7 +40,25 @@
       const id = decodeURIComponent(parts[1] || 'active');
 
       async function load() {
+        const currentNext = encodeURIComponent(window.location.pathname + window.location.search);
+        const showAuthGate = () => {
+          root.innerHTML = `
+            <section class="wmd-card" id="track-auth-gate" style="text-align:center;padding:34px 24px">
+              <span class="badge badge-cyan" style="margin-bottom:10px">🔐 SIGN IN REQUIRED</span>
+              <h1 style="margin:0 0 8px;font-size:clamp(1.4rem,3vw,1.9rem)">Sign in to view Live Queue</h1>
+              <p style="margin:0 auto 20px;max-width:500px;color:var(--ink-muted)">You must be logged in to see real-time queue tokens, live wait counts, and turn progress.</p>
+              <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+                <a href="/login?next=${currentNext}" class="btn btn-primary btn-lg">Sign In to View Queue →</a>
+                <a href="/signup?next=${currentNext}" class="btn btn-lime btn-lg">Create Free Account →</a>
+              </div>
+            </section>`;
+        };
         try {
+          const boot = await WMD.api('/api/wmd/bootstrap').catch(() => null);
+          if (!boot || !boot.user) {
+            showAuthGate();
+            return;
+          }
           const { tracking: t } = await WMD.api(`/api/wmd/bookings/${encodeURIComponent(id)}/track`);
           const doc = t.doctor || {};
           const fac = t.facility || {};
@@ -162,6 +180,10 @@
             }
           });
         } catch (err) {
+          if (/sign in/i.test(err?.message || '')) {
+            showAuthGate();
+            return;
+          }
           root.innerHTML = WMD.emptyState('⏱️', 'No active queue token right now', 'Grab an instant token with an open doctor near you to watch live queue progress here.', 'Find Open Doctors', '/explore');
         }
       }

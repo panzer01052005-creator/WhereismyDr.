@@ -106,6 +106,14 @@ function getGuestKey(req, res) {
   return gk || 'default_guest';
 }
 
+function redactDoctorQueue(doc, isAuthenticated) {
+  if (!doc || isAuthenticated) {
+    return doc ? { ...doc, liveQueueHidden: false } : doc;
+  }
+  const { servingToken, queueCount, currentWaitMins, ...safe } = doc;
+  return { ...safe, liveQueueHidden: true };
+}
+
 async function resolveCurrentUser(req) {
   const secret = getJwtSecret();
   const token = req.cookies?.wimd_session || req.cookies?.wmd_auth;
@@ -706,8 +714,10 @@ router.get('/places', async (req, res) => {
 // 2. DOCTORS LIST & SINGLE PROFILE
 router.get('/doctors', async (req, res) => {
   try {
-    const doctors = await enrichDoctors(req.query);
-    res.json({ doctors, count: doctors.length });
+    const user = await resolveCurrentUser(req);
+    const isAuthed = Boolean(user);
+    const doctors = (await enrichDoctors(req.query)).map((d) => redactDoctorQueue(d, isAuthed));
+    res.json({ doctors, count: doctors.length, liveQueueHidden: !isAuthed });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -774,7 +784,7 @@ router.get('/doctors/:idOrSlug', async (req, res) => {
     }).lean();
 
     res.json({
-      doctor,
+      doctor: redactDoctorQueue(doctor, Boolean(user)),
       slots,
       reviews: combinedReviews,
       isSaved: Boolean(saved),
@@ -819,11 +829,15 @@ router.get('/specialties/:slug', async (req, res) => {
   try {
     const spec = await Specialty.findOne({ slug: req.params.slug }).lean();
     if (!spec) return res.status(404).json({ error: 'Specialty not found' });
-    const doctors = await enrichDoctors({ specialty: spec.slug, sort: req.query.sort || 'wait', lat: req.query.lat, lng: req.query.lng });
-    const avgFee = doctors.length
-      ? Math.round(doctors.reduce((s, d) => s + d.consultationFee, 0) / doctors.length)
+    const user = await resolveCurrentUser(req);
+    const isAuthed = Boolean(user);
+    const rawDoctors = await enrichDoctors({ specialty: spec.slug, sort: req.query.sort || 'wait', lat: req.query.lat, lng: req.query.lng });
+    const avgFee = rawDoctors.length
+      ? Math.round(rawDoctors.reduce((s, d) => s + d.consultationFee, 0) / rawDoctors.length)
       : 500;
-    const fastestWait = doctors.length ? Math.min(...doctors.map((d) => d.currentWaitMins)) : 12;
+    const fastestWait = isAuthed
+      ? (rawDoctors.length ? Math.min(...rawDoctors.map((d) => d.currentWaitMins)) : 12)
+      : null;
 
     res.json({
       specialty: {
@@ -835,9 +849,10 @@ router.get('/specialties/:slug', async (req, res) => {
         category: SPECIALTY_CATEGORY_MAP[spec.slug] || 'Specialists',
         icon: SPECIALTY_ICON_MAP[spec.slug] || '🩺',
         avgFee,
-        fastestWait
+        fastestWait,
+        liveQueueHidden: !isAuthed
       },
-      doctors
+      doctors: rawDoctors.map((d) => redactDoctorQueue(d, isAuthed))
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -886,6 +901,7 @@ router.post('/symptoms/match', async (req, res) => {
       matched = rules[rules.length - 1];
     }
 
+    const user = await resolveCurrentUser(req);
     const doctors = await enrichDoctors({ specialty: matched.slug, sort: 'wait' });
     res.json({
       emergencyAlert: false,
@@ -898,7 +914,7 @@ router.post('/symptoms/match', async (req, res) => {
         severity === 'moderate' ? 'Prefer a same-day open queue slot or quick Video triage today.' : 'Booking an open slot within 24 hours prevents escalation.',
         'Carry recent medications or photos of flare-ups if applicable.'
       ],
-      doctors: doctors.slice(0, 4)
+      doctors: doctors.slice(0, 4).map((d) => redactDoctorQueue(d, Boolean(user)))
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -908,11 +924,13 @@ router.post('/symptoms/match', async (req, res) => {
 // 5. CLINICS, HOSPITALS & DIAGNOSTIC LABS
 router.get('/facilities', async (req, res) => {
   try {
+    const user = await resolveCurrentUser(req);
+    const isAuthed = Boolean(user);
     const userCoords = parseUserCoords(req.query);
     const facs = await Facility.find({ status: 'active' }).lean();
     const metas = await FacilityLiveMeta.find({}).lean();
     const metaByFac = new Map(metas.map((m) => [String(m.facilityId), m]));
-    const docs = await enrichDoctors({});
+    const docs = (await enrichDoctors({})).map((d) => redactDoctorQueue(d, isAuthed));
 
     let list = facs.map((f) => {
       const m = metaByFac.get(String(f._id)) || {};
@@ -999,12 +1017,15 @@ router.get('/facilities/:idOrSlug', async (req, res) => {
     }
     if (!fac) return res.status(404).json({ error: 'Clinic or hospital not found' });
 
+    const user = await resolveCurrentUser(req);
     const userCoords = parseUserCoords(req.query);
     const allDocs = await enrichDoctors({ lat: req.query.lat, lng: req.query.lng });
-    const doctors = allDocs.filter((d) =>
-      (d.facility && d.facility.id === String(fac._id)) ||
-      (d.allFacilities || []).some((af) => af.facilityId === String(fac._id))
-    );
+    const doctors = allDocs
+      .filter((d) =>
+        (d.facility && d.facility.id === String(fac._id)) ||
+        (d.allFacilities || []).some((af) => af.facilityId === String(fac._id))
+      )
+      .map((d) => redactDoctorQueue(d, Boolean(user)));
 
     res.json({
       facility: {
@@ -1210,24 +1231,14 @@ function canAccessBooking(user, gk, appt, ext) {
 
 async function buildBookingPayload(apptId, req) {
   const user = await resolveCurrentUser(req);
+  if (!user) return { unauthenticated: true };
   const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
   let appt = null;
   if (apptId === 'active') {
-    if (user) {
-      appt = await Appointment.findOne({
-        patientId: user._id,
-        status: { $in: ['confirmed', 'checked_in', 'in_consultation'] }
-      }).sort({ createdAt: -1 }).lean();
-    } else if (gk) {
-      const exts = await BookingExtension.find({ guestKey: gk }).sort({ createdAt: -1 }).limit(10).lean();
-      const apptIds = exts.map((e) => e.appointmentId).filter(Boolean);
-      if (apptIds.length) {
-        appt = await Appointment.findOne({
-          _id: { $in: apptIds },
-          status: { $in: ['confirmed', 'checked_in', 'in_consultation'] }
-        }).sort({ createdAt: -1 }).lean();
-      }
-    }
+    appt = await Appointment.findOne({
+      patientId: user._id,
+      status: { $in: ['confirmed', 'checked_in', 'in_consultation'] }
+    }).sort({ createdAt: -1 }).lean();
   } else if (mongoose.isValidObjectId(apptId)) {
     appt = await Appointment.findById(apptId).lean();
   }
@@ -1286,6 +1297,7 @@ async function buildBookingPayload(apptId, req) {
 router.get('/bookings/:id', async (req, res) => {
   try {
     const payload = await buildBookingPayload(req.params.id, req);
+    if (payload?.unauthenticated) return res.status(401).json({ error: 'Please sign in to view this booking.', requiresAuth: true });
     if (!payload) return res.status(404).json({ error: 'Booking not found' });
     if (payload.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to view this ticket.' });
     res.json({ booking: payload });
@@ -1297,6 +1309,7 @@ router.get('/bookings/:id', async (req, res) => {
 router.get('/bookings/:id/track', async (req, res) => {
   try {
     const payload = await buildBookingPayload(req.params.id, req);
+    if (payload?.unauthenticated) return res.status(401).json({ error: 'Please sign in to view the live queue.', requiresAuth: true });
     if (!payload) return res.status(404).json({ error: 'Queue ticket not found' });
     if (payload.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to track this ticket.' });
     res.json({ tracking: payload });
@@ -1307,13 +1320,16 @@ router.get('/bookings/:id/track', async (req, res) => {
 
 router.post('/bookings/:id/action', async (req, res) => {
   try {
+    const user = await resolveCurrentUser(req);
+    if (!user) {
+      return res.status(401).json({ error: 'Please sign in to manage your queue booking.', requiresAuth: true });
+    }
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: 'Invalid booking id' });
     }
     const appt = await Appointment.findById(req.params.id);
     if (!appt) return res.status(404).json({ error: 'Booking not found' });
 
-    const user = await resolveCurrentUser(req);
     const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
     let ext = await BookingExtension.findOne({ appointmentId: appt._id });
     if (!canAccessBooking(user, gk, appt, ext)) {

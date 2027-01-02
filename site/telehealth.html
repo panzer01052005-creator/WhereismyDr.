@@ -80,12 +80,16 @@
         if (followUp) qs.set('followUpIncluded', 'true');
         if (langSel.value !== 'any') qs.set('language', langSel.value);
 
-        const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
-        if (!doctors.length) {
-          grid.innerHTML = WMD.emptyState('📹', 'No telehealth doctors match right now', 'Try unchecking Under ₹300 or viewing all in-clinic specialists.', 'Explore Clinics', '/explore');
-          return;
+        try {
+          const { doctors } = await WMD.api('/api/wmd/doctors?' + qs.toString());
+          if (!doctors.length) {
+            grid.innerHTML = WMD.emptyState('📹', 'No telehealth doctors match right now', 'Try unchecking Under ₹300 or viewing all in-clinic specialists.', 'Explore Clinics', '/explore');
+            return;
+          }
+          grid.innerHTML = `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d, { telehealthMode: true })).join('')}</div>`;
+        } catch (err) {
+          grid.innerHTML = WMD.emptyState('📹', 'Could not load online doctors', err.message || 'Please try again shortly.', 'Explore Clinics', '/explore');
         }
-        grid.innerHTML = `<div class="grid-3">${doctors.map((d) => WMD.renderDoctorCard(d, { telehealthMode: true })).join('')}</div>`;
       }
 
       document.getElementById('t-open').onclick = (e) => { openNow = !openNow; e.currentTarget.classList.toggle('active', openNow); load(); };

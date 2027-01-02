@@ -198,17 +198,48 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
     assert.equal(triageEr.status, 200);
     assert.equal(triageEr.data.emergencyAlert, true);
 
-    // 4. Unauthenticated PII protection & ownership isolation
+    // 4. Unauthenticated PII & Live Queue protection
     const unauthBoot = await stranger.req('/api/wmd/bootstrap');
     assert.equal(unauthBoot.status, 200);
     assert.equal(unauthBoot.data.user, null);
     assert.equal(unauthBoot.data.activeQueue, null);
 
+    // Live queue endpoints must reject unauthenticated callers with 401
     const unauthActive = await stranger.req('/api/wmd/bookings/active/track');
-    assert.equal(unauthActive.status, 404);
+    assert.equal(unauthActive.status, 401);
+    assert.equal(unauthActive.data.requiresAuth, true);
 
     const strangerSeedTrack = await stranger.req('/api/wmd/bookings/bk-live-14/track');
-    assert.equal(strangerSeedTrack.status, 403);
+    assert.equal(strangerSeedTrack.status, 401);
+
+    assert.equal((await stranger.req('/api/wmd/bookings/bk-live-14')).status, 401);
+    assert.equal((await stranger.req('/api/appointments')).status, 401);
+    assert.equal((await stranger.req('/api/facilities/fac-city-care/queue')).status, 401);
+    assert.equal((await stranger.req('/api/doctors/me/queue')).status, 401);
+
+    // Doctor/specialty/facility/symptom APIs must redact live queue token & wait numbers when logged out
+    assert.equal(meerutDocs.data.liveQueueHidden, true);
+    assert.ok(meerutDocs.data.doctors.every((d) =>
+      d.liveQueueHidden === true &&
+      d.servingToken === undefined &&
+      d.queueCount === undefined &&
+      d.currentWaitMins === undefined
+    ));
+    const singleDocGuest = await stranger.req('/api/wmd/doctors/dr-aanya-mehta');
+    assert.equal(singleDocGuest.status, 200);
+    assert.equal(singleDocGuest.data.doctor.liveQueueHidden, true);
+    assert.equal(singleDocGuest.data.doctor.servingToken, undefined);
+    const specGuest = await stranger.req('/api/wmd/specialties/dermatology');
+    assert.equal(specGuest.status, 200);
+    assert.equal(specGuest.data.specialty.liveQueueHidden, true);
+    assert.equal(specGuest.data.specialty.fastestWait, null);
+    assert.equal(triageOk.data.doctors[0].liveQueueHidden, true);
+    assert.equal(triageOk.data.doctors[0].servingToken, undefined);
+
+    const trackPage = await stranger.req('/track/active');
+    assert.equal(trackPage.status, 200);
+    assert.match(trackPage.data, /track-auth-gate/);
+    assert.match(trackPage.data, /Sign in to view Live Queue/);
 
     const unauthDash = await stranger.req('/api/wmd/dashboard');
     assert.equal(unauthDash.status, 401);
@@ -258,6 +289,18 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
     assert.equal(patDash.data.isAuthenticated, true);
     assert.equal(patDash.data.appointments.length, 0);
 
+    // Once signed in, live queue fields are visible
+    const authedDocs = await patient.req('/api/wmd/doctors?specialty=dermatology');
+    assert.equal(authedDocs.status, 200);
+    assert.equal(authedDocs.data.liveQueueHidden, false);
+    assert.ok(Number.isFinite(authedDocs.data.doctors[0].servingToken));
+    assert.ok(Number.isFinite(authedDocs.data.doctors[0].queueCount));
+    assert.ok(Number.isFinite(authedDocs.data.doctors[0].currentWaitMins));
+    const authedSpec = await patient.req('/api/wmd/specialties/dermatology');
+    assert.equal(authedSpec.status, 200);
+    assert.equal(authedSpec.data.specialty.liveQueueHidden, false);
+    assert.ok(Number.isFinite(authedSpec.data.specialty.fastestWait));
+
     const booked = await patient.req('/api/wmd/bookings', {
       method: 'POST',
       body: {
@@ -276,9 +319,27 @@ test('full website pages, filters, booking ownership, vault, partner, and clinic
     assert.equal(ownActiveTrack.status, 200);
     assert.equal(ownActiveTrack.data.tracking.id, bkId);
 
-    // Stranger cannot view or mutate patient's booking
-    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}`)).status, 403);
+    // Unauthenticated stranger gets 401; a different signed-in patient gets 403
+    assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}`)).status, 401);
     assert.equal((await stranger.req(`/api/wmd/bookings/${bkId}/action`, {
+      method: 'POST',
+      body: { action: 'cancel' }
+    })).status, 401);
+
+    const otherPatient = new CookieClient(baseUrl);
+    await otherPatient.req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Other Patient',
+        email: `other_${Date.now()}@example.com`,
+        phone: '+91 98333 44556',
+        pincode: '250001',
+        password: 'Password123!',
+        acceptedTerms: true
+      }
+    });
+    assert.equal((await otherPatient.req(`/api/wmd/bookings/${bkId}`)).status, 403);
+    assert.equal((await otherPatient.req(`/api/wmd/bookings/${bkId}/action`, {
       method: 'POST',
       body: { action: 'cancel' }
     })).status, 403);

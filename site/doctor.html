@@ -85,7 +85,11 @@
                 <img src="${WMD.esc(d.photo)}" alt="${WMD.esc(d.name)}" style="width:96px;height:96px;border-radius:22px;object-fit:cover;border:3px solid rgba(255,255,255,0.28)">
                 <div>
                   <span class="badge ${d.statusMode === 'open' ? 'badge-live' : 'badge-amber'}" style="margin-bottom:8px">
-                    ${d.statusMode === 'open' ? `🟢 Currently Seeing Patients • ~${d.currentWaitMins} min wait (Serving #${d.servingToken})` : (d.statusMode === 'break' ? '☕ Doctor on Short Break (15m)' : 'Currently Full')}
+                    ${d.statusMode === 'open'
+                      ? (d.liveQueueHidden || d.servingToken == null
+                        ? '🟢 Currently Seeing Patients • 🔒 Sign in for live queue'
+                        : `🟢 Currently Seeing Patients • ~${d.currentWaitMins} min wait (Serving #${d.servingToken})`)
+                      : (d.statusMode === 'break' ? '☕ Doctor on Short Break' : 'Currently Full')}
                   </span>
                   <h1 style="margin:0 0 4px;font-size:clamp(1.45rem,3vw,2rem);color:#fff">${WMD.esc(d.name)}</h1>
                   <div style="color:#CFE2FB;font-weight:600">${WMD.esc(d.specialty)} • ${WMD.esc(d.degrees.join(', '))} • Reg: ${WMD.esc(d.licenseNumber)}</div>
@@ -143,7 +147,9 @@
               </div>
 
               <button type="button" id="join-live-q-btn" class="btn btn-lime btn-lg" style="width:100%;margin-bottom:14px">
-                ⚡ Join Live Queue Immediately (Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1})
+                ${d.liveQueueHidden || d.servingToken == null
+                  ? '🔒 Sign In to View Live Queue &amp; Join'
+                  : `⚡ Join Live Queue Immediately (Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1})`}
               </button>
 
               <div style="font-size:0.84rem;font-weight:700;color:var(--ink-muted);margin-bottom:8px">OR PICK A SCHEDULED SLOT TODAY</div>
@@ -180,6 +186,10 @@
         });
 
         document.getElementById('join-live-q-btn').onclick = () => {
+          if (d.liveQueueHidden || d.servingToken == null) {
+            window.location.href = `/login?next=${encodeURIComponent(`/book/${encodeURIComponent(d.slug)}?mode=live_queue&slot=${encodeURIComponent('Live Queue (Instant)')}&date=${encodeURIComponent(selectedDate)}`)}`;
+            return;
+          }
           window.location.href = `/book/${encodeURIComponent(d.slug)}?mode=live_queue&slot=${encodeURIComponent('Live Queue (Instant)')}&date=${encodeURIComponent(selectedDate)}`;
         };
 

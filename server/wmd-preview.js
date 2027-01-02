@@ -500,6 +500,14 @@ function isCityFilterActive(city) {
   return Boolean(city) && !['all', 'nearby', 'live gps', 'gps live'].includes(String(city).toLowerCase().trim());
 }
 
+function redactDoctorQueue(doc, isAuthenticated) {
+  if (!doc || isAuthenticated) {
+    return doc ? { ...doc, liveQueueHidden: false } : doc;
+  }
+  const { servingToken, queueCount, currentWaitMins, ...safe } = doc;
+  return { ...safe, liveQueueHidden: true };
+}
+
 function getPreviewGuestKey(req, res) {
   let gk = req.cookies?.wmd_guest || req.headers['x-guest-key'];
   if (!gk && res) {
@@ -785,12 +793,15 @@ router.get('/wmd/pincode/:pincode', async (req, res) => {
 });
 
 router.get('/wmd/doctors', (req, res) => {
-  const list = filterDoctors(getStore(), req.query);
-  res.json({ doctors: list, count: list.length });
+  const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
+  const list = filterDoctors(s, req.query).map((d) => redactDoctorQueue(d, isAuthed));
+  res.json({ doctors: list, count: list.length, liveQueueHidden: !isAuthed });
 });
 
 router.get('/wmd/doctors/:idOrSlug', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const d = s.doctors.find((x) => x.slug === req.params.idOrSlug || x.id === req.params.idOrSlug);
   if (!d) return res.status(404).json({ error: 'Doctor not found' });
   const slots = {
@@ -799,7 +810,7 @@ router.get('/wmd/doctors/:idOrSlug', (req, res) => {
   };
   const reviews = s.reviews.filter((r) => r.doctorSlug === d.slug);
   const isSaved = s.saved.some((x) => x.doctorId === d.id);
-  res.json({ doctor: d, slots, reviews, isSaved });
+  res.json({ doctor: redactDoctorQueue(d, isAuthed), slots, reviews, isSaved });
 });
 
 router.get('/wmd/specialties', (_req, res) => {
@@ -814,12 +825,18 @@ router.get('/wmd/specialties', (_req, res) => {
 
 router.get('/wmd/specialties/:slug', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const sp = s.specialties.find((x) => x.slug === req.params.slug);
   if (!sp) return res.status(404).json({ error: 'Specialty not found' });
-  const doctors = filterDoctors(s, { specialty: sp.slug, sort: req.query.sort || 'wait' });
-  const avgFee = doctors.length ? Math.round(doctors.reduce((a, d) => a + d.consultationFee, 0) / doctors.length) : 500;
-  const fastestWait = doctors.length ? Math.min(...doctors.map((d) => d.currentWaitMins)) : 12;
-  res.json({ specialty: { ...sp, avgFee, fastestWait }, doctors });
+  const rawDoctors = filterDoctors(s, { specialty: sp.slug, sort: req.query.sort || 'wait' });
+  const avgFee = rawDoctors.length ? Math.round(rawDoctors.reduce((a, d) => a + d.consultationFee, 0) / rawDoctors.length) : 500;
+  const fastestWait = isAuthed
+    ? (rawDoctors.length ? Math.min(...rawDoctors.map((d) => d.currentWaitMins)) : 12)
+    : null;
+  res.json({
+    specialty: { ...sp, avgFee, fastestWait, liveQueueHidden: !isAuthed },
+    doctors: rawDoctors.map((d) => redactDoctorQueue(d, isAuthed))
+  });
 });
 
 router.post('/wmd/symptoms/match', (req, res) => {
@@ -847,6 +864,7 @@ router.post('/wmd/symptoms/match', (req, res) => {
     { keys: ['fever', 'cold', 'flu', 'cough', 'viral', 'weak', 'stomach'], slug: 'general-medicine', title: 'General Physician', reason: 'Fast viral triage, temperature assessment & recovery prescriptions happen fastest here.' }
   ];
   const matched = rules.find((r) => r.keys.some((k) => combined.includes(k))) || rules[rules.length - 1];
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const doctors = filterDoctors(s, { specialty: matched.slug, sort: 'wait' });
   res.json({
     emergencyAlert: false,
@@ -856,13 +874,17 @@ router.post('/wmd/symptoms/match', (req, res) => {
     reason: matched.reason,
     triageSummary: { duration, severity },
     careTips: ['Prefer an open same-day queue slot or quick Video triage today.', 'Carry recent medications or photos of flare-ups if applicable.'],
-    doctors: doctors.slice(0, 4)
+    doctors: doctors.slice(0, 4).map((d) => redactDoctorQueue(d, isAuthed))
   });
 });
 
 router.get('/wmd/facilities', (req, res) => {
   const s = getStore();
-  let list = s.facilities.map((f) => ({ ...f, doctors: s.doctors.filter((d) => d.facility.id === f.id) }));
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
+  let list = s.facilities.map((f) => ({
+    ...f,
+    doctors: s.doctors.filter((d) => d.facility.id === f.id).map((d) => redactDoctorQueue(d, isAuthed))
+  }));
   if (req.query.category && req.query.category !== 'all') list = list.filter((f) => f.category === req.query.category);
   if (isCityFilterActive(req.query.city)) {
     const ck = String(req.query.city).toLowerCase().trim();
@@ -875,9 +897,13 @@ router.get('/wmd/facilities', (req, res) => {
 
 router.get('/wmd/facilities/:idOrSlug', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const fac = s.facilities.find((f) => f.slug === req.params.idOrSlug || f.id === req.params.idOrSlug);
   if (!fac) return res.status(404).json({ error: 'Clinic not found' });
-  res.json({ facility: fac, doctors: s.doctors.filter((d) => d.facility.id === fac.id) });
+  res.json({
+    facility: fac,
+    doctors: s.doctors.filter((d) => d.facility.id === fac.id).map((d) => redactDoctorQueue(d, isAuthed))
+  });
 });
 
 router.get('/wmd/pharmacies', (req, res) => {
@@ -931,6 +957,7 @@ router.post('/wmd/bookings', (req, res) => {
 
 function resolveScopedBooking(req, s, allowStaff = true) {
   const u = resolvePreviewUser(req, s);
+  if (!u) return { unauthenticated: true };
   const gk = req.cookies?.wmd_guest || req.headers['x-guest-key'] || null;
   if (req.params.id === 'active') {
     const b = s.bookings.find((x) => ['confirmed', 'checked_in', 'in_consultation'].includes(x.status) && canAccessPreviewBooking(u, gk, x));
@@ -938,7 +965,7 @@ function resolveScopedBooking(req, s, allowStaff = true) {
   }
   const b = s.bookings.find((x) => x.id === req.params.id);
   if (!b) return { notFound: true };
-  const ok = allowStaff ? canAccessPreviewBooking(u, gk, b) : (u ? (b.userEmail === u.email || (u.email === 'patient@whereismydoc.test' && !b.userEmail && String(b.patientSnapshot?.name || '').includes('Aarav'))) : (gk && b.guestKey === gk));
+  const ok = allowStaff ? canAccessPreviewBooking(u, gk, b) : (b.userEmail === u.email || (u.email === 'patient@whereismydoc.test' && !b.userEmail && String(b.patientSnapshot?.name || '').includes('Aarav')));
   if (!ok && !canAccessPreviewBooking(u, gk, b)) return { forbidden: true };
   return { booking: b };
 }
@@ -946,6 +973,7 @@ function resolveScopedBooking(req, s, allowStaff = true) {
 router.get('/wmd/bookings/:id', (req, res) => {
   const s = getStore();
   const r = resolveScopedBooking(req, s);
+  if (r.unauthenticated) return res.status(401).json({ error: 'Please sign in to view this booking.', requiresAuth: true });
   if (r.notFound) return res.status(404).json({ error: 'Booking not found' });
   if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to view this ticket.' });
   res.json({ booking: buildBookingView(s, r.booking) });
@@ -954,6 +982,7 @@ router.get('/wmd/bookings/:id', (req, res) => {
 router.get('/wmd/bookings/:id/track', (req, res) => {
   const s = getStore();
   const r = resolveScopedBooking(req, s);
+  if (r.unauthenticated) return res.status(401).json({ error: 'Please sign in to view the live queue.', requiresAuth: true });
   if (r.notFound) return res.status(404).json({ error: 'Tracking ticket not found' });
   if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to track this ticket.' });
   res.json({ tracking: buildBookingView(s, r.booking) });
@@ -962,6 +991,7 @@ router.get('/wmd/bookings/:id/track', (req, res) => {
 router.post('/wmd/bookings/:id/action', (req, res) => {
   const s = getStore();
   const r = resolveScopedBooking(req, s);
+  if (r.unauthenticated) return res.status(401).json({ error: 'Please sign in to manage your queue booking.', requiresAuth: true });
   if (r.notFound) return res.status(404).json({ error: 'Booking not found' });
   if (r.forbidden) return res.status(403).json({ error: 'Sign in or open from your booking browser to modify this booking.' });
   const b = r.booking;
@@ -1209,7 +1239,8 @@ router.get('/search/suggestions', (req, res) => {
 
 router.get('/search', (req, res) => {
   const s = getStore();
-  const doctors = filterDoctors(s, req.query);
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
+  const doctors = filterDoctors(s, req.query).map((d) => redactDoctorQueue(d, isAuthed));
   const q = String(req.query.q || '').toLowerCase().trim();
   const facilities = s.facilities.filter((f) => !q || `${f.name} ${f.locality} ${f.city}`.toLowerCase().includes(q));
   res.json({
@@ -1222,16 +1253,19 @@ router.get('/search', (req, res) => {
 });
 
 router.get('/doctors', (req, res) => {
-  const list = filterDoctors(getStore(), req.query);
+  const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
+  const list = filterDoctors(s, req.query).map((d) => redactDoctorQueue(d, isAuthed));
   res.json({ doctors: list, count: list.length });
 });
 
 router.get('/doctors/:id', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const d = s.doctors.find((x) => x.id === req.params.id || x.slug === req.params.id);
   if (!d) return res.status(404).json({ error: 'Doctor not found' });
   const reviews = s.reviews.filter((r) => r.doctorSlug === d.slug);
-  res.json({ doctor: d, reviews, slots: ['11:45 AM', '12:15 PM', '02:00 PM', '05:15 PM'] });
+  res.json({ doctor: redactDoctorQueue(d, isAuthed), reviews, slots: ['11:45 AM', '12:15 PM', '02:00 PM', '05:15 PM'] });
 });
 
 router.get('/facilities/meta/specialties', (_req, res) => {
@@ -1241,10 +1275,11 @@ router.get('/facilities/meta/specialties', (_req, res) => {
 
 router.get('/facilities', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   let list = s.facilities.map((f) => ({
     ...f,
     departments: f.type === 'hospital' ? ['Dermatology', 'General Medicine', 'Cardiology', 'Emergency & Trauma'] : [],
-    doctors: s.doctors.filter((d) => d.facility.id === f.id)
+    doctors: s.doctors.filter((d) => d.facility.id === f.id).map((d) => redactDoctorQueue(d, isAuthed))
   }));
   if (req.query.type) list = list.filter((f) => f.type === req.query.type || f.category === req.query.type);
   res.json({ facilities: list });
@@ -1252,6 +1287,7 @@ router.get('/facilities', (req, res) => {
 
 router.get('/facilities/:id', (req, res) => {
   const s = getStore();
+  const isAuthed = Boolean(resolvePreviewUser(req, s));
   const f = s.facilities.find((x) => x.id === req.params.id || x.slug === req.params.id);
   if (!f) return res.status(404).json({ error: 'Facility not found' });
   res.json({
@@ -1259,18 +1295,22 @@ router.get('/facilities/:id', (req, res) => {
       ...f,
       departments: f.type === 'hospital' ? ['Dermatology', 'General Medicine', 'Cardiology', 'Emergency & Trauma'] : []
     },
-    doctors: s.doctors.filter((d) => d.facility.id === f.id)
+    doctors: s.doctors.filter((d) => d.facility.id === f.id).map((d) => redactDoctorQueue(d, isAuthed))
   });
 });
 
-router.get('/appointments', (_req, res) => {
+router.get('/appointments', (req, res) => {
   const s = getStore();
-  res.json({ appointments: s.bookings.map((b) => buildBookingView(s, b)) });
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ message: 'Sign in required.' });
+  res.json({ appointments: s.bookings.filter((b) => canAccessPreviewBooking(u, null, b)).map((b) => buildBookingView(s, b)) });
 });
 
-router.get('/appointments/my', (_req, res) => {
+router.get('/appointments/my', (req, res) => {
   const s = getStore();
-  res.json({ appointments: s.bookings.map((b) => buildBookingView(s, b)) });
+  const u = resolvePreviewUser(req, s);
+  if (!u) return res.status(401).json({ message: 'Sign in required.' });
+  res.json({ appointments: s.bookings.filter((b) => canAccessPreviewBooking(u, null, b)).map((b) => buildBookingView(s, b)) });
 });
 
 router.post('/appointments/hold', (req, res) => {
@@ -1357,14 +1397,22 @@ router.get('/facilities/:facilityId/dashboard', (req, res) => {
   });
 });
 
-router.get('/facilities/:facilityId/queue', (_req, res) => {
+router.get('/facilities/:facilityId/queue', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u || !['doctor', 'solo_doctor', 'facility_admin', 'receptionist', 'admin'].includes(u.role)) {
+    return res.status(u ? 403 : 401).json({ message: u ? 'Clinic staff access required.' : 'Sign in required.' });
+  }
   const appts = [...s.bookings].sort((a, b) => (a.tokenNo || 0) - (b.tokenNo || 0)).map((b) => buildBookingView(s, b));
   res.json({ appointments: appts });
 });
 
-router.get('/doctors/me/dashboard', (_req, res) => {
+router.get('/doctors/me/dashboard', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u || !['doctor', 'solo_doctor', 'admin'].includes(u.role)) {
+    return res.status(u ? 403 : 401).json({ message: u ? 'Doctor access required.' : 'Sign in required.' });
+  }
   res.json({
     todayPatients: s.bookings.length,
     pendingAppointments: s.bookings.filter((b) => b.status === 'confirmed').length,
@@ -1374,8 +1422,12 @@ router.get('/doctors/me/dashboard', (_req, res) => {
   });
 });
 
-router.get('/doctors/me/queue', (_req, res) => {
+router.get('/doctors/me/queue', (req, res) => {
   const s = getStore();
+  const u = resolvePreviewUser(req, s);
+  if (!u || !['doctor', 'solo_doctor', 'admin'].includes(u.role)) {
+    return res.status(u ? 403 : 401).json({ message: u ? 'Doctor access required.' : 'Sign in required.' });
+  }
   res.json({ appointments: [...s.bookings].sort((a, b) => (a.tokenNo || 0) - (b.tokenNo || 0)).map((b) => buildBookingView(s, b)) });
 });
 

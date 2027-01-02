@@ -211,8 +211,9 @@
   };
 
   WMD.statusBadge = function (doc) {
-    if (doc.statusMode === 'break') return `<span class="badge badge-amber">☕ On Short Break (15m)</span>`;
+    if (doc.statusMode === 'break') return `<span class="badge badge-amber">☕ On Short Break</span>`;
     if (doc.statusMode === 'full' || doc.statusMode === 'closed') return `<span class="badge badge-closed">Closed Today</span>`;
+    if (doc.liveQueueHidden || doc.currentWaitMins == null) return `<span class="badge badge-live">🟢 Open Now</span>`;
     if ((doc.currentWaitMins ?? 12) <= 15) return `<span class="badge badge-live">🟢 ~${doc.currentWaitMins}m wait</span>`;
     return `<span class="badge badge-amber">🟡 ~${doc.currentWaitMins}m wait</span>`;
   };
@@ -260,7 +261,9 @@
             <span>📍 ${d.distanceKm} km (${d.etaMins} min ETA)</span>
             <span>•</span>
             <span>${options.telehealthMode ? `📹 Video ₹${d.telehealthFee}` : `💸 Clinic ₹${d.consultationFee}`}</span>
-            ${d.queueCount !== undefined ? `<span>• Queue: #${d.servingToken} live (${d.queueCount} waiting)</span>` : ''}
+            ${!d.liveQueueHidden && d.queueCount !== undefined
+              ? `<span>• Queue: #${d.servingToken} live (${d.queueCount} waiting)</span>`
+              : `<a href="/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}" style="color:var(--blue);font-weight:700">• 🔒 Sign in for live queue</a>`}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">
             ${vibes.map((v) => `<span class="vibe-chip">${WMD.esc(v.emoji)} ${WMD.esc(v.label)}</span>`).join('')}

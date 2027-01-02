@@ -61,7 +61,9 @@
                 <p class="lead">${WMD.esc(specialty.summary)}</p>
                 <div class="wmd-pills">
                   <span class="wmd-pill active">💸 Avg Local Fee ₹${specialty.avgFee}</span>
-                  <span class="wmd-pill">⏱️ Fastest Live Wait ~${specialty.fastestWait}m</span>
+                  ${!specialty.liveQueueHidden && specialty.fastestWait != null
+                    ? `<span class="wmd-pill">⏱️ Fastest Live Wait ~${specialty.fastestWait}m</span>`
+                    : `<a href="/login?next=${encodeURIComponent(window.location.pathname)}" class="wmd-pill">🔒 Sign in for live wait</a>`}
                   <span class="wmd-pill">🩺 ${doctors.length} Verified Docs</span>
                 </div>
               </div>

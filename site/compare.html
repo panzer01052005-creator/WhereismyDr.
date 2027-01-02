@@ -82,7 +82,8 @@
           return;
         }
 
-        const minWait = Math.min(...picked.map((d) => d.currentWaitMins));
+        const waitNums = picked.map((d) => d.currentWaitMins).filter((w) => Number.isFinite(w));
+        const minWait = waitNums.length ? Math.min(...waitNums) : null;
         const minFee = Math.min(...picked.map((d) => d.consultationFee));
         const minDist = Math.min(...picked.map((d) => d.distanceKm));
 
@@ -110,7 +111,7 @@
               <tbody>
                 <tr>
                   <td><strong>Live Wait Time</strong></td>
-                  ${picked.map((d) => `<td><strong style="font-size:1.1rem">~${d.currentWaitMins} mins</strong> ${d.currentWaitMins === minWait ? '<span class="badge badge-live" style="margin-left:6px">Shortest Wait</span>' : ''}</td>`).join('')}
+                  ${picked.map((d) => `<td>${(!d.liveQueueHidden && Number.isFinite(d.currentWaitMins)) ? `<strong style="font-size:1.1rem">~${d.currentWaitMins} mins</strong> ${d.currentWaitMins === minWait ? '<span class="badge badge-live" style="margin-left:6px">Shortest Wait</span>' : ''}` : '<a href="/login?next=%2Fcompare" style="color:var(--blue);font-weight:700">🔒 Sign in for live wait</a>'}</td>`).join('')}
                 </tr>
                 <tr>
                   <td><strong>Clinic Fee / Video Fee</strong></td>
@@ -130,7 +131,7 @@
                 </tr>
                 <tr>
                   <td><strong>Next Available</strong></td>
-                  ${picked.map((d) => `<td>Live Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1} • ${WMD.esc(d.facility?.name || 'Clinic')}</td>`).join('')}
+                  ${picked.map((d) => `<td>${(!d.liveQueueHidden && d.servingToken != null) ? `Live Token #${(d.servingToken || 11) + (d.queueCount || 2) + 1}` : '<a href="/login?next=%2Fcompare" style="color:var(--blue);font-weight:700">🔒 Sign in for live queue</a>'} • ${WMD.esc(d.facility?.name || 'Clinic')}</td>`).join('')}
                 </tr>
                 <tr>
                   <td><strong>Action</strong></td>

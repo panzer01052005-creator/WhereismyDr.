@@ -436,12 +436,17 @@
         if (!d) return '';
         const ck = clusterBySlug.get(d.slug);
         const peers = (ck && clusterDocsByKey.get(ck)) || [d];
+        const nextUrl = encodeURIComponent(window.location.pathname + window.location.search);
         const tabsHtml = peers.length > 1
           ? '<div class="wmd-preview-tabs">' + peers.map((p) => {
               const active = p.slug === d.slug ? 'active' : '';
-              return '<button type="button" class="wmd-preview-tab ' + active + '" data-switch-slug="' + WMD.esc(p.slug) + '">' + WMD.esc(shortDocName(p.name)) + ' • ~' + p.currentWaitMins + 'm</button>';
+              const waitLabel = (!p.liveQueueHidden && p.currentWaitMins != null) ? ' • ~' + p.currentWaitMins + 'm' : '';
+              return '<button type="button" class="wmd-preview-tab ' + active + '" data-switch-slug="' + WMD.esc(p.slug) + '">' + WMD.esc(shortDocName(p.name)) + waitLabel + '</button>';
             }).join('') + '</div>'
           : '';
+        const queueMeta = (!d.liveQueueHidden && d.currentWaitMins != null)
+          ? '~' + d.currentWaitMins + 'm wait'
+          : '<a href="/login?next=' + nextUrl + '" style="color:var(--blue);font-weight:700">🔒 Sign in for live queue</a>';
         return (
           '<div class="wmd-glass-card wmd-preview-card">' +
             tabsHtml +
@@ -450,7 +455,7 @@
                 '<img src="' + WMD.esc(d.photo) + '" alt="' + WMD.esc(d.name) + '" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0">' +
                 '<div style="min-width:0">' +
                   '<div style="font-weight:800;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + WMD.esc(d.name) + '</div>' +
-                  '<div style="font-size:0.78rem;color:var(--ink-muted)">' + WMD.esc(d.specialty) + ' • ' + d.distanceKm + ' km (' + d.etaMins + 'm) • ~' + d.currentWaitMins + 'm wait • ₹' + d.consultationFee + '</div>' +
+                  '<div style="font-size:0.78rem;color:var(--ink-muted)">' + WMD.esc(d.specialty) + ' • ' + d.distanceKm + ' km (' + d.etaMins + 'm) • ' + queueMeta + ' • ₹' + d.consultationFee + '</div>' +
                 '</div>' +
               '</div>' +
               '<div style="display:flex;gap:6px;flex-shrink:0">' +
@@ -513,13 +518,16 @@
           const lat = Number(group[0].mapCoords?.lat ?? 28.9845);
           const lng = Number(group[0].mapCoords?.lng ?? 77.7064);
           const openDocs = group.filter((d) => d.statusMode !== 'closed' && d.statusMode !== 'full');
-          const lead = (openDocs.length ? openDocs : group).reduce((best, cur) => (cur.currentWaitMins < best.currentWaitMins ? cur : best));
-          const pinCls = lead.statusMode === 'closed' || lead.statusMode === 'full' ? 'pin-closed' : (lead.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
+          const lead = (openDocs.length ? openDocs : group).reduce((best, cur) => ((cur.currentWaitMins ?? 999) < (best.currentWaitMins ?? 999) ? cur : best));
+          const pinCls = lead.statusMode === 'closed' || lead.statusMode === 'full'
+            ? 'pin-closed'
+            : ((lead.liveQueueHidden || lead.currentWaitMins == null || lead.currentWaitMins <= 15) ? 'pin-fast' : 'pin-mid');
           const isSelected = group.some((d) => d.slug === selectedSlug);
           const distTxt = Number.isFinite(Number(lead.distanceKm)) ? lead.distanceKm + 'km' : '';
+          const waitPrefix = (!lead.liveQueueHidden && lead.currentWaitMins != null) ? '~' + lead.currentWaitMins + 'm' : '🟢 Open';
           const label = group.length > 1
-            ? '~' + lead.currentWaitMins + 'm' + (distTxt ? ' • ' + distTxt : '') + ' • <span class="wmd-pin-count">' + group.length + '</span> docs'
-            : '~' + lead.currentWaitMins + 'm' + (distTxt ? ' • ' + distTxt : '') + ' • ' + WMD.esc(shortDocName(lead.name));
+            ? waitPrefix + (distTxt ? ' • ' + distTxt : '') + ' • <span class="wmd-pin-count">' + group.length + '</span> docs'
+            : waitPrefix + (distTxt ? ' • ' + distTxt : '') + ' • ' + WMD.esc(shortDocName(lead.name));
 
           const marker = L.marker([lat, lng], {
             zIndexOffset: isSelected ? 600 : 150,
@@ -549,8 +557,11 @@
       function renderFallbackPins(doctors) {
         const pinsEl = document.getElementById('radar-pins-layer');
         pinsEl.innerHTML = doctors.map((d) => {
-          const pinCls = d.statusMode === 'closed' || d.statusMode === 'full' ? 'pin-closed' : (d.currentWaitMins <= 15 ? 'pin-fast' : 'pin-mid');
-          return '<button type="button" class="radar-pin ' + pinCls + (d.slug === selectedSlug ? ' selected' : '') + '" style="left:' + (d.mapCoords?.x ?? 50) + '%;top:' + (d.mapCoords?.y ?? 50) + '%" data-pin-slug="' + WMD.esc(d.slug) + '">~' + d.currentWaitMins + 'm • ' + WMD.esc(shortDocName(d.name)) + '</button>';
+          const pinCls = d.statusMode === 'closed' || d.statusMode === 'full'
+            ? 'pin-closed'
+            : ((d.liveQueueHidden || d.currentWaitMins == null || d.currentWaitMins <= 15) ? 'pin-fast' : 'pin-mid');
+          const prefix = (!d.liveQueueHidden && d.currentWaitMins != null) ? '~' + d.currentWaitMins + 'm' : '🟢 Open';
+          return '<button type="button" class="radar-pin ' + pinCls + (d.slug === selectedSlug ? ' selected' : '') + '" style="left:' + (d.mapCoords?.x ?? 50) + '%;top:' + (d.mapCoords?.y ?? 50) + '%" data-pin-slug="' + WMD.esc(d.slug) + '">' + prefix + ' • ' + WMD.esc(shortDocName(d.name)) + '</button>';
         }).join('');
         pinsEl.querySelectorAll('.radar-pin').forEach((btn) => {
           btn.onclick = () => {
