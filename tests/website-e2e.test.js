@@ -130,6 +130,8 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   assert.match(pubCss.toString('utf8'), /\.wmd-nav-glider/);
   assert.match(pubCss.toString('utf8'), /\.wmd-mob-glider/);
   assert.match(pubCss.toString('utf8'), /view-transition-name: wmd-nav-glider/);
+  const reducedBlock = pubCss.toString('utf8').split('@media (prefers-reduced-motion: reduce)')[1] || '';
+  assert.doesNotMatch(reducedBlock, /wmd-nav-glider|wmd-mob-glider|transform:\s*none/, 'prefers-reduced-motion must not zero out positioning transform on navbar gliders or toggle thumb');
 
   const legacyCss = fs.readFileSync(path.join(ROOT, 'pages/wmd-pages.css'), 'utf8');
   assert.match(legacyCss, /scaleX\(1\.04\) scaleY\(\.89\)/);
@@ -398,13 +400,14 @@ test('navbar glider tracks active, hover, and cross-page tab coordinates', () =>
   assert.equal(glider.style.width, '72px');
 
   // Hover onto Symptoms glides pill there, then mouseleave glides back to active Explore
-  navListeners.pointerenter.forEach((fn) => fn({ target: symptomsLink, pointerType: 'mouse' }));
+  navListeners.pointerover.forEach((fn) => fn({ target: symptomsLink, pointerType: 'mouse' }));
   assert.equal(glider.style.transform, 'translate3d(80px, 2px, 0)');
   assert.equal(glider.style.width, '92px');
   navListeners.mouseleave.forEach((fn) => fn());
   assert.equal(glider.style.transform, 'translate3d(4px, 2px, 0)');
 
-  // Clicking Symptoms saves old geometry for cross-page glide fallback
+  // Even under prefers-reduced-motion OS flag, cross-page nav glide handoff still works
+  ctx.window.matchMedia = () => ({ matches: true });
   navListeners.click.forEach((fn) => fn({ target: symptomsLink }));
   assert.ok(sess.get('wmd_nav_glide_prev'));
   // Simulate next page load starting from saved rect and gliding to active item via RAF

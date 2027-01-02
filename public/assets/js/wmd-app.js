@@ -799,6 +799,7 @@
     container.classList.add('has-glider');
 
     let currentRect = null;
+    let hoveredItem = null;
     const getActive = () => container.querySelector(cfg.itemSel + '.active');
 
     function placeRect(rect, instant) {
@@ -807,16 +808,24 @@
         currentRect = null;
         return false;
       }
-      if (instant) glider.style.transition = 'none';
+      const appearing = !currentRect && !instant;
+      if (instant || appearing) glider.style.transition = 'none';
       glider.style.width = rect.width + 'px';
       glider.style.height = rect.height + 'px';
       glider.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
-      glider.style.opacity = '1';
-      currentRect = rect;
-      if (instant) {
+      if (appearing) {
+        glider.style.opacity = '0';
         void glider.offsetWidth;
         glider.style.transition = '';
+        glider.style.opacity = '1';
+      } else {
+        glider.style.opacity = '1';
+        if (instant) {
+          void glider.offsetWidth;
+          glider.style.transition = '';
+        }
       }
+      currentRect = rect;
       return true;
     }
 
@@ -825,7 +834,7 @@
     const prevRect = readNavGlideRect(cfg.storageKey);
     const activeItem = getActive();
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!reduced && !('onpagereveal' in window) && prevRect && activeItem && activeItem.offsetWidth > 0) {
+    if ((reduced || !('onpagereveal' in window)) && prevRect && activeItem && activeItem.offsetWidth > 0) {
       placeRect(prevRect, true);
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => moveTo(getActive(), false));
@@ -839,20 +848,30 @@
     if (container.dataset.wmdGlideBound !== '1') {
       container.dataset.wmdGlideBound = '1';
 
-      container.addEventListener('pointerenter', (e) => {
+      container.addEventListener('pointerover', (e) => {
         if (e.pointerType === 'touch') return;
         const item = e.target && e.target.closest ? e.target.closest(cfg.itemSel) : null;
-        if (item) moveTo(item, false);
-      }, true);
+        if (item && item !== hoveredItem) {
+          hoveredItem = item;
+          moveTo(item, false);
+        }
+      });
 
       container.addEventListener('focusin', (e) => {
         const item = e.target && e.target.closest ? e.target.closest(cfg.itemSel) : null;
-        if (item) moveTo(item, false);
+        if (item) {
+          hoveredItem = item;
+          moveTo(item, false);
+        }
       });
 
-      container.addEventListener('mouseleave', () => moveTo(getActive(), false));
+      container.addEventListener('mouseleave', () => {
+        hoveredItem = null;
+        moveTo(getActive(), false);
+      });
       container.addEventListener('focusout', (e) => {
         if (!e.relatedTarget || !container.contains(e.relatedTarget)) {
+          hoveredItem = null;
           moveTo(getActive(), false);
         }
       });
@@ -866,7 +885,13 @@
       });
     }
 
-    return () => moveTo(getActive(), true);
+    return () => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => moveTo(hoveredItem || getActive(), true));
+      } else {
+        moveTo(hoveredItem || getActive(), true);
+      }
+    };
   }
 
   WMD.initNavbarGlide = function () {

@@ -254,20 +254,20 @@ img {
   left: 0;
   z-index: 0;
   border-radius: var(--radius-pill);
-  background: rgba(29, 91, 255, 0.11);
-  border: 1px solid rgba(29, 91, 255, 0.22);
-  box-shadow: 0 2px 10px rgba(29, 91, 255, 0.1);
+  background: rgba(29, 91, 255, 0.12);
+  border: 1px solid rgba(29, 91, 255, 0.24);
+  box-shadow: 0 3px 10px rgba(29, 91, 255, 0.12);
   pointer-events: none;
   opacity: 0;
   will-change: transform, width;
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s ease, opacity 0.18s ease;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s ease, opacity 0.18s ease;
   view-transition-name: wmd-nav-glider;
 }
 
 [data-theme="dark"] .wmd-nav-glider {
-  background: rgba(0, 194, 209, 0.16);
-  border-color: rgba(0, 194, 209, 0.3);
-  box-shadow: 0 2px 12px rgba(0, 194, 209, 0.15);
+  background: rgba(0, 194, 209, 0.18);
+  border-color: rgba(0, 194, 209, 0.34);
+  box-shadow: 0 3px 12px rgba(0, 194, 209, 0.16);
 }
 
 [data-theme="dark"] .wmd-nav-link:hover,
@@ -2034,17 +2034,13 @@ html:not([data-btn-squash="off"]) :is(.btn-lg, .btn-giant-next).wmd-btn-squash {
   }
   .wmd-main,
   .wmd-nav-progress,
-  .wmd-nav-glider,
-  .wmd-mob-glider,
   .wmd-card,
   .btn,
   .wmd-pill,
   .wmd-toggle-switch,
-  .wmd-toggle-thumb,
   .wmd-btn-squash {
     animation: none !important;
     transition: none !important;
-    transform: none !important;
   }
   ::view-transition-old(*),
   ::view-transition-new(*) {
