@@ -470,6 +470,10 @@
         </nav>`;
     }
 
+    if (typeof WMD.initNavbarGlide === 'function') {
+      WMD.initNavbarGlide();
+    }
+
     const footEl = document.getElementById('wmd-footer');
     if (footEl) {
       footEl.innerHTML = `
@@ -740,6 +744,157 @@
       if (target && (!target.dataset || target.dataset.wmdHoldLogout !== '1')) triggerButtonSquash(target);
     });
   }
+
+  const navSyncFns = [];
+
+  function readNavGlideRect(key) {
+    try {
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if (!raw) return null;
+      const rect = JSON.parse(raw);
+      if (!rect || !Number.isFinite(rect.width) || rect.width <= 0) return null;
+      if (Date.now() - Number(rect.ts || 0) > 4000) return null;
+      return rect;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveNavGlideRect(key, rect) {
+    if (!rect || !Number.isFinite(rect.width) || rect.width <= 0) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        ts: Date.now()
+      }));
+    } catch {}
+  }
+
+  function getItemRect(item) {
+    if (!item || !(item.offsetWidth > 0)) return null;
+    return {
+      left: Number(item.offsetLeft || 0),
+      top: Number(item.offsetTop || 0),
+      width: Number(item.offsetWidth || 0),
+      height: Number(item.offsetHeight || 0)
+    };
+  }
+
+  function attachNavGlide(cfg) {
+    if (typeof document === 'undefined') return null;
+    const container = document.querySelector(cfg.containerSel);
+    if (!container) return null;
+
+    let glider = container.querySelector('.' + cfg.gliderCls);
+    if (!glider) {
+      glider = document.createElement('span');
+      glider.className = cfg.gliderCls;
+      glider.setAttribute('aria-hidden', 'true');
+      container.prepend(glider);
+    }
+    container.classList.add('has-glider');
+
+    let currentRect = null;
+    const getActive = () => container.querySelector(cfg.itemSel + '.active');
+
+    function placeRect(rect, instant) {
+      if (!rect || !(rect.width > 0)) {
+        glider.style.opacity = '0';
+        currentRect = null;
+        return false;
+      }
+      if (instant) glider.style.transition = 'none';
+      glider.style.width = rect.width + 'px';
+      glider.style.height = rect.height + 'px';
+      glider.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
+      glider.style.opacity = '1';
+      currentRect = rect;
+      if (instant) {
+        void glider.offsetWidth;
+        glider.style.transition = '';
+      }
+      return true;
+    }
+
+    const moveTo = (item, instant) => placeRect(getItemRect(item), instant);
+
+    const prevRect = readNavGlideRect(cfg.storageKey);
+    const activeItem = getActive();
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && !('onpagereveal' in window) && prevRect && activeItem && activeItem.offsetWidth > 0) {
+      placeRect(prevRect, true);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => moveTo(getActive(), false));
+      } else {
+        moveTo(activeItem, false);
+      }
+    } else {
+      moveTo(activeItem, true);
+    }
+
+    if (container.dataset.wmdGlideBound !== '1') {
+      container.dataset.wmdGlideBound = '1';
+
+      container.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
+        const item = e.target && e.target.closest ? e.target.closest(cfg.itemSel) : null;
+        if (item) moveTo(item, false);
+      }, true);
+
+      container.addEventListener('focusin', (e) => {
+        const item = e.target && e.target.closest ? e.target.closest(cfg.itemSel) : null;
+        if (item) moveTo(item, false);
+      });
+
+      container.addEventListener('mouseleave', () => moveTo(getActive(), false));
+      container.addEventListener('focusout', (e) => {
+        if (!e.relatedTarget || !container.contains(e.relatedTarget)) {
+          moveTo(getActive(), false);
+        }
+      });
+
+      container.addEventListener('click', (e) => {
+        const item = e.target && e.target.closest ? e.target.closest(cfg.itemSel) : null;
+        if (!item) return;
+        const fromRect = currentRect || getItemRect(getActive()) || getItemRect(item);
+        saveNavGlideRect(cfg.storageKey, fromRect);
+        moveTo(item, false);
+      });
+    }
+
+    return () => moveTo(getActive(), true);
+  }
+
+  WMD.initNavbarGlide = function () {
+    navSyncFns.length = 0;
+    const desktopSync = attachNavGlide({
+      containerSel: '.wmd-nav-links',
+      itemSel: '.wmd-nav-link',
+      gliderCls: 'wmd-nav-glider',
+      storageKey: 'wmd_nav_glide_prev'
+    });
+    const mobSync = attachNavGlide({
+      containerSel: '.wmd-mobile-bar',
+      itemSel: '.wmd-mob-tab',
+      gliderCls: 'wmd-mob-glider',
+      storageKey: 'wmd_mob_glide_prev'
+    });
+    if (desktopSync) navSyncFns.push(desktopSync);
+    if (mobSync) navSyncFns.push(mobSync);
+
+    if (typeof window !== 'undefined' && !window.__wmdNavGlideResizeBound) {
+      window.__wmdNavGlideResizeBound = true;
+      window.addEventListener('resize', () => navSyncFns.forEach((fn) => fn()));
+      window.addEventListener('pageshow', () => navSyncFns.forEach((fn) => fn()));
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => navSyncFns.forEach((fn) => fn())).catch(() => {});
+      }
+    }
+  };
 
   initSmoothTransitions();
   initButtonSquash();

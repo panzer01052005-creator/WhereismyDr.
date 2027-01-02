@@ -117,6 +117,7 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   assert.match(pubJs.toString('utf8'), /initSmoothTransitions/);
   assert.match(pubJs.toString('utf8'), /initButtonSquash/);
   assert.match(pubJs.toString('utf8'), /toggleButtonSquash/);
+  assert.match(pubJs.toString('utf8'), /initNavbarGlide/);
   new vm.Script(pubJs.toString('utf8'), { filename: 'wmd-app.js' });
 
   const pubCss = fs.readFileSync(path.join(ROOT, 'public/assets/css/wmd.css'));
@@ -126,6 +127,9 @@ test('client JS and CSS helpers stay synced and all site HTML inline scripts par
   assert.match(pubCss.toString('utf8'), /\.wmd-nav-progress/);
   assert.match(pubCss.toString('utf8'), /@keyframes wmdBtnSquash/);
   assert.match(pubCss.toString('utf8'), /\.wmd-toggle-switch/);
+  assert.match(pubCss.toString('utf8'), /\.wmd-nav-glider/);
+  assert.match(pubCss.toString('utf8'), /\.wmd-mob-glider/);
+  assert.match(pubCss.toString('utf8'), /view-transition-name: wmd-nav-glider/);
 
   const legacyCss = fs.readFileSync(path.join(ROOT, 'pages/wmd-pages.css'), 'utf8');
   assert.match(legacyCss, /scaleX\(1\.04\) scaleY\(\.89\)/);
@@ -315,6 +319,101 @@ test('hold-to-confirm logout blocks quick clicks and triggers only after full ho
   btn.emit('pointerup');
   btn.click();
   assert.equal(logoutCalls, 1);
+});
+
+test('navbar glider tracks active, hover, and cross-page tab coordinates', () => {
+  const pubJs = fs.readFileSync(path.join(ROOT, 'public/assets/js/wmd-app.js'), 'utf8');
+  const sess = new Map();
+  const store = new Map();
+  let glider = null;
+  let rafCb = null;
+
+  const makeNavItem = (cls, left, width, active) => {
+    const itemCls = new Set(['wmd-nav-link']);
+    if (active) itemCls.add('active');
+    return {
+      offsetLeft: left,
+      offsetTop: 2,
+      offsetWidth: width,
+      offsetHeight: 34,
+      classList: { contains: (c) => itemCls.has(c) },
+      closest: (sel) => (sel === '.wmd-nav-link' ? undefined : null),
+      label: cls
+    };
+  };
+  const exploreLink = makeNavItem('explore', 4, 72, true);
+  exploreLink.closest = (sel) => (sel === '.wmd-nav-link' ? exploreLink : null);
+  const symptomsLink = makeNavItem('symptoms', 80, 92, false);
+  symptomsLink.closest = (sel) => (sel === '.wmd-nav-link' ? symptomsLink : null);
+
+  const navListeners = {};
+  const navCls = new Set();
+  const navContainer = {
+    dataset: {},
+    prepend: (el) => { glider = el; },
+    classList: { add: (c) => navCls.add(c), contains: (c) => navCls.has(c) },
+    querySelector: (sel) => {
+      if (sel === '.wmd-nav-glider') return glider;
+      if (sel === '.wmd-nav-link.active') return exploreLink;
+      return null;
+    },
+    addEventListener: (ev, fn) => { (navListeners[ev] = navListeners[ev] || []).push(fn); },
+    contains: (node) => node === exploreLink || node === symptomsLink
+  };
+
+  const doc = {
+    documentElement: { setAttribute: () => {} },
+    createElement: () => ({ style: {}, setAttribute: () => {}, offsetWidth: 10 }),
+    addEventListener: () => {},
+    querySelector: (sel) => (sel === '.wmd-nav-links' ? navContainer : null),
+    querySelectorAll: () => [],
+    getElementById: () => null,
+    fonts: null
+  };
+  const ctx = {
+    window: {
+      location: { protocol: 'https:', hostname: 'whereismydr.vercel.app', pathname: '/explore', search: '', hash: '', href: 'https://whereismydr.vercel.app/explore' },
+      matchMedia: () => ({ matches: false }),
+      addEventListener: () => {},
+      document: doc
+    },
+    document: doc,
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
+    sessionStorage: {
+      getItem: (k) => (sess.has(k) ? sess.get(k) : null),
+      setItem: (k, v) => sess.set(k, v),
+      removeItem: (k) => sess.delete(k)
+    },
+    requestAnimationFrame: (fn) => { rafCb = fn; },
+    URL,
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(pubJs, ctx);
+  ctx.window.WMD.initNavbarGlide();
+
+  assert.equal(navCls.has('has-glider'), true);
+  assert.ok(glider);
+  assert.equal(glider.style.transform, 'translate3d(4px, 2px, 0)');
+  assert.equal(glider.style.width, '72px');
+
+  // Hover onto Symptoms glides pill there, then mouseleave glides back to active Explore
+  navListeners.pointerenter.forEach((fn) => fn({ target: symptomsLink, pointerType: 'mouse' }));
+  assert.equal(glider.style.transform, 'translate3d(80px, 2px, 0)');
+  assert.equal(glider.style.width, '92px');
+  navListeners.mouseleave.forEach((fn) => fn());
+  assert.equal(glider.style.transform, 'translate3d(4px, 2px, 0)');
+
+  // Clicking Symptoms saves old geometry for cross-page glide fallback
+  navListeners.click.forEach((fn) => fn({ target: symptomsLink }));
+  assert.ok(sess.get('wmd_nav_glide_prev'));
+  // Simulate next page load starting from saved rect and gliding to active item via RAF
+  navContainer.querySelector = (sel) => (sel === '.wmd-nav-glider' ? glider : (sel === '.wmd-nav-link.active' ? symptomsLink : null));
+  ctx.window.WMD.initNavbarGlide();
+  assert.equal(typeof rafCb, 'function');
+  rafCb();
+  assert.equal(glider.style.transform, 'translate3d(80px, 2px, 0)');
+  assert.equal(glider.style.width, '92px');
 });
 
 test('full website pages, filters, booking ownership, vault, partner, and clinic queue flows', async () => {
